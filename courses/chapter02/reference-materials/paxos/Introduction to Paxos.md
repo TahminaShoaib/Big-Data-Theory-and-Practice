@@ -271,20 +271,20 @@ Together, these mathematical properties constitute the theoretical guarantees of
 
 ---
 
-## 5. Paxos 两阶段协议详解：Basic Paxos 实现
+## 5. Detailed Explanation of the Paxos Two-Phase Protocol: Basic Paxos Implementation
 
-Basic Paxos 算法采用经典的两阶段提交（Two-Phase Commit）协议来保证分布式共识的安全性。这种设计巧妙地利用了"承诺"与"接受"的分离，解决了并发提案冲突和网络异常等复杂问题。该协议最早由 Lamport 在《The Part-Time Parliament》中提出，通过引入多数派投票机制，确保了系统在部分节点故障的情况下仍能达成一致 [1,2]。
+Basic Paxos employs a classic two-phase commit (Two-Phase Commit) protocol to ensure the safety of distributed consensus. This design ingeniously separates "promising" from "accepting" to address complex problems such as conflicts between concurrent proposals and network anomalies. The protocol was first proposed by Lamport in "The Part-Time Parliament." By introducing a majority voting mechanism, it ensures that the system can still reach agreement when some nodes fail [1,2].
 
-### 5.1 第一阶段：Prepare 阶段（准备阶段）
+### 5.1 Phase One: Prepare Phase
 
-第一阶段的核心目标是**获取承诺**和**发现历史**。Proposer 需要通过这一阶段锁定提案编号的优先权，并探测系统中是否已经存在可能达成的共识，从而确保后续提案的一致性。
+The central objectives of the first phase are **obtaining promises** and **discovering history**. Through this phase, the Proposer must establish priority for its proposal number and determine whether a potentially agreed-upon value already exists in the system, thereby ensuring the consistency of subsequent proposals.
 
 ```text
     Proposer                              Acceptor A        Acceptor B        Acceptor C
         |                                     |                 |                 |
         |                                     |                 |                 |
    ┌────────┐                                 |                 |                 |
-   │生成编号 │                                 |                 |                 |
+   │Gen. no. │                                 |                 |                 |
    │ n=5    │                                 |                 |                 |
    └────────┘                                 |                 |                 |
         |                                     |                 |                 |
@@ -295,9 +295,9 @@ Basic Paxos 算法采用经典的两阶段提交（Two-Phase Commit）协议来�
         |─ Prepare(5) ───────────────────────────────────────────────────────────>|
         |                                     |                 |                 |
         |                               ┌─────────┐       ┌─────────┐       ┌─────────┐
-        |                               │检查：    │       │检查：    │       │检查：    │
+        |                               │Check:   │       │Check:   │       │Check:   │
         |                               │5>minProp│       │5>minProp│       │5>minProp│
-        |                               │更新：    │       │更新：    │       │更新：    │
+        |                               │Update:  │       │Update:  │       │Update:  │
         |                               │minProp=5│       │minProp=5│       │minProp=5│
         |                               └─────────┘       └─────────┘       └─────────┘
         |                                    |                 |                 |
@@ -308,89 +308,89 @@ Basic Paxos 算法采用经典的两阶段提交（Two-Phase Commit）协议来�
         |<─ Promise(5,null) ─────────────────────────────────────────────────────|
         |                                    |                 |                 |
    ┌────────────┐                            |                 |                 |
-   │收到多数派    │                            |                 |                 |
-   │响应，选择    │                            |                 |                 |
-   │最高编号值    │                            |                 |                 |
+   │Got quorum  │                            |                 |                 |
+   │responses;  │                            |                 |                 |
+   │highest val.│                            |                 |                 |
    │(5,"value1")│                            |                 |                 |
    └────────────┘                            |                 |                 |
         |                                    |                 |                 |
 ```
 
-Prepare 阶段的交互流程如上图所示。Proposer 生成编号 $n=5$ 并广播 Prepare 请求。Acceptor 在收到请求后，会检查 $n$ 是否大于其已承诺的最小编号 `minProp`。若满足条件，Acceptor 会更新 `minProp` 为 5，并承诺不再接受编号小于 5 的提案。更为关键的是，如果 Acceptor 之前已经接受过提案（如 Acceptor B 曾接受过编号 3 的 "value1"），它必须将该提案的编号和值反馈给 Proposer。Proposer 在收到多数派（本例中为 3 个节点）的 Promise 响应后，必须执行严格的**值选择逻辑**：检查响应中是否包含已接受的提案值。如果存在，Proposer 必须选择编号最高的那个值（即 "value1"）作为自己的提案值，以延续已有的共识；只有当所有响应均为空时，Proposer 才能自由提出自己的值。
+The diagram above illustrates the interaction workflow of the Prepare phase. The Proposer generates the number $n=5$ and broadcasts a Prepare request. Upon receiving the request, an Acceptor checks whether $n$ exceeds its minimum promised number `minProp. If this condition is satisfied, the Acceptor updates `minProp to 5 and promises not to accept proposals numbered below 5. More importantly, if an Acceptor has previously accepted a proposal (for example, Acceptor B previously accepted "value1" with proposal number 3), it must return that proposal's number and value to the Proposer. After receiving Promise responses from a majority (3 nodes in this example), the Proposer must execute strict **value selection logic**: check whether the responses contain previously accepted proposal values. If they do, the Proposer must select the value associated with the highest proposal number (namely, "value1") as its own proposal value, thereby carrying forward the existing consensus. Only when all responses are empty may the Proposer freely propose its own value.
 
-#### 5.1.1 Proposer 的算法逻辑
+#### 5.1.1 Proposer Algorithm Logic
 
-Proposer 的行为逻辑是整个协议的驱动力。它首先需要生成一个全局唯一的提案编号，通常结合时间戳和节点 ID 来实现。随后，Proposer 广播 Prepare 请求并等待多数派响应。如果在超时时间内未收到足够响应，或者收到 NACK 拒绝消息（意味着存在更高编号的提案），Proposer 需要递增编号并重试。一旦获得多数派 Promise，Proposer 必须遍历所有响应，寻找 `accepted_n` 最大的那个提案值。如果找到了，则必须使用该值进入第二阶段；否则，可以使用初始提议值。
+The Proposer's behavior drives the entire protocol. It must first generate a globally unique proposal number, typically by combining a timestamp with a node ID. Subsequently, the Proposer broadcasts a Prepare request and waits for majority responses. If insufficient responses arrive within the timeout period, or if a NACK rejection message is received (indicating the existence of a higher-numbered proposal), the Proposer must increment its proposal number and retry. Once majority Promise responses are obtained, the Proposer must examine all responses to identify the proposal value with the largest `accepted_n. If such a value is found, it must be used in the second phase; otherwise, the initial proposed value may be used.
 
-**算法 5.1**：**Proposer_Prepare_Phase(v)**
-**输入**：v - 提案值
-**输出**：boolean - 是否可以进入第二阶段
+**Algorithm 5.1**: **Proposer_Prepare_Phase(v)**
+**Input**: v - Proposal value
+**Output**: boolean - Whether the second phase can begin
 
 ```pseudocode
- 1:  n ← generate_unique_proposal_number()     // 生成唯一提案编号
- 2:  responses ← ∅                             // 初始化响应集合
- 3:  broadcast Prepare(n) to all acceptors     // 向所有接受者广播
- 4:  while |responses| < majority_size do      // 等待多数派响应
+ 1:  n ← generate_unique_proposal_number()     // Generate a unique proposal number
+ 2:  responses ← ∅                             // Initialize the response set
+ 3:  broadcast Prepare(n) to all acceptors     // Broadcast to all acceptors
+ 4:  while |responses| < majority_size do      // Wait for majority responses
  5:      response ← wait_for_response(timeout)
  6:      if response = timeout then
- 7:          return false                      // 超时，重新开始
+ 7:          return false                      // Timeout; restart
  8:      else if response.type = Promise then
  9:          responses ← responses ∪ {response}
 10:      else if response.type = NACK then
-11:          n ← max(n, response.promised_n) + 1  // 调整提案编号
-12:          goto 3                            // 重新发送 Prepare
+11:          n ← max(n, response.promised_n) + 1  // Adjust the proposal number
+12:          goto 3                            // Resend Prepare
 13:      end if
 14:  end while
 15:
-16:  // 值选择逻辑：从 Promise 响应中选择合适的值
+16:  // Value selection: select the appropriate value from Promise responses
 17:  max_accepted_n ← -1
-18:  chosen_value ← v                          // 默认使用原始提案值
+18:  chosen_value ← v                          // Use the original proposal value by default
 19:  for each response in responses do
 20:      if response.accepted_n ≠ null and response.accepted_n > max_accepted_n then
 21:          max_accepted_n ← response.accepted_n
-22:          chosen_value ← response.accepted_value  // 选择最高编号的已接受值
+22:          chosen_value ← response.accepted_value  // Select the highest-numbered accepted value
 23:      end if
 24:  end for
 25:
-26:  return (true, chosen_value)               // 返回成功标志和选定的值
+26:  return (true, chosen_value)               // Return success indicator and selected value
 ```
 
-#### 5.1.2 Acceptor 的状态转换
+#### 5.1.2 Acceptor State Transitions
 
-Acceptor 是协议的守护者，负责维护系统的安全性状态。每个 Acceptor 需要持久化三个关键变量：`promised_n` 记录已承诺的提案编号下限，防止旧提案干扰；`accepted_n` 和 `accepted_value` 记录已接受的最高编号提案，用于向 Proposer 传递历史共识信息。在处理 Prepare 请求时，Acceptor 仅在 $n > \text{promised\_n}$ 时才更新承诺并返回 Promise；否则返回 NACK，告知 Proposer 当前的承诺水位，以便其快速追赶。
+The Acceptor is the guardian of the protocol and is responsible for maintaining the system's safety state. Each Acceptor must persist three critical variables: `promised_n records the lower bound of promised proposal numbers to prevent interference from old proposals; `accepted_n and `accepted_value record the highest-numbered accepted proposal and communicate historical consensus information to the Proposer. When processing a Prepare request, the Acceptor updates its promise and returns a Promise only if $n > \text{promised\_n}$; otherwise, it returns a NACK, informing the Proposer of the current promise threshold so that it can quickly catch up.
 
-**算法 5.2**：**Acceptor_Handle_Prepare(n)**
-**输入**：n - 提案编号
-**输出**：Promise 响应或忽略
+**Algorithm 5.2**: **Acceptor_Handle_Prepare(n)**
+**Input**: n - Proposal number
+**Output**: Promise response or ignore
 
 ```pseudocode
  1:  if n > promised_n then
- 2:      promised_n ← n                        // 更新承诺的最大编号
+ 2:      promised_n ← n                        // Update the highest promised number
  3:      if accepted_n ≠ null then
  4:          return Promise(n, accepted_n, accepted_value)
  5:      else
- 6:          return Promise(n, null, null)     // 尚未接受任何提案
+ 6:          return Promise(n, null, null)     // No proposal accepted yet
  7:      end if
  8:  else
- 9:      return NACK(promised_n)               // 返回当前承诺编号，便于 Proposer 调整
+ 9:      return NACK(promised_n)               // Return current promised number so the Proposer can adjust
 10:  end if
 ```
 
-#### 5.1.3 理论分析
+#### 5.1.3 Theoretical Analysis
 
-**定理 5.1**（Prepare 阶段的安全性）指出：如果 Proposer 在 Prepare 阶段成功收到了多数派的 Promise 响应，那么对于任何编号小于 $n$ 的提案，系统都不可能再批准其通过。这是因为多数派节点已经承诺不再接受编号小于 $n$ 的请求，而根据 Paxos 的多数派原则，任何提案想要达成共识都必须获得多数派的支持。既然多数派已经对 $n$ 做出了承诺，那么小于 $n$ 的提案就注定无法凑齐足够的票数，从而被实质性地"封锁"。这一机制确保了提案编号的单调递增性，是 Paxos 防止历史重写的重要屏障。
+**Theorem 5.1** (Safety of the Prepare Phase) states that if the Proposer successfully receives Promise responses from a majority during the Prepare phase, the system can no longer approve any proposal with a number below $n$. This is because a majority of nodes have already promised not to accept requests numbered below $n$. According to the majority principle of Paxos, any proposal seeking consensus must obtain majority support. Since a majority has already promised $n$, a proposal numbered below $n$ cannot gather enough votes and is effectively blocked. This mechanism ensures the monotonic increase of proposal numbers and is an important safeguard against rewriting history in Paxos.
 
-### 5.2 第二阶段：Accept 阶段（接受阶段）
+### 5.2 Phase Two: Accept Phase
 
-第二阶段的目标是**提交提案**并**达成共识**。在此阶段，Proposer 将第一阶段确定的值广播给 Acceptor，请求它们正式接受该提案。
+The objectives of the second phase are to **submit the proposal** and **reach consensus**. In this phase, the Proposer broadcasts the value determined in the first phase to the Acceptors and requests that they formally accept the proposal.
 
 ```text
     Proposer                              Acceptor A        Acceptor B        Acceptor C                Learner D
         |                                     |                 |                 |                         |
         |                                     |                 |                 |                         |
    ┌────────────┐                             |                 |                 |                         |
-   │从第一阶段    │                             |                 |                 |                         |
-   │确定提案值    │                             |                 |                 |                         |
+   │From phase 1│                             |                 |                 |                         |
+   │select value│                             |                 |                 |                         |
    │(5,"value1")│                             |                 |                 |                         |
    └────────────┘                             |                 |                 |                         |
         |                                     |                 |                 |                         |
@@ -401,10 +401,10 @@ Acceptor 是协议的守护者，负责维护系统的安全性状态。每个 A
         |─ Accept(5,"value1") ───────────────────────────────────────────────────>|                         |
         |                                     |                 |                 |                         |
         |                               ┌─────────┐       ┌─────────┐       ┌─────────┐                     |
-        |                               │检查：    │       │检查：    │       │检查：    │                     |
+        |                               │Check:   │       │Check:   │       │Check:   │                     |
         |                               │5≥minProp│       │5≥minProp│       │5≥minProp│                     |
-        |                               │接受提案  │       │接受提案   │       │接受提案  │                     |
-        |                               │更新状态  │       │更新状态   │       │更新状态  │                     |
+        |                               │Accept   │       │Accept   │       │Accept   │                     |
+        |                               │Update   │       │Update   │       │Update   │                     |
         |                               └─────────┘       └─────────┘       └─────────┘                     |
         |                                     |                 |                 |                         |
         |<─ Accepted(5,"value1") ─────────────|                 |                 |                         |
@@ -414,9 +414,9 @@ Acceptor 是协议的守护者，负责维护系统的安全性状态。每个 A
         |<─ Accepted(5,"value1") ─────────────────────────────────────────────────|                         |
         |                                     |                 |                 |                         |
    ┌────────────┐                             |                 |                 |                         |
-   │收到多数派    │                             |                 |                 |                         |
-   │确认响应      │                             |                 |                 |                        |
-   │提案被选定    │                             |                 |                 |                         |
+   │Got quorum  │                             |                 |                 |                         |
+   │confirmed   │                             |                 |                 |                        |
+   │Chosen      │                             |                 |                 |                         |
    └────────────┘                             |                 |                 |                         |
         |                                     |                 |                 |                         |
         |                                     |─ Accepted(5,"value1") ─────────────────────────────────────>|
@@ -426,115 +426,115 @@ Acceptor 是协议的守护者，负责维护系统的安全性状态。每个 A
         |                                     |                 |                 |─ Accepted(5,"value1") ─>|
         |                                     |                 |                 |                         |
         |                                     |                 |                 |                  ┌─────────────┐
-        |                                     |                 |                 |                  │收集 Accepted │
-        |                                     |                 |                 |                  │消息，判断     │
-        |                                     |                 |                 |                  │多数派共识     │
-        |                                     |                 |                 |                  │学习选定值     │
+        |                                     |                 |                 |                  │Get Accepted │
+        |                                     |                 |                 |                  │messages;    │
+        |                                     |                 |                 |                  │check quorum │
+        |                                     |                 |                 |                  │learn value  │
         |                                     |                 |                 |                  └─────────────┘
 ```
 
-Accept 阶段的执行流程清晰明了。Proposer 携带第一阶段确定的值 "value1" 和编号 5 发送 Accept 请求。Acceptor 收到请求后，会再次检查该编号是否不小于其当前的承诺编号 `minProp`。如果检查通过，Acceptor 正式接受该提案，更新本地的 `acceptedProp` 和 `acceptedValue`，并向 Learner 和 Proposer 广播 Accepted 消息。一旦 Learner 收到来自多数派的 Accepted 消息，便可确认该值已被选定（Chosen）。在本例中，三个 Acceptor 全部接受了提案，状态同步更新，最终由 Learner 确认共识达成。
+The Accept phase follows a straightforward workflow. The Proposer sends Accept requests containing the value "value1" determined in the first phase and proposal number 5. Upon receiving a request, an Acceptor again checks whether the number is no less than its current promised number `minProp. If the check succeeds, the Acceptor formally accepts the proposal, updates its local `acceptedProp and `acceptedValue, and broadcasts Accepted messages to the Learner and Proposer. Once the Learner receives Accepted messages from a majority, it can confirm that the value has been chosen (Chosen). In this example, all three Acceptors accept the proposal, their states are updated in synchronization, and the Learner ultimately confirms that consensus has been reached.
 
-#### 5.2.1 提案值的选择算法
+#### 5.2.1 Proposal Value Selection Algorithm
 
-提案值的选择是 Paxos 算法中最精妙、也是最容易被误解的部分。它直接决定了算法能否在复杂的并发环境下保持一致性。该算法的核心思想是：**Proposer 不能随心所欲地提议，而必须尊重历史上可能已经形成的共识倾向。** 具体而言，Proposer 必须检查所有 Promise 响应。如果响应集合中存在非空的 `accepted_value`，Proposer 必须选择其中编号最大的那个提案所对应的值作为本次提议的值。这相当于 Proposer "接力" 了之前的提案，确保了即使之前的 Proposer 失败了，其已经部分达成共识的值也能被后续者继承并最终确立。只有当所有响应都为空（即没有任何 Acceptor 接受过提案）时，Proposer 才有权提出自己的新值。
+Proposal value selection is the most ingenious and also the most easily misunderstood part of Paxos. It directly determines whether the algorithm can maintain consistency in complex concurrent environments. The central idea is that **the Proposer cannot propose values arbitrarily; it must respect the possibility that agreement has already begun to form historically.** Specifically, the Proposer must inspect all Promise responses. If the response set contains non-null `accepted_value entries, the Proposer must select the value associated with the highest-numbered proposal as the value of the current proposal. This is equivalent to the Proposer taking over the previous proposal, ensuring that even if the previous Proposer fails, a value on which partial consensus has already been reached can be inherited and ultimately established by its successor. Only when all responses are empty (that is, no Acceptor has accepted any proposal) may the Proposer introduce its own new value.
 
-**算法 5.3**：**Select_Proposal_Value(R)**
-**输入**：R - Promise 响应集合 {$(n_1, v_1), (n_2, v_2), \ldots, (n_k, v_k)$}
-**输出**：v - 最终提案值
+**Algorithm 5.3**: **Select_Proposal_Value(R)**
+**Input**: R - Set of Promise responses {$(n_1, v_1), (n_2, v_2), \ldots, (n_k, v_k)$}
+**Output**: v - Final proposal value
 
 ```pseudocode
- 1:  R' ← {(ni, vi) ∈ R | vi ≠ null}        // 过滤非空响应
+ 1:  R' ← {(ni, vi) ∈ R | vi ≠ null}        // Filter non-null responses
  2:  if R' = ∅ then
- 3:      v ← initial_proposal_value           // 使用初始提案值
+ 3:      v ← initial_proposal_value           // Use the initial proposal value
  4:  else
- 5:      max_n ← max{nj | (nj, vj) ∈ R'}      // 找到最大编号
- 6:      v ← value where (max_n, v) ∈ R'      // 选择最大编号对应的值
+ 5:      max_n ← max{nj | (nj, vj) ∈ R'}      // Find the highest number
+ 6:      v ← value where (max_n, v) ∈ R'      // Select the value corresponding to the highest number
  7:  end if
  8:  return v
 ```
 
-#### 5.2.2 Accept 阶段的执行
+#### 5.2.2 Execution of the Accept Phase
 
-Proposer 进入 Accept 阶段后，会向所有 Acceptor 广播 Accept 请求。与 Prepare 阶段类似，它需要等待多数派的 Accepted 响应。如果收到 NACK（说明有更高编号的 Proposer 介入），则当前轮次失败，必须回退到 Prepare 阶段重新竞争。如果成功获得多数派响应，Proposer 可以进一步广播 Chosen 消息通知 Learner，虽然 Learner 通常也可以直接通过监听 Acceptor 的消息来获知结果。
+After entering the Accept phase, the Proposer broadcasts Accept requests to all Acceptors. As in the Prepare phase, it must wait for Accepted responses from a majority. If it receives a NACK (indicating intervention by a higher-numbered Proposer), the current round fails, and it must return to the Prepare phase to compete again. If it successfully obtains majority responses, the Proposer can additionally broadcast a Chosen message to notify Learners, although Learners can generally also discover the result directly by listening to Acceptor messages.
 
-**算法 5.4**：**Proposer_Accept_Phase(n, v)**
-**输入**：n - 提案编号，v - 提案值
-**输出**：boolean - 共识是否达成
+**Algorithm 5.4**: **Proposer_Accept_Phase(n, v)**
+**Input**: n - Proposal number, v - Proposal value
+**Output**: boolean - Whether consensus has been reached
 
 ```pseudocode
- 1:  accepted_responses ← ∅                    // 初始化接受响应集合
- 2:  broadcast Accept(n, v) to all acceptors   // 向所有接受者广播
+ 1:  accepted_responses ← ∅                    // Initialize the accepted response set
+ 2:  broadcast Accept(n, v) to all acceptors   // Broadcast to all acceptors
  3:  while |accepted_responses| < majority_size do
  4:      response ← wait_for_response(timeout)
  5:      if response = timeout then
- 6:          return false                      // 超时，重新开始
+ 6:          return false                      // Timeout; restart
  7:      else if response.type = Accepted then
  8:          accepted_responses ← accepted_responses ∪ {response}
  9:      else if response.type = NACK then
-10:          return false                      // 被拒绝，需要重新开始 Prepare 阶段
+10:          return false                      // Rejected; restart the Prepare phase
 11:      end if
 12:  end while
 13:
-14:  // 通知所有 Learner 共识已达成
+14:  // Notify all Learners that consensus has been reached
 15:  broadcast Chosen(n, v) to all learners
-16:  return true                              // 共识达成
+16:  return true                              // Consensus reached
 ```
 
-对于 Acceptor 而言，处理 Accept 请求的逻辑相对简单。它只需要验证请求的编号 $n$ 是否不小于自己承诺的 `promised_n`。注意这里使用 $\ge$ 符号，是为了允许同一个 Proposal 的重试请求通过。如果验证通过，Acceptor 就更新状态并返回 Accepted 消息；否则返回 NACK。
+For the Acceptor, the logic for handling Accept requests is relatively simple. It need only verify that the request number $n$ is no less than its promised `promised_n. Note that the $\ge$ symbol is used here to allow retry requests for the same Proposal to succeed. If validation succeeds, the Acceptor updates its state and returns an Accepted message; otherwise, it returns a NACK.
 
-**算法 5.5**：**Acceptor_Handle_Accept(n, v)**
-**输入**：n - 提案编号，v - 提案值
-**输出**：Accepted 响应或忽略
+**Algorithm 5.5**: **Acceptor_Handle_Accept(n, v)**
+**Input**: n - Proposal number, v - Proposal value
+**Output**: Accepted response or ignore
 
 ```pseudocode
- 1:  if n ≥ promised_n then                   // 使用 ≥ 确保相同编号的重复请求也能被接受
- 2:      accepted_n ← n                        // 记录接受的提案编号
- 3:      accepted_value ← v                    // 记录接受的提案值
- 4:      return Accepted(n)                    // 返回接受响应
+ 1:  if n ≥ promised_n then                   // Use ≥ so repeated requests with the same number can also be accepted
+ 2:      accepted_n ← n                        // Record accepted proposal number
+ 3:      accepted_value ← v                    // Record accepted proposal value
+ 4:      return Accepted(n)                    // Return acceptance response
  5:  else
- 6:      return NACK(promised_n)               // 返回当前承诺编号，便于 Proposer 调整
+ 6:      return NACK(promised_n)               // Return current promised number so the Proposer can adjust
  7:  end if
 ```
 
-#### 5.2.3 正确性证明
+#### 5.2.3 Correctness Proof
 
-**定理 5.2**（Basic Paxos 的安全性）是整个算法的基石，它保证了**一致性**：如果提案 $(n_1, v_1)$ 被选定，那么所有编号更高且被选定的提案 $(n_2, v_2)$ 必定满足 $v_1 = v_2$。
+**Theorem 5.2** (Safety of Basic Paxos) is the cornerstone of the entire algorithm and guarantees **agreement**: if proposal $(n_1, v_1)$ is chosen, all higher-numbered chosen proposals $(n_2, v_2)$ must satisfy $v_1 = v_2$.
 
-我们可以通过反证法或归纳法来理解这一性质。假设 $(n_1, v_1)$ 已经被选定，这意味着存在一个多数派集合 $S_1$ 接受了它。对于任何后续的提案 $(n_2, v_2)$（其中 $n_2 > n_1$），Proposer 在 Prepare 阶段必须获得多数派 $S_2$ 的承诺。根据多数派性质，$S_1$ 和 $S_2$ 必然存在交集，设交集中的节点为 $a$。由于 $a$ 已经接受了 $(n_1, v_1)$，它在响应 Prepare($n_2$) 时，必然会报告这一情况（除非它在中间接受了编号介于 $n_1$ 和 $n_2$ 之间的其他提案，但这可以通过数学归纳法递推证明）。根据算法 5.3 的选择逻辑，Proposer 必须选择 $v_1$ 作为 $v_2$ 的值。因此，后续的所有决议都将锁定在 $v_1$ 上，从而保证了全局的一致性。
+We can understand this property through proof by contradiction or mathematical induction. Suppose $(n_1, v_1)$ has already been chosen, meaning that a majority set $S_1$ has accepted it. For any subsequent proposal $(n_2, v_2)$ (where $n_2 > n_1$), the Proposer must obtain promises from a majority $S_2$ during the Prepare phase. By the majority property, $S_1$ and $S_2$ necessarily intersect; let $a$ be a node in their intersection. Because $a$ has already accepted $(n_1, v_1)$, it must report this fact when responding to Prepare($n_2$), unless it has subsequently accepted another proposal numbered between $n_1$ and $n_2$, a case that can be proved recursively through mathematical induction. According to the selection logic of Algorithm 5.3, the Proposer must select $v_1$ as the value of $v_2$. Consequently, all subsequent decisions will be fixed on $v_1$, thereby ensuring global agreement.
 
-### 5.3 Learner 的学习机制
+### 5.3 Learner Learning Mechanism
 
-Learner 的角色相对被动，它并不直接参与决策，而是负责感知共识结果。Learner 的学习机制通常基于**多数派监听**：它持续监听来自 Acceptor 的 Accepted 消息。Learner 会在本地维护一个计数器，统计每个提案编号 $n$ 和值 $v$ 获得的 Accepted 消息数量。一旦某个二元组 $(n, v)$ 的计数达到多数派阈值（$\lfloor |Acceptors|/2 \rfloor + 1$），Learner 就确认该值已被选定，并将其输出或应用到状态机中。
+The Learner's role is relatively passive: it does not participate directly in decision-making but is responsible for discovering the consensus result. Its learning mechanism is generally based on **monitoring majority responses**: it continuously listens for Accepted messages from Acceptors. The Learner maintains a local counter recording the number of Accepted messages received for each proposal number $n$ and value $v$. Once the count for a two-tuple $(n, v)$ reaches the majority threshold ($\lfloor |Acceptors|/2 \rfloor + 1$), the Learner confirms that the value has been chosen and outputs it or applies it to the state machine.
 
-**算法 5.6**：**Learner_Learning_Algorithm()**
-**输入**：Accepted 消息流
-**输出**：学习到的共识值
+**Algorithm 5.6**: **Learner_Learning_Algorithm()**
+**Input**: Stream of Accepted messages
+**Output**: Learned consensus value
 
 ```pseudocode
- 1:  count ← empty_map()                       // 初始化计数器映射
- 2:  majority_size ← ⌊|Acceptors|/2⌋ + 1       // 计算多数派大小
+ 1:  count ← empty_map()                       // Initialize the counter map
+ 2:  majority_size ← ⌊|Acceptors|/2⌋ + 1       // Calculate majority size
  3:  while true do
  4:      message ← wait_for_accepted_message()
  5:      if message.type = Accepted(n, v) then
- 6:          count[n][v] ← count[n][v] + 1      // 增加计数
+ 6:          count[n][v] ← count[n][v] + 1      // Increment count
  7:          if count[n][v] ≥ majority_size then
- 8:              output "值 v 被选定"           // 输出共识结果
+ 8:              output "Value v has been chosen"           // Output the consensus result
  9:              learned_values ← learned_values ∪ {v}
 10:          end if
 11:      end if
 12:  end while
 ```
 
-### 5.4 算法复杂度分析
+### 5.4 Algorithm Complexity Analysis
 
-对 Basic Paxos 的性能分析有助于我们理解其实际应用中的瓶颈。
+Analyzing the performance of Basic Paxos helps us understand its bottlenecks in practical applications.
 
-在**时间复杂度**方面，理想情况下（无竞争、无故障），Basic Paxos 需要 2 轮网络往返（Prepare + Accept）即可达成共识。然而，在最坏情况下，如果多个 Proposer 轮流发起更高编号的提案（活锁），算法可能陷入无限的 Prepare-NACK 循环，导致无法终止。这也是为什么实际应用中通常通过随机退避或选举 Leader 来打破活锁。
+In terms of **time complexity**, under ideal conditions (without contention or failures), Basic Paxos requires 2 network round trips (Prepare + Accept) to reach consensus. In the worst case, however, if multiple Proposers alternately initiate higher-numbered proposals (livelock), the algorithm may become trapped in an infinite Prepare-NACK cycle and fail to terminate. This is why practical applications generally use randomized backoff or Leader election to break livelock.
 
-在**消息复杂度**方面，Basic Paxos 每轮共识需要 $O(n^2)$ 级别的消息量（$n$ 个 Proposer 向 $n$ 个 Acceptor 广播）。这是一个显著的性能开销。因此，工业界广泛采用 **Multi-Paxos** 优化，通过选举一个稳定的 Leader，使得后续的共识可以直接跳过 Prepare 阶段，仅执行 Accept 阶段，从而将消息复杂度降低到 $O(n)$，并显著减少延迟。
+In terms of **message complexity**, Basic Paxos requires $O(n^2)$ messages per consensus round ($n$ Proposers broadcasting to $n$ Acceptors). This is a substantial performance overhead. Consequently, industry widely adopts the **Multi-Paxos** optimization: by electing a stable Leader, subsequent consensus instances can skip the Prepare phase and execute only the Accept phase, thereby reducing message complexity to $O(n)$ and substantially reducing latency.
 
-在**空间复杂度**方面，Acceptor 需要持久化存储状态，空间复杂度为 $O(1)$（仅需存储最新的编号和值）。Learner 需要缓存接收到的 Accepted 消息以判定多数派，其空间复杂度取决于并发提案的数量，通常为 $O(k)$。
+In terms of **space complexity**, the Acceptor must persist its state, with space complexity $O(1)$ (only the latest number and value need to be stored). The Learner must cache received Accepted messages to determine whether a majority has been reached. Its space complexity depends on the number of concurrent proposals and is typically $O(k)$.
 
 ---
 
