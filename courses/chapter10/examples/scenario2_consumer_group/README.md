@@ -1,77 +1,77 @@
-# 场景 2: 消费者组负载均衡
+# Scenario 2: Consumer Group Load Balancing
 
-## 教学目的
+## Learning Objectives
 
-演示 Kafka 消费者组机制，展示多个消费者如何协同工作分摊分区消费负载。
+Demonstrate Kafka's consumer group mechanism, showing how multiple consumers work together to distribute the partition consumption workload.
 
-## 核心概念
+## Core Concepts
 
-- 消费者组 (Consumer Group)
-- 分区再平衡 (Rebalance)
-- 消费者协调器 (Consumer Coordinator)
-- 负载均衡 (Load Balancing)
+- Consumer Group
+- Partition Rebalancing (Rebalance)
+- Consumer Coordinator
+- Load Balancing
 
-## 示例说明
+## Example Overview
 
-本示例展示如何:
+This example demonstrates how to:
 
-1. 创建多个消费者加入同一个消费者组
-2. 观察分区在消费者间的自动分配
-3. 演示消费者动态加入和退出时的再平衡过程
+1. Create multiple consumers that join the same consumer group.
+2. Observe the automatic assignment of partitions among consumers.
+3. Demonstrate the rebalancing process when consumers dynamically join or leave the group.
 
-## 运行步骤
+## Execution Steps
 
-### 1. 启动 ZooKeeper 和 Kafka
+### 1. Start ZooKeeper and Kafka
 
-确保已按照主 README 的说明启动 Docker 容器化的 ZooKeeper 和 Kafka 服务。
+Ensure that the Docker-containerized ZooKeeper and Kafka services have been started according to the instructions in the main README.
 
-### 2. 运行生产者脚本
+### 2. Run the producer script
 
 ```bash
 python3 group_producer.py
 ```
 
-### 3. 启动多个消费者实例
+### 3. Start multiple consumer instances
 
-打开多个终端窗口，分别运行：
+Open multiple terminal windows and run the following commands separately:
 
-终端 1:
+Terminal 1:
 
 ```bash
 python3 group_consumer.py --consumer-id consumer1
 ```
 
-终端 2:
+Terminal 2:
 
 ```bash
 python3 group_consumer.py --consumer-id consumer2
 ```
 
-终端 3:
+Terminal 3:
 
 ```bash
 python3 group_consumer.py --consumer-id consumer3
 ```
 
-### 4. 观察负载均衡
+### 4. Observe load balancing
 
-- 观察每个消费者分配到的分区
-- 尝试关闭一个消费者，观察再平衡过程
-- 新消费者加入时，观察分区重新分配
+- Observe the partitions assigned to each consumer.
+- Try shutting down one consumer and observe the rebalancing process.
+- Observe the reassignment of partitions when a new consumer joins.
 
-## 预期输出
+## Expected Output
 
-消费者输出示例:
+Example consumer output:
 
 ```text
-消费者 consumer1 分配到分区: [0, 1]
-消费者 consumer2 分配到分区: [2, 3]
-消费者 consumer3 分配到分区: [4]
+Consumer consumer1 assigned to partitions: [0, 1]
+Consumer consumer2 assigned to partitions: [2, 3]
+Consumer consumer3 assigned to partitions: [4]
 ```
 
-当 consumer3 退出时:
+When consumer3 leaves:
 
 ```text
-消费者 consumer1 重新分配到分区: [0, 1, 4]
-消费者 consumer2 重新分配到分区: [2, 3]
+Consumer consumer1 reassigned to partitions: [0, 1, 4]
+Consumer consumer2 reassigned to partitions: [2, 3]
 ```

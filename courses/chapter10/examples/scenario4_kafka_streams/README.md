@@ -1,75 +1,75 @@
-# 场景 4: Kafka Streams 处理
+# Scenario 4: Kafka Streams Processing
 
-## 教学目的
+## Learning Objectives
 
-演示 Kafka Streams 流处理能力，展示实时数据转换和处理流水线。
+Demonstrate the stream processing capabilities of Kafka Streams, illustrating real-time data transformation and processing pipelines.
 
-## 核心概念
+## Core Concepts
 
-- 流处理 (Stream Processing)
-- KStream 和 KTable
-- 状态存储 (State Store)
-- 窗口操作 (Windowing)
-- 聚合操作 (Aggregation)
+- Stream Processing
+- KStream and KTable
+- State Store
+- Windowing
+- Aggregation
 
-## 示例说明
+## Example Overview
 
-本示例展示如何:
+This example demonstrates how to:
 
-1. 创建简单的流处理应用
-2. 进行实时数据转换和过滤
-3. 使用窗口进行时间聚合
-4. 维护处理状态
+1. Create a simple stream processing application.
+2. Perform real-time data transformation and filtering.
+3. Use windows for time-based aggregation.
+4. Maintain processing state.
 
-## 运行步骤
+## Execution Steps
 
-### 1. 启动 ZooKeeper 和 Kafka
+### 1. Start ZooKeeper and Kafka
 
-确保已按照主 README 的说明启动 Docker 容器化的 ZooKeeper 和 Kafka 服务。
+Ensure that the Docker-containerized ZooKeeper and Kafka services have been started according to the instructions in the main README.
 
-### 2. 运行数据生成器
+### 2. Run the data generator
 
 ```bash
 python3 data_generator.py
 ```
 
-### 3. 启动简单流处理器
+### 3. Start the simple stream processor
 
 ```bash
 python3 simple_stream_processor.py
 ```
 
-### 4. 观察处理结果
+### 4. Observe the processing results
 
-数据生成器会持续产生用户事件数据，流处理器会实时处理并输出统计结果。
+The data generator continuously produces user event data, while the stream processor processes the data in real time and outputs statistical results.
 
-## 实现说明
+## Implementation Notes
 
-由于原 Kafka Streams Java/Python 实现存在环境依赖问题，本示例提供了简化版的流处理器：
+Because the original Kafka Streams Java/Python implementation has environment dependency issues, this example provides a simplified stream processor:
 
-- `simple_stream_processor.py`: 使用基础 Kafka 消费者/生产者实现的简单流处理逻辑
-- 演示了基本的流处理概念：实时消费、状态维护、结果输出
+- `simple_stream_processor.py`: Simple stream processing logic implemented using basic Kafka consumers and producers.
+- Demonstrates fundamental stream processing concepts: real-time consumption, state maintenance, and result output.
 
-## 处理逻辑
+## Processing Logic
 
-1. 消费 `user-events` topic 中的用户行为数据
-2. 统计每个用户的购买次数和总金额
-3. 将统计结果输出到 `user-purchase-stats` topic
-4. 同时在控制台输出处理结果
+1. Consume user behavior data from the `user-events` topic.
+2. Calculate the number of purchases and the total purchase amount for each user.
+3. Output the statistical results to the `user-purchase-stats` topic.
+4. Simultaneously display the processing results in the console.
 
-## 预期输出
+## Expected Output
 
-数据生成器输出:
+Data generator output:
 
 ```text
-生成用户事件: user1 购买商品A 金额 100
-生成用户事件: user2 浏览商品B
-生成用户事件: user1 购买商品C 金额 200
+Generated user event: user1 purchased product A, amount 100
+Generated user event: user2 viewed product B
+Generated user event: user1 purchased product C, amount 200
 ```
 
-流处理器输出:
+Stream processor output:
 
 ```text
-处理统计: user1 购买次数=1 总金额=100
-处理统计: user1 购买次数=2 总金额=300
+Processing statistics: user1 purchase count=1 total amount=100
+Processing statistics: user1 purchase count=2 total amount=300
 ```

@@ -1,73 +1,73 @@
-# 场景 5: 故障恢复演示
+# Scenario 5: Failure Recovery Demonstration
 
-## 教学目的
+## Learning Objectives
 
-演示 Kafka 的高可用性和故障恢复机制，包括副本同步、Leader 选举和消费者重平衡。
+Demonstrate Kafka's high availability and failure recovery mechanisms, including replica synchronization, leader election, and consumer rebalancing.
 
-## 核心概念
+## Core Concepts
 
-- 副本复制 (Replication)
+- Replication
 - ISR (In-Sync Replicas)
-- Leader 选举 (Leader Election)
-- 消费者重平衡 (Rebalance)
-- 故障转移 (Failover)
+- Leader Election
+- Consumer Rebalancing (Rebalance)
+- Failover
 
-## 示例说明
+## Example Overview
 
-本示例展示如何:
+This example demonstrates how to:
 
-1. 创建多副本的 Topic
-2. 模拟 Broker 故障
-3. 观察 Leader 自动切换
-4. 演示消费者故障恢复
-5. 验证数据不丢失
+1. Create a topic with multiple replicas.
+2. Simulate a broker failure.
+3. Observe automatic leader failover.
+4. Demonstrate consumer failure recovery.
+5. Verify that no data is lost.
 
-## 运行步骤
+## Execution Steps
 
-### 1. 启动 ZooKeeper 和 Kafka
+### 1. Start ZooKeeper and Kafka
 
-确保已按照主 README 的说明启动 Docker 容器化的 ZooKeeper 和 Kafka 服务。
+Ensure that the Docker-containerized ZooKeeper and Kafka services have been started according to the instructions in the main README.
 
-### 2. 运行故障恢复演示
+### 2. Run the failure recovery demonstration
 
 ```bash
 python3 fault_recovery_demo.py
 ```
 
-## 环境适配说明
+## Environment Adaptation Notes
 
-由于使用单节点 Docker 容器环境，本示例已进行以下适配：
+Because a single-node Docker container environment is used, the following adaptations have been made to this example:
 
-- **副本因子调整为 1** (原设计为 2)
-- **移除了 min.insync.replicas 配置**
-- **专注于演示基本的故障恢复概念**
+- **The replication factor has been adjusted to 1** (originally designed as 2).
+- **The min.insync.replicas configuration has been removed**.
+- **The focus is on demonstrating fundamental failure recovery concepts**.
 
-## 演示内容
+## Demonstration Procedure
 
-1. 创建测试 Topic (单副本)
-2. 启动生产者和消费者线程
-3. 模拟网络分区或服务中断
-4. 观察消费者重连和继续消费
-5. 验证消息处理的连续性
+1. Create a test topic with a single replica.
+2. Start the producer and consumer threads.
+3. Simulate a network partition or service interruption.
+4. Observe the consumer reconnecting and resuming consumption.
+5. Verify the continuity of message processing.
 
-## 预期输出
+## Expected Output
 
-正常运行时:
-
-```text
-生产者发送消息: Message 1 -> 分区 0
-消费者收到消息: Message 1 from 分区 0
-```
-
-模拟故障后恢复:
+During normal operation:
 
 ```text
-模拟网络中断...
-消费者连接断开
-消费者重新连接成功
-继续消费: Message 2 from 分区 0
+Producer sends message: Message 1 -> Partition 0
+Consumer receives message: Message 1 from Partition 0
 ```
 
-## 多 broker 环境建议
+Recovery after a simulated failure:
 
-对于完整的高可用性演示，建议使用多节点的 Kafka 集群环境。
+```text
+Simulating network interruption...
+Consumer disconnected
+Consumer successfully reconnected
+Resuming consumption: Message 2 from Partition 0
+```
+
+## Recommendations for a Multi-Broker Environment
+
+For a complete demonstration of high availability, a multi-node Kafka cluster environment is recommended.

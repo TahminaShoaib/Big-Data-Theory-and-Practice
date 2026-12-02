@@ -1,55 +1,55 @@
-# 场景 3: 精确一次语义
+# Scenario 3: Exactly-Once Semantics
 
-## 教学目的
+## Learning Objectives
 
-演示 Kafka 的精确一次语义 (Exactly-Once Semantics) 实现，包括事务性生产和消费。
+Demonstrate Kafka's implementation of exactly-once semantics, including transactional message production and consumption.
 
-## 核心概念
+## Core Concepts
 
-- 精确一次语义 (EOS)
-- 事务 (Transactions)
-- 幂等生产者 (Idempotent Producer)
-- 消费者偏移量事务提交
+- Exactly-Once Semantics (EOS)
+- Transactions
+- Idempotent Producer
+- Transactional Consumer Offset Commits
 
-## 示例说明
+## Example Overview
 
-本示例展示如何:
+This example demonstrates how to:
 
-1. 配置幂等生产者避免重复消息
-2. 使用事务保证生产消费的原子性
-3. 处理消费者偏移量的事务提交
-4. 演示故障恢复时的消息精确处理
+1. Configure an idempotent producer to prevent duplicate messages.
+2. Use transactions to ensure the atomicity of message production and consumption.
+3. Handle transactional commits of consumer offsets.
+4. Demonstrate exactly-once message processing during failure recovery.
 
-## 运行步骤
+## Execution Steps
 
-### 1. 启动 ZooKeeper 和 Kafka
+### 1. Start ZooKeeper and Kafka
 
-确保已按照主 README 的说明启动 Docker 容器化的 ZooKeeper 和 Kafka 服务。
+Ensure that the Docker-containerized ZooKeeper and Kafka services have been started according to the instructions in the main README.
 
-### 2. 运行事务生产者
+### 2. Run the transactional producer
 
 ```bash
 python3 transactional_producer.py
 ```
 
-### 3. 运行事务消费者
+### 3. Run the transactional consumer
 
 ```bash
 python3 transactional_consumer.py
 ```
 
-## 注意事项
+## Important Notes
 
-⚠️ **单 broker 环境限制**:
-由于使用单节点 Docker 容器环境，Kafka 事务的完整语义可能受限。
-在实际多 broker 集群中，事务功能会更加完整。
+⚠️ **Single-broker environment limitations**:
+Because a single-node Docker container environment is used, Kafka's full transactional semantics may be limited.
+Transactional functionality is more complete in an actual multi-broker cluster.
 
-### 预期行为
+### Expected Behavior
 
-- 生产者会尝试初始化事务状态
-- 在单 broker 环境中可能遇到超时限制
-- 但仍可演示事务相关的基本概念和配置
+- The producer attempts to initialize its transactional state.
+- Timeout limitations may occur in a single-broker environment.
+- Nevertheless, the fundamental concepts and configurations associated with transactions can still be demonstrated.
 
-## 多 broker 环境建议
+## Recommendations for a Multi-Broker Environment
 
-对于完整的事务语义演示，建议使用多节点的 Kafka 集群环境。
+For a complete demonstration of transactional semantics, a multi-node Kafka cluster environment is recommended.

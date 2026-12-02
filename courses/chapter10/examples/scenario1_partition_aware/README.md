@@ -1,62 +1,62 @@
-# 场景 1: 分区感知生产消费
+# Scenario 1: Partition-Aware Message Production and Consumption
 
-## 教学目的
+## Learning Objectives
 
-演示 Kafka 分区机制，展示消息如何根据 key 被路由到特定分区，以及消费者如何从特定分区消费。
+Demonstrate Kafka's partitioning mechanism, showing how messages are routed to specific partitions according to their keys and how consumers consume messages from specific partitions.
 
-## 核心概念
+## Core Concepts
 
-- 分区 (Partition)
-- 消息键 (Message Key)
-- 分区器 (Partitioner)
-- 消费者分配 (Consumer Assignment)
+- Partition
+- Message Key
+- Partitioner
+- Consumer Assignment
 
-## 示例说明
+## Example Overview
 
-本示例展示如何:
+This example demonstrates how to:
 
-1. 使用特定 key 发送消息到指定分区
-2. 查看消息在分区中的分布
-3. 消费者订阅特定分区进行消费
+1. Send messages with specific keys to designated partitions.
+2. Examine the distribution of messages across partitions.
+3. Subscribe consumers to specific partitions for consumption.
 
-## 运行步骤
+## Execution Steps
 
-### 1. 启动 ZooKeeper 和 Kafka
+### 1. Start ZooKeeper and Kafka
 
-确保已按照主 README 的说明启动 Docker 容器化的 ZooKeeper 和 Kafka 服务。
+Ensure that the Docker-containerized ZooKeeper and Kafka services have been started according to the instructions in the main README.
 
-### 2. 运行生产者脚本
+### 2. Run the producer script
 
 ```bash
 python3 partition_producer.py
 ```
 
-### 3. 运行消费者脚本
+### 3. Run the consumer script
 
 ```bash
 python3 partition_consumer.py
 ```
 
-### 4. 观察输出
+### 4. Observe the output
 
-- 生产者会发送带不同 key 的消息到不同分区
-- 消费者会显示从哪个分区接收到消息
-- 相同 key 的消息总是路由到同一个分区
+- The producer sends messages with different keys to different partitions.
+- The consumer displays the partition from which each message was received.
+- Messages with the same key are always routed to the same partition.
 
-## 预期输出
+## Expected Output
 
-生产者输出示例:
+Example producer output:
 
 ```text
-发送消息: key=user1, value=message1 -> 分区 1
-发送消息: key=user2, value=message2 -> 分区 2
-发送消息: key=user1, value=message3 -> 分区 1
+Sending message: key=user1, value=message1 -> Partition 1
+Sending message: key=user2, value=message2 -> Partition 2
+Sending message: key=user1, value=message3 -> Partition 1
 ```
 
-消费者输出示例:
+Example consumer output:
 
 ```text
-分区 1: 收到消息 key=user1, value=message1
-分区 2: 收到消息 key=user2, value=message2
-分区 1: 收到消息 key=user1, value=message3
+Partition 1: Received message key=user1, value=message1
+Partition 2: Received message key=user2, value=message2
+Partition 1: Received message key=user1, value=message3
 ```
