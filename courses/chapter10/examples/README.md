@@ -1,31 +1,31 @@
-# Kafka 教学示例
+# Kafka Teaching Examples
 
-本目录包含 Kafka 教学实践示例，涵盖核心概念演示和典型应用场景。所有示例已通过 Docker 容器化方式验证。
+This directory contains practical Kafka teaching examples covering demonstrations of core concepts and typical application scenarios. All examples have been validated using Docker containerization.
 
-## 1. 目录结构
+## 1. Directory Structure
 
 ```bash
 examples/
-├── README.md                 # 说明文档
-├── startup_scripts/          # 启动脚本
-│   ├── docker_start_zk.sh   # ZooKeeper Docker 启动脚本
-│   ├── docker_start_kafka.sh # Kafka 单节点 Docker 启动脚本
-│   ├── docker_start_multibroker.sh # Kafka 多节点 Docker 启动脚本
-│   ├── docker_stop_all.sh   # 停止所有 Docker 服务脚本
-│   ├── docker_stop_multibroker.sh # 停止多节点集群脚本
-│   └── multibroker_tools.sh # 多 broker 环境工具脚本
-├── scenario1_partition_aware/ # 场景1: 分区感知生产消费
-├── scenario2_consumer_group/ # 场景2: 消费者组负载均衡
-├── scenario3_exactly_once/   # 场景3: 精确一次语义
-│   └── transactional_multibroker_test.py # 多 broker 事务测试
-├── scenario4_kafka_streams/  # 场景4: Kafka Streams 处理
-└── scenario5_fault_recovery/ # 场景5: 故障恢复演示
-    └── fault_recovery_multibroker.py # 多 broker 故障恢复演示
+├── README.md                 # Documentation
+├── startup_scripts/          # Startup scripts
+│   ├── docker_start_zk.sh   # ZooKeeper Docker startup script
+│   ├── docker_start_kafka.sh # Single-node Kafka Docker startup script
+│   ├── docker_start_multibroker.sh # Multi-node Kafka Docker startup script
+│   ├── docker_stop_all.sh   # Script to stop all Docker services
+│   ├── docker_stop_multibroker.sh # Script to stop the multi-node cluster
+│   └── multibroker_tools.sh # Utilities for multi-broker environments
+├── scenario1_partition_aware/ # Scenario 1: Partition-aware production and consumption
+├── scenario2_consumer_group/ # Scenario 2: Consumer group load balancing
+├── scenario3_exactly_once/   # Scenario 3: Exactly-once semantics
+│   └── transactional_multibroker_test.py # Multi-broker transaction test
+├── scenario4_kafka_streams/  # Scenario 4: Kafka Streams processing
+└── scenario5_fault_recovery/ # Scenario 5: Failure recovery demonstration
+    └── fault_recovery_multibroker.py # Multi-broker failure recovery demonstration
 ```
 
-## 2. 使用说明
+## 2. Usage Instructions
 
-### 2.1 启动 ZooKeeper 和 Kafka 服务
+### 2.1 Start the ZooKeeper and Kafka Services
 
 ```bash
 cd startup_scripts/
@@ -34,17 +34,17 @@ chmod +x *.sh
 ./docker_start_kafka.sh
 ```
 
-### 2.2 运行教学示例
+### 2.2 Run the Teaching Examples
 
-按顺序运行以下场景示例：
+Run the following scenarios in sequence:
 
-1. **分区感知生产消费** - `scenario1_partition_aware/`
-2. **消费者组负载均衡** - `scenario2_consumer_group/`
-3. **精确一次语义** - `scenario3_exactly_once/`
-4. **Kafka Streams 处理** - `scenario4_kafka_streams/`
-5. **故障恢复演示** - `scenario5_fault_recovery/`
+1. **Partition-Aware Production and Consumption** - `scenario1_partition_aware/`
+2. **Consumer Group Load Balancing** - `scenario2_consumer_group/`
+3. **Exactly-Once Semantics** - `scenario3_exactly_once/`
+4. **Kafka Streams Processing** - `scenario4_kafka_streams/`
+5. **Failure Recovery Demonstration** - `scenario5_fault_recovery/`
 
-### 2.3 停止服务
+### 2.3 Stop the Services
 
 ```bash
 ./docker_stop_all.sh
@@ -52,23 +52,23 @@ chmod +x *.sh
 
 ---
 
-## 3. 环境要求
+## 3. Environment Requirements
 
-- Docker Desktop 或 Docker Engine
+- Docker Desktop or Docker Engine
 - Python 3.6+
-- kafka-python 库 (`pip3 install --break-system-packages kafka-python`)
+- kafka-python library (`pip3 install --break-system-packages kafka-python`)
 
-## 4. 注意事项
+## 4. Important Notes
 
-1. 单 broker 环境限制：由于使用单节点 Docker 容器，某些高级功能（如事务完整语义）可能受限
-2. Python 依赖：需要安装 kafka-python 库，建议使用虚拟环境
-3. 端口占用：确保本地 2181 (ZooKeeper) 和 9092 (Kafka) 端口未被占用
+1. Single-broker environment limitations: Because a single-node Docker container is used, certain advanced features (such as full transactional semantics) may be limited.
+2. Python dependencies: The kafka-python library must be installed. Using a virtual environment is recommended.
+3. Port availability: Ensure that local ports 2181 (ZooKeeper) and 9092 (Kafka) are not in use.
 
-## 5. 多 Broker 集群环境（高级功能）
+## 5. Multi-Broker Cluster Environment (Advanced Features)
 
-对于需要完整 Kafka 功能的场景（事务、高可用性、副本复制等），提供了多 broker 集群配置：
+A multi-broker cluster configuration is provided for scenarios requiring full Kafka functionality (transactions, high availability, replication, etc.).
 
-### 5.1 启动多 broker 集群
+### 5.1 Start the Multi-Broker Cluster
 
 ```bash
 cd startup_scripts/
@@ -76,43 +76,43 @@ chmod +x *.sh
 ./docker_start_multibroker.sh
 ```
 
-### 5.2 多 broker 集群信息
+### 5.2 Multi-Broker Cluster Information
 
 - **Broker 1**: localhost:9092
 - **Broker 2**: localhost:9093
 - **Broker 3**: localhost:9094
 - **ZooKeeper**: localhost:2181
 
-### 5.3 多 broker 专用工具
+### 5.3 Dedicated Multi-Broker Utilities
 
 ```bash
-# 创建多副本 topic
+# Create a topic with multiple replicas
 ./multibroker_tools.sh create-topic my-topic 3 3
 
-# 列出所有 topic
+# List all topics
 ./multibroker_tools.sh list-topics
 
-# 查看 topic 详情
+# View topic details
 ./multibroker_tools.sh describe-topic my-topic
 
-# 测试事务功能
+# Test transactional functionality
 ./multibroker_tools.sh test-transactions
 ```
 
-### 5.4 多 broker 专用示例
+### 5.4 Dedicated Multi-Broker Examples
 
-1. **完整事务测试**: `scenario3_exactly_once/transactional_multibroker_test.py`
-2. **真正故障恢复**: `scenario5_fault_recovery/fault_recovery_multibroker.py`
+1. **Complete Transaction Test**: `scenario3_exactly_once/transactional_multibroker_test.py`
+2. **Actual Failure Recovery**: `scenario5_fault_recovery/fault_recovery_multibroker.py`
 
-### 5.5 停止多 broker 集群
+### 5.5 Stop the Multi-Broker Cluster
 
 ```bash
 ./docker_stop_multibroker.sh
 ```
 
-### 5.6 多 broker 环境优势
+### 5.6 Advantages of the Multi-Broker Environment
 
-- ✅ 完整的事务语义支持
-- ✅ 真正的副本复制和高可用性
-- ✅ Leader 自动选举和故障转移
-- ✅ 生产级配置和最佳实践
+- ✅ Full support for transactional semantics
+- ✅ Actual replication and high availability
+- ✅ Automatic leader election and failover
+- ✅ Production-grade configurations and best practices
