@@ -1,16 +1,16 @@
-# 大规模数据场景：Parquet 文件与 CSV 行的对应关系
+# Large-Scale Data Scenario: Correspondence Between Parquet Files and CSV Rows
 
-## 1. 场景说明
+## 1. Scenario Description
 
-假设我们有一个包含 **300 万行**用户数据的 CSV 文件，将其转换为 Parquet 格式后，分析文件组织结构和行对应关系。
+Suppose we have a CSV file containing **3 million rows** of user data. After converting it to Parquet format, we analyze the file organization and the correspondence between rows.
 
-### 1.1 数据规模
+### 1.1 Data Scale
 
-- **CSV 文件**: 300 万行用户数据
-- **每行大小**: 约 200 字节（包含 15 个字段）
-- **总数据量**: 约 600 MB
+- **CSV file**: 3 million rows of user data
+- **Size per row**: Approximately 200 bytes (containing 15 fields)
+- **Total data volume**: Approximately 600 MB
 
-### 1.2 字段结构
+### 1.2 Field Structure
 
 ```csv
 user_id,name,age,city,department,salary,join_date,last_login,email,phone,status,level,projects,skills,performance_score
@@ -18,227 +18,227 @@ user_id,name,age,city,department,salary,join_date,last_login,email,phone,status,
 
 ---
 
-## 2. Parquet 文件组织策略
+## 2. Parquet File Organization Strategies
 
-### 2.1 行组（Row Group）配置
+### 2.1 Row Group Configuration
 
-Parquet 文件会根据配置参数将数据划分为多个行组：
+Parquet files divide data into multiple row groups according to configuration parameters:
 
-**典型配置**:
+**Typical configuration**:
 
-- `parquet.block.size`: 128 MB（默认值）
-- 目标行组大小: 100-200 MB
-- 每个行组包含: **50-100 万行**（取决于数据压缩率）
+- `parquet.block.size`: 128 MB (default)
+- Target row group size: 100–200 MB
+- Rows per row group: **500,000–1,000,000** (depending on the data compression ratio)
 
-### 2.2 文件生成结果
+### 2.2 File Generation Results
 
-对于 300 万行数据，Parquet 通常会生成：
+For 3 million rows of data, Parquet typically generates the following:
 
-#### 方案 A：单个文件，单个行组
-
-```text
-300万行 CSV → 1个 Parquet 文件 → 1个行组（包含300万行）
-```
-
-- **文件大小**: 约 120-180 MB（压缩比 4:1 - 5:1，使用 Snappy 压缩）
-- **行组大小**: 120-180 MB
-- **适用场景**: 中等规模数据，查询需要全表扫描
-
-#### 方案 B：单个文件，多个行组
+#### Option A: Single File, Single Row Group
 
 ```text
-300万行 CSV → 1个 Parquet 文件 → 3个行组（各100万行）
+3 million CSV rows → 1 Parquet file → 1 row group (containing 3 million rows)
 ```
 
-- **文件大小**: 约 120-180 MB
-- **行组 1**: 40-60 MB，100 万行
-- **行组 2**: 40-60 MB，100 万行
-- **行组 3**: 40-60 MB，100 万行
-- **适用场景**: 中等规模数据，支持并行查询
+- **File size**: Approximately 120–180 MB (compression ratio 4:1–5:1, using Snappy compression)
+- **Row group size**: 120–180 MB
+- **Applicable scenario**: Medium-scale data, where queries require full table scans
 
-#### 方案 C：多个文件（分区存储）
+#### Option B: Single File, Multiple Row Groups
 
 ```text
-300万行 CSV → 6个 Parquet 文件 → 每个文件1个行组（各50万行）
+3 million CSV rows → 1 Parquet file → 3 row groups (1 million rows each)
 ```
 
-- **总文件大小**: 约 120-180 MB
-- **文件 1**: 20-30 MB，50 万行（如 department=技术部）
-- **文件 2**: 20-30 MB，50 万行（如 department=销售部）
-- **文件 3**: 20-30 MB，50 万行（如 department=市场部）
-- **文件 4**: 20-30 MB，50 万行（如 department=人事部）
-- **文件 5**: 20-30 MB，50 万行（如 department=财务部）
-- **文件 6**: 20-30 MB，50 万行（如 department=其他）
-- **适用场景**: 大规模数据，分区查询优化
+- **File size**: Approximately 120–180 MB
+- **Row group 1**: 40–60 MB, 1 million rows
+- **Row group 2**: 40–60 MB, 1 million rows
+- **Row group 3**: 40–60 MB, 1 million rows
+- **Applicable scenario**: Medium-scale data, supporting parallel queries
+
+#### Option C: Multiple Files (Partitioned Storage)
+
+```text
+3 million CSV rows → 6 Parquet files → 1 row group per file (500,000 rows each)
+```
+
+- **Total file size**: Approximately 120–180 MB
+- **File 1**: 20–30 MB, 500,000 rows (e.g., department=Technology)
+- **File 2**: 20–30 MB, 500,000 rows (e.g., department=Sales)
+- **File 3**: 20–30 MB, 500,000 rows (e.g., department=Marketing)
+- **File 4**: 20–30 MB, 500,000 rows (e.g., department=Human Resources)
+- **File 5**: 20–30 MB, 500,000 rows (e.g., department=Finance)
+- **File 6**: 20–30 MB, 500,000 rows (e.g., department=Other)
+- **Applicable scenario**: Large-scale data, with partition-based query optimization
 
 ---
 
-## 3. 实际文件结构示例
+## 3. Practical File Structure Examples
 
-### 3.1 CSV 文件结构（行式存储）
+### 3.1 CSV File Structure (Row-Oriented Storage)
 
 ```text
-CSV 文件 (600MB)
-├── 行1: 1,Alice,25,北京,技术部,15000,...
-├── 行2: 2,Bob,30,上海,销售部,12000,...
-├── 行3: 3,Charlie,28,广州,市场部,13000,...
+CSV file (600MB)
+├── Row 1: 1,Alice,25,Beijing,Technology,15000,...
+├── Row 2: 2,Bob,30,Shanghai,Sales,12000,...
+├── Row 3: 3,Charlie,28,Guangzhou,Marketing,13000,...
 ├── ...
-└── 行3000000: 3000000,Zoe,29,成都,人事部,11000,...
+└── Row 3000000: 3000000,Zoe,29,Chengdu,Human Resources,11000,...
 ```
 
-### 3.2 Parquet 文件结构（列式存储）
+### 3.2 Parquet File Structure (Column-Oriented Storage)
 
-#### 3.2.1 单个文件，3 个行组示例
+#### 3.2.1 Example of a Single File with 3 Row Groups
 
 ```text
-Parquet 文件 (150MB)
+Parquet file (150MB)
 ├── Magic Number: "PAR1"
 ├── Row Group 1 (50MB)
 │   ├── Column Chunk: user_id [1-1000000]
-│   ├── Column Chunk: name ["Alice", "Bob", ..., 第100万个名字]
-│   ├── Column Chunk: age [25, 30, 28, ..., 第100万个年龄]
-│   ├── ... 其他12个列块
-│   └── 元数据: 最小值、最大值、行数=1000000
+│   ├── Column Chunk: name ["Alice", "Bob", ..., 1000000th name]
+│   ├── Column Chunk: age [25, 30, 28, ..., 1000000th age]
+│   ├── ... other 12 column chunks
+│   └── Metadata: minimum, maximum, row count=1000000
 ├── Row Group 2 (50MB)
 │   ├── Column Chunk: user_id [1000001-2000000]
-│   ├── Column Chunk: name [第1000001个名字, ..., 第200万个名字]
-│   ├── Column Chunk: age [第1000001个年龄, ..., 第200万个年龄]
-│   ├── ... 其他12个列块
-│   └── 元数据: 最小值、最大值、行数=1000000
+│   ├── Column Chunk: name [1000001st name, ..., 2000000th name]
+│   ├── Column Chunk: age [1000001st age, ..., 2000000th age]
+│   ├── ... other 12 column chunks
+│   └── Metadata: minimum, maximum, row count=1000000
 ├── Row Group 3 (50MB)
 │   ├── Column Chunk: user_id [2000001-3000000]
-│   ├── Column Chunk: name [第2000001个名字, ..., "Zoe"]
-│   ├── Column Chunk: age [第2000001个年龄, ..., 29]
-│   ├── ... 其他12个列块
-│   └── 元数据: 最小值、最大值、行数=1000000
-└── Footer (元数据)
-    ├── FileMetaData: 总行数=3000000, 版本信息, Schema
-    ├── RowGroup元数据: 偏移量、大小、行数
-    ├── Column元数据: 每列的统计信息
+│   ├── Column Chunk: name [2000001st name, ..., "Zoe"]
+│   ├── Column Chunk: age [2000001st age, ..., 29]
+│   ├── ... other 12 column chunks
+│   └── Metadata: minimum, maximum, row count=1000000
+└── Footer (metadata)
+    ├── FileMetaData: total row count=3000000, version information, Schema
+    ├── RowGroup metadata: offset, size, row count
+    ├── Column metadata: statistics for each column
     └── Footer Length
 ```
 
-#### 3.2.2 多个文件，分区存储示例
+#### 3.2.2 Example of Multiple Files with Partitioned Storage
 
 ```text
-目录: /data/users/
-├── department=技术部/ (30MB)
-│   └── part-00000.parquet (50万行)
-├── department=销售部/ (24MB)
-│   └── part-00001.parquet (50万行)
-├── department=市场部/ (20MB)
-│   └── part-00002.parquet (50万行)
-├── department=人事部/ (26MB)
-│   └── part-00003.parquet (50万行)
-├── department=财务部/ (22MB)
-│   └── part-00004.parquet (50万行)
-└── department=其他/ (28MB)
-    └── part-00005.parquet (50万行)
+Directory: /data/users/
+├── department=Technology/ (30MB)
+│   └── part-00000.parquet (500,000 rows)
+├── department=Sales/ (24MB)
+│   └── part-00001.parquet (500,000 rows)
+├── department=Marketing/ (20MB)
+│   └── part-00002.parquet (500,000 rows)
+├── department=Human Resources/ (26MB)
+│   └── part-00003.parquet (500,000 rows)
+├── department=Finance/ (22MB)
+│   └── part-00004.parquet (500,000 rows)
+└── department=Other/ (28MB)
+    └── part-00005.parquet (500,000 rows)
 ```
 
 ---
 
-## 4. 行对应关系详解
+## 4. Detailed Explanation of Row Correspondence
 
-### 4.1 物理存储 vs 逻辑行
+### 4.1 Physical Storage vs Logical Rows
 
-**CSV 逻辑行 → Parquet 物理存储**的映射关系：
+Mapping between **CSV logical rows → Parquet physical storage**:
 
 ```text
-CSV 行号      Parquet 位置
----------    -----------
-1-1000000    → Row Group 1, 各列块的前100万个值
-1000001-2000000 → Row Group 2, 各列块的中间100万个值
-2000001-3000000 → Row Group 3, 各列块的后100万个值
+CSV row number     Parquet location
+--------------     ----------------
+1-1000000          → Row Group 1, the first 1 million values of each column chunk
+1000001-2000000    → Row Group 2, the middle 1 million values of each column chunk
+2000001-3000000    → Row Group 3, the last 1 million values of each column chunk
 ```
 
-### 4.2 列存储的优势
+### 4.2 Advantages of Columnar Storage
 
-#### 4.2.1 查询场景：计算平均薪资
+#### 4.2.1 Query Scenario: Calculating Average Salary
 
-**CSV 方式**:
+**CSV approach**:
 
 ```python
-# 需要读取600MB数据，解析所有字段
+# Read 600MB of data and parse all fields
 with open('users.csv') as f:
     salaries = []
     for line in f:
         columns = line.split(',')
-        salaries.append(float(columns[5]))  # 薪资在第6列
+        salaries.append(float(columns[5]))  # Salary is in the sixth column
     avg_salary = sum(salaries) / len(salaries)
 ```
 
 - **I/O**: 600 MB
-- **CPU**: 解析 15 个字段 × 300 万行
+- **CPU**: Parse 15 fields × 3 million rows
 
-**Parquet 方式**:
+**Parquet approach**:
 
 ```python
-# 只读取salary列的数据
+# Read only data from the salary column
 import pyarrow.parquet as pq
 table = pq.read_table('users.parquet', columns=['salary'])
 avg_salary = table['salary'].to_pandas().mean()
 ```
 
-- **I/O**: 约 12 MB（只读取 salary 列，压缩后）
-- **CPU**: 只处理 salary 列数据
+- **I/O**: Approximately 12 MB (read only the salary column, after compression)
+- **CPU**: Process only data in the salary column
 
 ---
 
-## 5. 性能对比
+## 5. Performance Comparison
 
-### 5.1 存储效率
+### 5.1 Storage Efficiency
 
-| **指标**     | **CSV** | **Parquet** | **优势**   |
+| **Metric** | **CSV** | **Parquet** | **Advantage** |
 | ------------ | ------- | ----------- | ---------- |
-| 文件大小     | 600 MB  | 150 MB      | 4:1 压缩比 |
-| 读取 1000 行 | 600 KB  | 150 KB      | 4 倍更快   |
-| 单列查询     | 600 MB  | 12 MB       | 50 倍更快  |
+| File size | 600 MB | 150 MB | 4:1 compression ratio |
+| Reading 1000 rows | 600 KB | 150 KB | 4 times faster |
+| Single-column query | 600 MB | 12 MB | 50 times faster |
 
-### 5.2 查询性能
+### 5.2 Query Performance
 
-| **查询类型** | **CSV 耗时** | **Parquet 耗时** | **加速比** |
+| **Query Type** | **CSV Time** | **Parquet Time** | **Speedup** |
 | ------------ | ------------ | ---------------- | ---------- |
-| 全表扫描     | 6.0s         | 2.4s             | 2.5x       |
-| 单列聚合     | 6.0s         | 0.3s             | 20x        |
-| 条件查询     | 6.0s         | 0.9s             | 6.7x       |
+| Full table scan | 6.0s | 2.4s | 2.5x |
+| Single-column aggregation | 6.0s | 0.3s | 20x |
+| Conditional query | 6.0s | 0.9s | 6.7x |
 
 ---
 
-## 6. 配置建议
+## 6. Configuration Recommendations
 
-### 6.1 行组大小优化
+### 6.1 Row Group Size Optimization
 
 ```python
-# Spark 配置示例
+# Spark configuration example
 spark.conf.set("parquet.block.size", 134217728)  # 128MB
 spark.conf.set("parquet.page.size", 1048576)     # 1MB
 spark.conf.set("parquet.dictionary.page.size", 8388608)  # 8MB
 
-# 控制行组行数
-df.repartition(6)  # 生成6个文件，每个约50万行
+# Control the number of rows per row group
+df.repartition(6)  # Generate six files, each with approximately 500,000 rows
 ```
 
-### 6.2 分区策略
+### 6.2 Partitioning Strategy
 
 ```python
-# 按部门分区
+# Partition by department
 df.write.partitionBy("department").parquet("/output/users")
 
-# 按时间分区
+# Partition by time
 df.write.partitionBy("year", "month").parquet("/output/users")
 ```
 
 ---
 
-## 7. 总结
+## 7. Summary
 
-对于 300 万行数据的典型场景：
+For a typical scenario involving 3 million rows of data:
 
-1. **文件数量**: 通常生成 1-6 个 Parquet 文件
-2. **行组数量**: 每个文件 1-3 个行组
-3. **行数分布**: 每个行组包含 50-100 万行
-4. **存储节省**: 4:1 压缩比，600MB → 150MB
-5. **查询优势**: 列裁剪使单列查询快 20-50 倍
+1. **Number of files**: Typically 1–6 Parquet files are generated
+2. **Number of row groups**: 1–3 row groups per file
+3. **Row distribution**: Each row group contains 500,000–1,000,000 rows
+4. **Storage savings**: 4:1 compression ratio, 600MB → 150MB
+5. **Query advantage**: Column pruning makes single-column queries 20–50 times faster
 
-Parquet 的列式存储设计通过智能的文件组织、行组划分和列裁剪技术，在大数据场景下提供了显著的性能和存储优势。
+Through intelligent file organization, row group division, and column pruning techniques, Parquet's columnar storage design provides significant performance and storage advantages in big data scenarios.

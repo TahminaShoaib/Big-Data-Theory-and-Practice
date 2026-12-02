@@ -1,135 +1,135 @@
-# State 与容错机制：直观解释与图解
+# State and Fault Tolerance: Intuitive Explanations and Illustrations
 
-## 1. 为什么需要状态（State）与容错（Fault Tolerance）？
+## 1. Why Are State and Fault Tolerance Necessary?
 
-在流式计算中，数据是源源不断到来的。如果程序只是做简单的“输入 -> 输出”转换（如 `map: x * 2`），那么它就是**无状态（Stateless）**的，挂了重启即可，不丢数据就行。
+In stream processing, data arrives continuously. If a program simply performs an "input -> output" transformation (such as `map: x * 2`), it is **stateless**. If it crashes, it can simply be restarted, provided no data is lost.
 
-但大多数有价值的计算都是**有状态（Stateful）**的：
+However, most valuable computations are **stateful**:
 
-- **聚合**：统计过去 1 小时的总成交额（需要记住“当前的累加和”）。
-- **去重**：检查这个用户是否已经领过券（需要记住“已领券用户名单”）。
-- **模式识别**：检测连续 3 次登录失败（需要记住“当前失败次数”）。
+- **Aggregation**: Calculate total transaction value over the past hour (requires remembering the current running sum).
+- **Deduplication**: Check whether a user has already claimed a coupon (requires remembering the list of users who have claimed coupons).
+- **Pattern recognition**: Detect three consecutive failed login attempts (requires remembering the current number of failures).
 
-**核心挑战**：
-如果机器断电了，内存里的“累加和”、“名单”、“次数”全丢了。重启后，计算结果就会从 0 开始，导致数据错误。
-**容错机制**就是要保证：**即使机器炸了，重启后的结果也和没炸过一样（Exactly-Once）。**
+**Core challenge**:
+If a machine loses power, the running sum, list, and count stored in memory are all lost. After restarting, computation begins again at zero, resulting in incorrect data.
+**Fault tolerance** ensures that **even if a machine crashes, the results after restarting are identical to those obtained without a crash (Exactly-Once).**
 
 ---
 
-## 2. 什么是状态（State）？
+## 2. What Is State?
 
-### 2.1 直观类比
+### 2.1 Intuitive Analogies
 
-- **无状态（Stateless）**：像一个**计算器**。你输入 `1+1`，它显示 `2`。它不记得你上次算了什么。
-- **有状态（Stateful）**：像一个**记账本**。你输入 `+100`，它不仅要看这次的 `100`，还要看本子上原本记的 `50`，算出 `150` 并更新本子。这个“本子”就是 **State**。
+- **Stateless**: Like a **calculator**. Enter `1+1`, and it displays `2`. It does not remember your previous calculation.
+- **Stateful**: Like an **accounting ledger**. When you enter `+100`, it considers not only the new `100` but also the existing `50`, calculates `150`, and updates the ledger. This ledger is the **State**.
 
-### 2.2 两种核心状态类型
+### 2.2 Two Core State Types
 
-| **状态类型**                  | **直观理解**                                                                                         | **典型场景**                                                                    |
+| **State Type** | **Intuitive Explanation** | **Typical Scenario** |
 | :---------------------------- | :--------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| **键控状态 (Keyed State)**    | **每人一本专属日记**。张三的数据只查张三的日记，李四的数据查李四的。                                 | 用户累计消费、特定商品的库存。                                                  |
-| **算子状态 (Operator State)** | **任务专属备忘录**。与特定计算任务（Task）绑定。如果是**广播状态**，则像**教室黑板**一样所有人可见。 | Kafka Consumer 的 Offset（偏移量），每个 Consumer Task 记录自己消费的分区位置。 |
+| **Keyed State** | **A separate diary for each person**. Zhang San's data is looked up only in Zhang San's diary, and Li Si's data in Li Si's diary. | Cumulative user spending, inventory for a specific product. |
+| **Operator State** | **A task-specific memorandum**. Bound to a particular computing task. In the case of **broadcast state**, it is visible to everyone like a **classroom blackboard**. | Kafka consumer offsets: each consumer task records its own consumption position in its partitions. |
 
 ---
 
-## 3. 检查点（Checkpoint）：给系统“存个盘”
+## 3. Checkpoint: Saving the System's Progress
 
-为了防挂，我们需要定期把内存里的 State 保存到硬盘（分布式存储，如 HDFS/S3）上。这个过程叫 **Checkpoint**。
+To protect against crashes, we need to periodically save the state in memory to disk (distributed storage, such as HDFS/S3). This process is called **Checkpointing**.
 
-### 3.1 核心难题：流是停不下来的
+### 3.1 Core Challenge: The Stream Cannot Be Stopped
 
-我们不能让整个系统“暂停”来拍照，因为数据源源不断。Flink 使用了 **Chandy-Lamport 算法** 的变体（Barrier 对齐）来实现“运行中拍照”。
+We cannot pause the entire system to take a snapshot because data arrives continuously. Flink uses a variant of the **Chandy-Lamport algorithm** (barrier alignment) to take snapshots while the system is running.
 
-### 3.2 Barrier（栅栏）机制图解
+### 3.2 Illustration of the Barrier Mechanism
 
-想象一条河流（数据流），我们在水里放一个个红色的浮标（**Barrier**）。
+Imagine a river (the data stream) into which we place red buoys (**Barriers**).
 
-**Step 1: Barrier 注入**
-Source 算子发出一个 Barrier（比如 ID=5）。Barrier 之前的数据属于 **Snapshot 5**，Barrier 之后的数据属于 **Snapshot 6**。
+**Step 1: Barrier Injection**
+The source operator emits a barrier (for example, ID=5). Data before the barrier belongs to **Snapshot 5**, while data after it belongs to **Snapshot 6**.
 
 ```text
-数据流:  [D1] [D2] [Barrier-5] [D3] [D4] --->
+Data stream:  [D1] [D2] [Barrier-5] [D3] [D4] --->
 ```
 
-**Step 2: 算子收到 Barrier**
-当一个算子收到 Barrier-5 时：
+**Step 2: The Operator Receives the Barrier**
+When an operator receives Barrier-5:
 
-1. **暂停处理**：暂时不处理 Barrier 后面的 [D3]。
-2. **拍照**：把当前的 State（比如 `sum=100`）异步写入持久化存储。
-3. **转发**：把 Barrier-5 发给下游。
-4. **恢复**：继续处理 [D3]。
+1. **Pause processing**: Temporarily stop processing [D3] after the barrier.
+2. **Take a snapshot**: Asynchronously write the current state (for example, `sum=100`) to persistent storage.
+3. **Forward**: Send Barrier-5 downstream.
+4. **Resume**: Continue processing [D3].
 
-**Step 3: 多流对齐（Alignment）**
-如果一个算子有两个输入流（Input A, Input B）：
+**Step 3: Multi-Stream Alignment**
+If an operator has two input streams (Input A, Input B):
 
-- Input A 的 Barrier-5 到了，Input B 的还没到。
-- 算子必须**等待** Input B 的 Barrier-5（期间 Input A 的新数据 [D3] 必须缓存起来，不能处理，否则会混入 Snapshot 5）。
-- 等齐了，拍照，向下游转发。
+- Barrier-5 arrives on Input A, but has not yet arrived on Input B.
+- The operator must **wait** for Barrier-5 on Input B. During this period, new data [D3] on Input A must be buffered rather than processed; otherwise, it would be mixed into Snapshot 5.
+- Once both barriers have arrived, take the snapshot and forward the barrier downstream.
 
-> **Exactly-Once 的关键**：Barrier 对齐保证了 Snapshot 5 里的状态，精确包含了所有 Barrier-5 之前的数据产生的影响，且**不包含**任何 Barrier-5 之后的数据影响。
-
----
-
-## 4. 故障恢复：时光倒流（Rewind & Replay）
-
-当某个节点挂了：
-
-1. **Stop**：整个作业停止。
-2. **Rewind**：找到最近一次成功的 Checkpoint（比如 Snapshot 5）。
-   - Source 重置 Kafka Offset 到 Snapshot 5 记录的位置。
-   - 各算子重置 State 到 Snapshot 5 记录的值（比如 `sum=100`）。
-3. **Replay**：Source 从 Offset 位置重新读取数据。
-   - [D3], [D4] 会被重新发送。
-   - 算子重新计算。
-   - **结果**：最终状态和没有发生故障时一模一样。
+> **The key to Exactly-Once**: Barrier alignment ensures that the state in Snapshot 5 includes precisely the effects of all data preceding Barrier-5 and **excludes** the effects of any data following Barrier-5.
 
 ---
 
-## 5. 端到端一致性（End-to-End Exactly-Once）
+## 4. Failure Recovery: Rewind & Replay
 
-Checkpoint 机制只能保证 Flink **内部状态**的精确一次（Exactly-Once）。但对于**外部输出**（如写入 MySQL 或 Kafka），故障恢复时的“重放”会导致数据被再次发送，从而在外部系统中产生**重复数据**（即仅满足 At-Least-Once）。
+When a node crashes:
 
-**解决：两阶段提交（Two-Phase Commit, 2PC）**：
-
-这需要 Flink 和外部系统（Sink）配合。
-
-- **输出（Sink）**：采用两阶段提交或幂等/去重机制，保证外部可见的结果不重复不缺失。
-  > **注意**：对于支持事务的外部系统（如 Kafka），下游消费者必须配置 `isolation.level = read_committed` 才能看不到那些 "Pending" 的数据。
-
-### 5.1 流程演示
-
-**阶段 1: 预提交（Pre-Commit）**：
-
-- Flink 开始做 Checkpoint-5。
-- Sink 算子把当前结果写入外部系统，但标记为 **"Pending"（待定）** 或开启一个 **事务**。
-- _外部系统虽然收到了数据，但对用户不可见（读不到）。_
-
-**阶段 2: 正式提交（Commit）**：
-
-- Flink JobManager 确认所有算子都完成了 Checkpoint-5。
-- JobManager 告诉 Sink：“Checkpoint-5 成功了，提交吧！”
-- Sink 向外部系统发送 **Commit** 指令。
-- _外部系统把刚才的 "Pending" 数据改为 "Visible"（可见），事务结束。_
-
-**如果中间挂了？**
-
-- 如果在阶段 2 之前挂了，Checkpoint-5 失败。
-- 恢复时，Flink 回滚到 Checkpoint-4。
-- 外部系统里的那个 "Pending" 事务会因为超时或回滚指令被丢弃。
-- 数据重新计算，重新发起事务。**外部系统永远只看到一份提交成功的数据。**
+1. **Stop**: The entire job stops.
+2. **Rewind**: Locate the most recent successful checkpoint (for example, Snapshot 5).
+   - The source resets the Kafka offset to the position recorded in Snapshot 5.
+   - Each operator resets its state to the value recorded in Snapshot 5 (for example, `sum=100`).
+3. **Replay**: The source rereads data from the offset position.
+   - [D3], [D4] are sent again.
+   - Operators recompute the results.
+   - **Result**: The final state is exactly the same as it would have been without the failure.
 
 ---
 
-## 6. 总结
+## 5. End-to-End Exactly-Once Consistency
 
-| 概念           | 核心作用       | 直观类比                       |
+The checkpoint mechanism can guarantee exactly-once semantics only for Flink's **internal state**. However, for **external output** (such as writing to MySQL or Kafka), replay during failure recovery causes data to be sent again, potentially producing **duplicate data** in the external system (thus satisfying only at-least-once semantics).
+
+**Solution: Two-Phase Commit (2PC)**:
+
+This requires coordination between Flink and the external system (sink).
+
+- **Output (Sink)**: Use two-phase commit or idempotency/deduplication mechanisms to ensure that externally visible results are neither duplicated nor missing.
+  > **Note**: For external systems supporting transactions (such as Kafka), downstream consumers must configure `isolation.level = read_committed` to avoid seeing "Pending" data.
+
+### 5.1 Workflow Demonstration
+
+**Phase 1: Pre-Commit**:
+
+- Flink begins Checkpoint-5.
+- The sink operator writes the current results to the external system but marks them as **"Pending"** or opens a **transaction**.
+- _Although the external system has received the data, it is not visible to users (it cannot be read)._
+
+**Phase 2: Commit**:
+
+- Flink's JobManager confirms that all operators have completed Checkpoint-5.
+- The JobManager tells the sink: "Checkpoint-5 succeeded; commit the transaction!"
+- The sink sends a **Commit** instruction to the external system.
+- _The external system changes the previous "Pending" data to "Visible", and the transaction ends._
+
+**What if a crash occurs during the process?**
+
+- If the crash occurs before Phase 2, Checkpoint-5 fails.
+- During recovery, Flink rolls back to Checkpoint-4.
+- The "Pending" transaction in the external system is discarded due to a timeout or rollback instruction.
+- Data is recomputed and a new transaction is initiated. **The external system always sees only one successfully committed copy of the data.**
+
+---
+
+## 6. Summary
+
+| Concept | Core Function | Intuitive Analogy |
 | :------------- | :------------- | :----------------------------- |
-| **State**      | 记住历史信息   | 记账本                         |
-| **Checkpoint** | 内部状态容错   | 游戏的存档（Save Game）        |
-| **Barrier**    | 协调快照的信号 | 河流里的红色浮标               |
-| **2PC**        | 外部输出容错   | 快递签收（只有确认无误才签字） |
+| **State** | Remember historical information | Accounting ledger |
+| **Checkpoint** | Internal state fault tolerance | Saving a game (Save Game) |
+| **Barrier** | Signal coordinating snapshots | Red buoys in a river |
+| **2PC** | External output fault tolerance | Signing for a delivery (sign only after confirming everything is correct) |
 
-## 7. 参考文献
+## 7. References
 
 [1] Apache Flink. "State Backends." Flink Documentation. [Online]. Available: https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/state/state_backends/
 
