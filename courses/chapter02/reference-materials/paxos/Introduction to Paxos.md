@@ -146,128 +146,128 @@ Reviewing the development of the Paxos family reveals a clear progression of **i
 
 ---
 
-## 3. Paxos 算法族的比较与性能分析
+## 3. Comparison and Performance Analysis of the Paxos Algorithm Family
 
-本章将深入剖析 Paxos 算法族中各个变种的技术特点、性能表现和适用场景。我们将从消息轮数和复杂度这两个核心性能指标入手，详细对比 Basic Paxos、Multi-Paxos、Fast Paxos 等主流算法，并重点分析 $O(n²)$ 复杂度在现代网络环境下的实际意义。最后，我们将提供一份实用的选型指南，帮助读者在不同的业务场景中做出最优的技术决策。
+This chapter examines in depth the technical characteristics, performance, and suitable application scenarios of the various members of the Paxos algorithm family. Starting with the two fundamental performance metrics of message rounds and message complexity, we compare mainstream algorithms such as Basic Paxos, Multi-Paxos, and Fast Paxos in detail, focusing on the practical significance of $O(n²)$ complexity in modern network environments. Finally, we provide a practical algorithm selection guide to help readers make optimal technical decisions across different business scenarios.
 
-### 3.1 核心性能指标解析
+### 3.1 Analysis of Core Performance Metrics
 
-在评估共识算法性能时，**消息轮数**（Message Rounds）和**消息复杂度**（Message Complexity）是两个最关键的量化指标。
+When evaluating the performance of consensus algorithms, **message rounds** and **message complexity** are the two most important quantitative metrics.
 
-**消息轮数**直接决定了达成共识的**延迟**。它定义为从提案发起到达成共识所需的最少通信往返次数。例如，Fast Paxos 的快速路径仅需 1 轮消息（Client → Acceptor → Learner），意味着极低的延迟；而 Basic Paxos 需要 2 轮消息（Prepare + Accept），每增加一轮，通常意味着增加一个网络往返时间（RTT）。更少的轮数不仅降低了延迟，也减少了算法在网络抖动下的脆弱性。
+The number of **message rounds** directly determines the **latency** of reaching consensus. It is defined as the minimum number of communication round trips required from initiating a proposal to reaching consensus. For example, the fast path of Fast Paxos requires only one message round (Client → Acceptor → Learner), implying extremely low latency, whereas Basic Paxos requires two message rounds (Prepare + Accept). Each additional round generally adds one network round-trip time (RTT). Fewer rounds not only reduce latency but also reduce the algorithm's vulnerability to network jitter.
 
-**消息复杂度**则反映了算法的**网络负载**和**扩展性**。它表示达成一次共识所需的消息总数，通常是集群规模 $n$ 的函数。线性复杂度 $O(n)$ 意味着消息量随节点数线性增长，适合大规模集群；而二次复杂度 $O(n²)$ 则意味着消息量随节点数平方增长，这在节点数较多时会显著消耗带宽。理解这两个指标，是深入分析 Paxos 变种性能差异的前提。
+**Message complexity** reflects the algorithm's **network load** and **scalability**. It denotes the total number of messages required to reach consensus once, typically expressed as a function of cluster size $n$. Linear complexity $O(n)$ means that message volume grows linearly with the number of nodes, making it suitable for large clusters. Quadratic complexity $O(n²)$ means that message volume grows with the square of the number of nodes, consuming substantial bandwidth when node counts are high. Understanding these two metrics is a prerequisite for analyzing performance differences among Paxos variants in depth.
 
-### 3.2 Paxos 算法族详细比较
+### 3.2 Detailed Comparison of the Paxos Algorithm Family
 
-#### 3.2.1 Basic Paxos：理论基石
+#### 3.2.1 Basic Paxos: The Theoretical Cornerstone
 
-作为整个家族的鼻祖，**Basic Paxos** 的设计目标是正确性而非性能。它采用经典的**两阶段协议**，因此每次共识都需要 **2 轮消息**。其消息复杂度为线性 **$O(n)$**，每个阶段都需要多数派的响应。虽然这种设计在延迟（2 RTT）和吞吐量（单提案处理）上表现平平，但其**安全性**经过了最严格的证明。因此，它最适合作为**教学演示**，或者用于配置更新、领导者选举等**低频但高一致性**的场景。
+As the ancestor of the entire family, **Basic Paxos** is designed for correctness rather than performance. It adopts the classic **two-phase protocol**, so each consensus instance requires **2 message rounds**. Its message complexity is linear, **$O(n)$**, and each phase requires responses from a majority. Although this design offers modest performance in latency (2 RTT) and throughput (single-proposal processing), its **safety** has been established through the most rigorous proofs. It is therefore most suitable for **instructional demonstrations** or **low-frequency, high-consistency** scenarios such as configuration updates and leader election.
 
-#### 3.2.2 Multi-Paxos：工业界标准
+#### 3.2.2 Multi-Paxos: The Industry Standard
 
-**Multi-Paxos** 是 Basic Paxos 面向工程实践的优化版本。它通过引入稳定的 **Leader** 角色，成功消除了 Prepare 阶段的开销。在 Leader 稳定后，共识过程仅需 **1 轮消息**，消息复杂度保持为 **$O(n)$**。这种优化支持了**流水线**（Pipeline）处理和**批量**（Batching）提交，极大地提升了吞吐量。Multi-Paxos（及其近亲 Raft）因此成为了**日志复制**和**状态机复制**的事实标准，广泛应用于分布式数据库和存储系统中。
+**Multi-Paxos** is an optimized version of Basic Paxos intended for practical engineering applications. By introducing a stable **Leader** role, it successfully eliminates the overhead of the Prepare phase. Once the Leader is stable, consensus requires only **1 message round**, while message complexity remains **$O(n)$**. This optimization supports **pipelining** and **batching** of submissions, substantially increasing throughput. Consequently, Multi-Paxos (and its close relative Raft) has become the de facto standard for **log replication** and **state machine replication**, and is widely used in distributed databases and storage systems.
 
-#### 3.2.3 Fast Paxos：延迟极致
+#### 3.2.3 Fast Paxos: Ultra-Low Latency
 
-**Fast Paxos** 的目标是极致的低延迟。它允许客户端直接向 Acceptor 发送提案，从而在**无冲突**的理想情况下实现 **1 轮消息**共识。然而，这种激进的优化是有代价的：它需要**更大规模的仲裁**（Quorum），且一旦发生冲突，恢复过程需要 **$O(n²)$** 的消息复杂度。因此，Fast Paxos 就像一辆 F1 赛车，极快但对路况（冲突率）要求极高，适合**延迟敏感**且**低冲突**的小规模集群。
+**Fast Paxos** aims to minimize latency. It allows clients to send proposals directly to Acceptors, thereby achieving consensus in **1 message round** under ideal **conflict-free** conditions. However, this aggressive optimization comes at a cost: it requires **larger quorums**, and when a conflict occurs, the recovery process incurs **$O(n²)$** message complexity. Fast Paxos is therefore comparable to a Formula One racing car: extremely fast but highly demanding in terms of road conditions (conflict rate). It is suitable for small clusters with **latency-sensitive** workloads and **low conflict rates**.
 
-#### 3.2.4 Flexible Paxos：资源灵活
+#### 3.2.4 Flexible Paxos: Resource Flexibility
 
-**Flexible Paxos** 打破了传统的多数派限制。它指出只要 Prepare 阶段的 Quorum 和 Accept 阶段的 Quorum 存在交集即可，无需每个阶段都达到多数派。这种**不对称仲裁**的设计保持了 **2 轮消息**和 **$O(n)$** 复杂度，但赋予了系统极大的灵活性。例如，可以配置更小的 Accept Quorum 来提升写入性能，或者适应跨数据中心的**不对称网络拓扑**，非常适合资源受限或网络环境复杂的场景。
+**Flexible Paxos** breaks away from the traditional majority quorum restriction. It establishes that the quorums of the Prepare and Accept phases need only intersect; each phase does not individually require a majority. This **asymmetric quorum** design retains **2 message rounds** and **$O(n)$** complexity while providing the system with considerable flexibility. For example, smaller Accept quorums can be configured to improve write performance or accommodate **asymmetric network topologies** across data centers. This is particularly suitable for resource-constrained scenarios or complex network environments.
 
-#### 3.2.5 EPaxos：无主高并发
+#### 3.2.5 EPaxos: Leaderless High Concurrency
 
-**EPaxos** (Egalitarian Paxos) 彻底抛弃了 Leader 的概念，实现了完全的**去中心化**。它允许所有节点并发提交提案，通过**依赖图**来解决顺序冲突。在**并发处理**和**命令可交换**的场景下，它能实现 **1 轮消息**共识和极高的吞吐量。虽然处理复杂依赖时消息复杂度会退化到 **$O(n²)$**，但其在**跨地域部署**（Geo-Replication）中的低延迟优势使其成为构建全球分布式数据库的有力竞争者。
+**EPaxos** (Egalitarian Paxos) completely abandons the concept of a Leader, achieving full **decentralization**. It allows all nodes to submit proposals concurrently and resolves ordering conflicts through **dependency graphs**. In scenarios involving **concurrent processing** and **commutative commands**, it can achieve consensus in **1 message round** and extremely high throughput. Although message complexity degrades to **$O(n²)$** when handling complex dependencies, its low-latency advantages in **geographically distributed replication** (Geo-Replication) make it a strong contender for constructing globally distributed databases.
 
-### 3.3 深度分析：关于 $O(n²)$ 复杂度的辩证思考
+### 3.3 In-Depth Analysis: A Balanced Perspective on $O(n²)$ Complexity
 
-在 Fast Paxos 和 EPaxos 中出现的 **$O(n²)$** 复杂度往往被视为性能杀手，但这种观点在现代背景下需要辩证看待。
+The **$O(n²)$** complexity found in Fast Paxos and EPaxos is often regarded as detrimental to performance, but this view requires a balanced assessment in the modern context.
 
-首先，这是**延迟优先**策略的必然代价。这两类算法通过增加消息数量（广播）来换取更少的通信轮次。在**现代数据中心网络**（高带宽、低延迟）中，额外的消息开销通常是可以接受的，而减少一个 RTT 带来的延迟收益却非常显著。
+First, it is an inevitable cost of a **latency-first** strategy. Both types of algorithms trade an increased number of messages (broadcasting) for fewer communication rounds. In **modern data center networks** characterized by high bandwidth and low latency, the additional messaging overhead is generally acceptable, whereas the latency benefit of eliminating one RTT is substantial.
 
-其次，这种复杂度是**条件性**的。Fast Paxos 仅在冲突恢复时表现出 $O(n²)$，EPaxos 仅在处理复杂依赖时退化。在实际的**小到中等规模集群**（3-7 节点）中，$O(n²)$ 的绝对消息数（例如 5 节点约 25 条）完全在可控范围内。因此，对于追求极致性能的系统， $O(n²)$ 并非绝对禁区，而是需要权衡的成本。
+Second, this complexity is **conditional**. Fast Paxos exhibits $O(n²)$ complexity only during conflict recovery, while EPaxos degrades only when handling complex dependencies. In practical **small- to medium-sized clusters** (3-7 nodes), the absolute message count associated with $O(n²)$ (for example, approximately 25 messages for 5 nodes) remains entirely manageable. Thus, for systems pursuing the highest performance, $O(n²)$ is not categorically unacceptable, but rather a cost that must be weighed against its benefits.
 
-### 3.4 算法性能权衡总览
+### 3.4 Overview of Algorithm Performance Trade-Offs
 
-| 算法               | 消息轮数      | 消息复杂度     | 延迟特性 | 吞吐量 | 适用规模 | 核心优势           |
+| Algorithm          | Message Rounds | Message Complexity | Latency | Throughput | Suitable Cluster Size | Core Advantages |
 | :----------------- | :------------ | :------------- | :------- | :----- | :------- | :----------------- |
-| **Basic Paxos**    | 2 轮          | $O(n)$         | 中等     | 低     | 任意     | 理论简单，安全性强 |
-| **Multi-Paxos**    | 1 轮 (稳定)   | $O(n)$         | 低       | 高     | 大规模   | 工业标准，高吞吐   |
-| **Fast Paxos**     | 1 轮 (无冲突) | $O(n²)$ (冲突) | 极低     | 中等   | 小规模   | 极致低延迟         |
-| **Flexible Paxos** | 2 轮          | $O(n)$         | 中等     | 高     | 中大规模 | 灵活配置，适应异构 |
-| **EPaxos**         | 1 轮 (并发)   | $O(n²)$ (依赖) | 低       | 极高   | 中等规模 | 无主并发，跨地域   |
+| **Basic Paxos**    | 2 rounds | $O(n)$ | Moderate | Low | Any | Theoretical simplicity, strong safety |
+| **Multi-Paxos**    | 1 round (stable) | $O(n)$ | Low | High | Large | Industry standard, high throughput |
+| **Fast Paxos**     | 1 round (conflict-free) | $O(n²)$ (conflicts) | Extremely low | Moderate | Small | Ultra-low latency |
+| **Flexible Paxos** | 2 rounds | $O(n)$ | Moderate | High | Medium to large | Flexible configuration, adaptation to heterogeneous environments |
+| **EPaxos**         | 1 round (concurrent) | $O(n²)$ (dependencies) | Low | Extremely high | Medium | Leaderless concurrency, geographic distribution |
 
-### 3.5 选型指南：如何选择合适的 Paxos 变种？
+### 3.5 Selection Guide: How to Choose the Appropriate Paxos Variant
 
-在面对众多的 Paxos 变种时，技术选型应遵循“场景驱动”的原则。
+When selecting among numerous Paxos variants, technical decisions should follow a scenario-driven approach.
 
-如果您的业务对**延迟极其敏感**（如高频交易、实时对战），且集群规模较小（<10 节点），**Fast Paxos** 或 **EPaxos** 是首选。前者适合冲突少的环境，后者适合高并发场景。
+If your business is **extremely latency-sensitive** (for example, high-frequency trading or real-time competitive gaming) and the cluster is relatively small (<10 nodes), **Fast Paxos** or **EPaxos** is the preferred choice. The former suits environments with few conflicts, while the latter suits highly concurrent scenarios.
 
-如果您需要构建通用的**高吞吐量**系统（如分布式数据库日志、存储复制），且希望方案成熟稳定，**Multi-Paxos**（或 Raft）是无可争议的工业界标准。它在性能和扩展性之间取得了最佳平衡。
+If you need to construct a general-purpose **high-throughput** system (such as distributed database logging or storage replication) and require a mature, stable solution, **Multi-Paxos** (or Raft) is the undisputed industry standard. It achieves an optimal balance between performance and scalability.
 
-如果您的系统运行在**资源受限**（如 IoT）或**网络拓扑复杂**（如跨洲数据中心）的环境中，**Flexible Paxos** 提供了必要的灵活性，允许您根据实际情况调整 Quorum 配置以优化性能。
+If your system operates in **resource-constrained** environments (such as IoT) or environments with **complex network topologies** (such as intercontinental data centers), **Flexible Paxos** provides the necessary flexibility, allowing you to adjust quorum configurations according to actual conditions to optimize performance.
 
-最后，如果您的需求仅仅是**低频的元数据管理**或配置同步，且希望实现简单，那么返璞归真的 **Basic Paxos** 往往是最稳妥的选择。
+Finally, if your requirements are limited to **low-frequency metadata management** or configuration synchronization and you prefer a simple implementation, the fundamental **Basic Paxos** is often the safest choice.
 
 ---
 
-## 4. Paxos 算法的数学模型：以 Basic Paxos 为例
+## 4. Mathematical Model of the Paxos Algorithm: Basic Paxos as an Example
 
-Basic Paxos 作为整个 Paxos 算法族的理论基石，其严谨的数学模型为分布式共识提供了坚实的概念框架 [1,2]。尽管后续涌现出 Multi-Paxos、Fast Paxos 等针对特定场景优化的变种，但它们无一例外都继承了 Basic Paxos 的安全性保证和核心协议结构 [5,12,13]。本章将深入剖析 Basic Paxos 的数学模型，从角色的逻辑抽象到提案的形式化定义，再到确保算法正确性的安全性不变式和活性条件，为全面理解 Paxos 算法族的运作机制构建必要的理论基础 [1,2,16]。
+As the theoretical cornerstone of the entire Paxos algorithm family, Basic Paxos provides a rigorous mathematical model that establishes a solid conceptual framework for distributed consensus [1,2]. Although subsequent variants such as Multi-Paxos and Fast Paxos have emerged to optimize specific scenarios, they all inherit the safety guarantees and core protocol structure of Basic Paxos [5,12,13]. This chapter examines the mathematical model of Basic Paxos in depth, progressing from the logical abstraction of roles to the formal definition of proposals, and then to the safety invariants and liveness conditions that ensure algorithmic correctness. This establishes the theoretical foundation needed for a comprehensive understanding of how the Paxos algorithm family operates [1,2,16].
 
-### 4.1 角色定义与职责
+### 4.1 Role Definitions and Responsibilities
 
-在 Basic Paxos 算法的逻辑抽象中，系统节点被划分为三种核心角色，每种角色承担着独特的职责并遵循特定的行为规范。需要注意的是，在实际工程实现中，一个物理节点往往同时兼任多种角色，以提高资源利用率。
+In the logical abstraction of Basic Paxos, system nodes are divided into three core roles, each with distinct responsibilities and specific behavioral rules. It is important to note that, in practical engineering implementations, a physical node often performs multiple roles simultaneously to improve resource utilization.
 
-**Proposer（提议者）**是共识过程的发起者，负责提出候选值并推动决策流程。它的核心行为规范包括生成全局唯一且单调递增的提案编号，并严格执行两阶段协议（Prepare 和 Accept）。Proposer 需要具备处理反馈的能力，根据 Acceptor 的响应动态决定是继续推进当前提案，还是在遇到更高编号的竞争提案时重新发起共识，这种基于反馈的自适应机制是解决活锁问题的关键。
+The **Proposer** initiates the consensus process, proposes candidate values, and advances the decision-making workflow. Its core behavioral rules include generating globally unique, monotonically increasing proposal numbers and strictly executing the two-phase protocol (Prepare and Accept). The Proposer must be capable of processing feedback and dynamically deciding, based on Acceptor responses, whether to continue advancing the current proposal or initiate consensus again upon encountering a competing proposal with a higher number. This feedback-based adaptive mechanism is key to resolving livelock problems.
 
-**Acceptor（接受者）**构成了共识决策的"陪审团"，其主要职责是参与投票并维护算法的安全性状态。为了确保决策的一致性，Acceptor 必须持久化存储三个关键状态变量：已承诺的最大提案编号 `promised_n`（用于拒绝旧提案）、已接受的提案编号 `accepted_n` 以及对应的提案值 `accepted_value`。Acceptor 的行为受到严格的约束：对于 Prepare 请求，仅当提案编号大于已承诺编号时才更新承诺；对于 Accept 请求，则必须在不违反已有承诺的前提下接受提案。这种"承诺-接受"机制有效地防止了旧提案干扰新一轮的共识过程。
+The **Acceptor** constitutes the "jury" of consensus decision-making. Its principal responsibilities are to participate in voting and maintain the algorithm's safety state. To ensure consistent decisions, the Acceptor must persistently store three critical state variables: the highest promised proposal number `promised_n (used to reject old proposals), the accepted proposal number `accepted_n, and its corresponding proposal value `accepted_value. Acceptor behavior is strictly constrained: for a Prepare request, it updates its promise only when the proposal number exceeds the promised number; for an Accept request, it must accept the proposal provided that doing so does not violate an existing promise. This "promise-accept" mechanism effectively prevents old proposals from interfering with a new consensus round.
 
-**Learner（学习者）**则是共识结果的被动接收者，负责学习并应用最终达成一致的值。Learner 不直接参与决策过程，而是通过监听 Acceptor 的接受消息来感知共识状态。当它检测到某个特定值被超过半数（Majority）的 Acceptor 接受时，便确认该值为最终决议并进行学习。这种设计将决策逻辑与应用逻辑解耦，使得系统扩展变得更加灵活。
+The **Learner** is a passive recipient of the consensus outcome, responsible for learning and applying the value on which agreement has ultimately been reached. The Learner does not directly participate in decision-making; instead, it observes the consensus state by listening for acceptance messages from Acceptors. When it detects that a particular value has been accepted by more than half (a majority) of the Acceptors, it confirms that value as the final decision and learns it. This design decouples decision-making logic from application logic, enabling greater flexibility in system expansion.
 
-### 4.2 提案的形式化表示
+### 4.2 Formal Representation of Proposals
 
-为了对算法进行严格的数学推导，我们需要对"提案"这一核心概念进行形式化定义。
+To derive the algorithm rigorously using mathematics, we must formally define the core concept of a "proposal."
 
-**定义 4.1**（提案）：一个提案被定义为二元组 `(n, v)`。其中，$n \in \mathbb{N}$ 代表提案编号，它必须满足全局唯一性和单调递增性，通常由时间戳和节点 ID 组合生成；$v \in V$ 代表提案值，属于所有可能值的集合 $V$。
+**Definition 4.1** (Proposal): A proposal is defined as a two-tuple `(n, v). Here, $n \in \mathbb{N}$ denotes the proposal number, which must satisfy global uniqueness and monotonic increase and is typically generated by combining a timestamp with a node ID; $v \in V$ denotes the proposal value, belonging to the set $V$ of all possible values.
 
-**定义 4.2**（提案排序）：提案之间的偏序关系完全取决于其编号的大小。对于任意两个提案 $(n_1, v_1)$ 和 $(n_2, v_2)$，我们定义 $(n_1, v_1) < (n_2, v_2)$ 当且仅当 $n_1 < n_2$。这种排序机制为解决并发冲突提供了明确的优先级准则，确保了算法在多 Proposer 竞争场景下的确定性。
+**Definition 4.2** (Proposal Ordering): The partial ordering relation among proposals depends entirely on the magnitudes of their numbers. For any two proposals $(n_1, v_1)$ and $(n_2, v_2)$, we define $(n_1, v_1) < (n_2, v_2)$ if and only if $n_1 < n_2$. This ordering mechanism provides an explicit priority criterion for resolving concurrency conflicts, ensuring deterministic algorithmic behavior when multiple Proposers compete.
 
-### 4.3 安全性不变式（Safety Invariants）
+### 4.3 Safety Invariants
 
-Paxos 算法之所以被公认为分布式共识的"金标准"，归功于其完备的安全性证明。算法的正确性依赖于以下一系列层层递进的数学不变式：
+Paxos is widely recognized as the "gold standard" of distributed consensus because of its comprehensive safety proofs. The correctness of the algorithm depends on the following progressively stronger mathematical invariants:
 
-**不变式 P1**（承诺不违反）保障了单一 Acceptor 行为的单调性。它规定如果一个 Acceptor $a$ 已经承诺了编号为 $n$ 的提案，那么它绝对不会再接受任何编号小于 $n$ 的提案。其形式化表达为：
+**Invariant P1** (Non-Violation of Promises) guarantees the monotonicity of an individual Acceptor's behavior. It states that if an Acceptor $a$ has promised a proposal numbered $n$, it will never subsequently accept any proposal numbered below $n$. Its formal expression is:
 $$\forall \text{acceptor } a, \forall n \in \mathbb{N}: \text{Promise}(a, n) \Rightarrow \neg\text{Accept}(a, (n', v')) \text{ for any } n' < n$$
 
-**不变式 P2**（一致性）是算法的最终目标，要求所有被选定的提案必须具有相同的值。这意味着无论系统经过多少轮共识，一旦达成决议，结果就是唯一的：
+**Invariant P2** (Agreement) is the ultimate objective of the algorithm, requiring all chosen proposals to have the same value. This means that regardless of how many rounds of consensus the system undergoes, once a decision is reached, the result is unique:
 $$\forall \text{proposals } p_1 = (n_1, v_1), p_2 = (n_2, v_2): \left(\text{chosen}(p_1) \land \text{chosen}(p_2)\right) \Rightarrow v_1 = v_2$$
 
-为了证明 P2，我们需要引入更强的约束。**不变式 P2a**（接受一致性）指出，如果提案 $p_1$ 被选定，那么任何编号更高且被 Acceptor 接受的提案 $p_2$，其值必须与 $p_1$ 相同：
+To prove P2, we must introduce a stronger constraint. **Invariant P2a** (Acceptance Agreement) states that if proposal $p_1$ is chosen, then any proposal $p_2$ with a higher number that is accepted by an Acceptor must have the same value as $p_1$:
 $$\forall \text{proposals } p_1 = (n_1, v_1), p_2 = (n_2, v_2): \left(\text{chosen}(p_1) \land n_2 > n_1 \land \text{accepted}(p_2)\right) \Rightarrow v_2 = v_1$$
 
-进一步地，**不变式 P2b**（提议一致性）将约束前移到了 Proposer 阶段，要求如果提案 $p_1$ 被选定，那么任何编号更高且被 Proposer 提出的提案 $p_2$，其值也必须与 $p_1$ 相同：
+Furthermore, **Invariant P2b** (Proposal Agreement) moves the constraint earlier, to the Proposer stage, requiring that if proposal $p_1$ is chosen, then any proposal $p_2$ with a higher number that is issued by a Proposer must also have the same value as $p_1$:
 $$\forall \text{proposals } p_1 = (n_1, v_1), p_2 = (n_2, v_2): \left(\text{chosen}(p_1) \land n_2 > n_1 \land \text{proposed}(p_2)\right) \Rightarrow v_2 = v_1$$
 
-最终推导出的**不变式 P2c**（核心不变式）给出了 Proposer 选择提案值的具体规则，这是 Paxos 算法设计的核心依据：
+The resulting **Invariant P2c** (Core Invariant) specifies the concrete rules by which a Proposer selects a proposal value. This is the central foundation of the Paxos algorithm design:
 $$\forall \text{proposal } p = (n, v): \text{proposed}(p) \Rightarrow$$
 $$\exists S \subseteq \text{Acceptors}, |S| > |\text{Acceptors}|/2:$$
 $$\left(\forall a \in S: \neg\exists p' = (n', v'), n' < n, \text{accepted}(a, p')\right) \lor$$
-$$\left(\forall a \in S: \max\{n' | \text{accepted}(a, (n', v')), n' < n\} \text{ 对应的值为 } v\right)$$
-简而言之，P2c 要求 Proposer 在提出提案前，必须证明其值不会破坏已达成的共识。
+$$\left(\forall a \in S: \max\{n' | \text{accepted}(a, (n', v')), n' < n\} \text{ corresponds to the value } v\right)$$
+In simple terms, P2c requires the Proposer to demonstrate, before issuing a proposal, that its value will not violate consensus already reached.
 
-### 4.4 活性条件（Liveness Conditions）
+### 4.4 Liveness Conditions
 
-虽然安全性保证了算法"不出错"，但我们还需要活性条件来确保算法"有结果"，即满足终止性（Termination）。
+Although safety guarantees that the algorithm does not produce incorrect results, liveness conditions are also needed to ensure that the algorithm produces a result, thereby satisfying termination.
 
-**条件 L1**（最终领导者）解决了活锁问题。由于多个 Proposer 不断抢占编号可能导致共识无法达成，因此必须存在某个时刻 $t$，在此之后只有一个 Proposer $p$ 处于活跃状态（Leader Election）：
-$$\exists \text{proposer } p, \exists \text{time } t: \forall t' \geq t: \text{p 是唯一活跃的 proposer}$$
+**Condition L1** (Eventual Leader) addresses livelock. Because multiple Proposers continually preempting one another's proposal numbers may prevent consensus from being reached, there must exist a time $t$ after which only one Proposer $p$ remains active (Leader Election):
+$$\exists \text{proposer } p, \exists \text{time } t: \forall t' \geq t: \text{p is the only active proposer}$$
 
-**条件 L2**（网络稳定性）则对底层网络环境提出了基本要求。虽然 Paxos 容忍消息丢失和乱序，但为了达成共识，必须存在某个时刻 $t$ 和一个多数派集合 $M$，使得该集合内的节点间通信是可靠的，从而允许两阶段协议顺利完成：
-$$\exists \text{time } t, \exists \text{majority set } M: \forall t' \geq t: \text{M 中的节点间通信是可靠的}$$
+**Condition L2** (Network Stability) establishes fundamental requirements for the underlying network environment. Although Paxos tolerates message loss and reordering, reaching consensus requires a time $t$ and a majority set $M$ such that communication among nodes in that set is reliable, allowing the two-phase protocol to complete successfully:
+$$\exists \text{time } t, \exists \text{majority set } M: \forall t' \geq t: \text{communication among nodes in M is reliable}$$
 
-这些数学性质共同构成了 Basic Paxos 在异步网络环境中实现正确性和最终一致性的理论保障。
+Together, these mathematical properties constitute the theoretical guarantees of correctness and eventual consistency for Basic Paxos in asynchronous network environments.
 
 ---
 
