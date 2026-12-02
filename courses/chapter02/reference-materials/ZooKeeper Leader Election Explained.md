@@ -1,788 +1,788 @@
-# ZooKeeper Leader 选举机制详解
+# ZooKeeper Leader Election Explained in Detail
 
-## 摘要
+## Abstract
 
-**Apache ZooKeeper** 是一个开源的分布式协调服务 [1]，广泛应用于分布式系统中的配置管理、命名服务、分布式锁等场景。
+**Apache ZooKeeper** is an open-source distributed coordination service [1], widely used in distributed systems for configuration management, naming services, distributed locks, and similar applications.
 
-**Leader 选举**是 ZooKeeper 集群正常运行的核心机制，确保集群在任何时候都有且仅有一个 Leader 节点来协调事务处理。本文将深入分析 ZooKeeper 的 **Leader 选举**算法，通过**三节点集群**的具体场景，详细描述**首次启动**、**集群重启**、**节点宕机**等不同情况下的选举过程。
-
----
-
-## 1. 引言
-
-在分布式系统中，协调服务扮演着至关重要的角色。**ZooKeeper** 作为 Apache 基金会的顶级项目，为分布式应用提供了高可用的协调服务 [1]。其核心的 **ZAB（ZooKeeper Atomic Broadcast）协议** [2] 通过 **Leader 选举**机制确保集群的一致性和可用性。
-
-**Leader 选举**是 ZooKeeper 集群管理的基础，它决定了哪个节点将承担协调者的角色，负责处理所有的写请求并将状态变更同步到其他节点。理解 **Leader 选举**的工作原理对于运维 ZooKeeper 集群、排查问题以及优化性能都具有重要意义。
+**Leader election** is a core mechanism for the normal operation of a ZooKeeper cluster. It ensures that the cluster has exactly one Leader node at any given time to coordinate transaction processing. This article analyzes ZooKeeper's **Leader election** algorithm in depth and uses concrete scenarios involving a **three-node cluster** to describe the election process under different circumstances, including **initial startup**, **cluster restart**, and **node crashes**.
 
 ---
 
-## 2. ZooKeeper 集群架构基础
+## 1. Introduction
 
-### 2.1 集群架构概述
+Coordination services play a crucial role in distributed systems. As a top-level project of the Apache Software Foundation, **ZooKeeper** provides highly available coordination services for distributed applications [1]. Its core **ZAB (ZooKeeper Atomic Broadcast) protocol** [2] ensures cluster consistency and availability through **Leader election**.
 
-ZooKeeper 集群采用主从架构，通过选举机制确保集群的高可用性和数据一致性[1,6]。
+**Leader election** is fundamental to ZooKeeper cluster management. It determines which node assumes the coordinator role, processes all write requests, and synchronizes state changes with other nodes. Understanding how **Leader election** works is important for operating and maintaining ZooKeeper clusters, troubleshooting problems, and optimizing performance.
 
-#### 2.1.1 节点角色与职责
+---
 
-`ZooKeeper` 集群采用主从架构，包含三种节点角色：
+## 2. Fundamentals of ZooKeeper Cluster Architecture
 
-| 节点角色 | 主要职责 | 投票权 | 数量限制 |
+### 2.1 Cluster Architecture Overview
+
+ZooKeeper clusters adopt a primary-replica architecture and use election mechanisms to ensure high availability and data consistency [1,6].
+
+#### 2.1.1 Node Roles and Responsibilities
+
+A `ZooKeeper` cluster adopts a primary-replica architecture with three node roles:
+
+| Node Role | Main Responsibilities | Voting Rights | Number Allowed |
 |----------|----------|--------|----------|
-| **Leader** | 处理写请求、协调事务、维护集群状态 | 有 | 有且仅有 1 个 |
-| **Follower** | 处理读请求、参与投票、同步数据 | 有 | 多个 |
-| **Observer** | 处理读请求、同步数据、不参与投票 | 无 | 多个（可选） |
+| **Leader** | Process write requests, coordinate transactions, maintain cluster state | Yes | Exactly 1 |
+| **Follower** | Process read requests, participate in voting, synchronize data | Yes | Multiple |
+| **Observer** | Process read requests, synchronize data, do not participate in voting | No | Multiple (optional) |
 
-#### 2.1.2 集群规模设计原则
+#### 2.1.2 Cluster Size Design Principles
 
-`ZooKeeper` 集群通常采用奇数个节点，以确保在网络分区时能够形成过半数的仲裁：
+A `ZooKeeper` cluster typically uses an odd number of nodes to ensure that a majority quorum can be formed during a network partition:
 
-| 集群规模 | 容错能力 | 最小仲裁数 | 适用场景 |
+| Cluster Size | Fault Tolerance | Minimum Quorum | Suitable Scenario |
 |----------|----------|------------|----------|
-| **3 节点** | 容忍 1 个故障 | 2 | 开发测试环境 |
-| **5 节点** | 容忍 2 个故障 | 3 | 生产环境 |
-| **7 节点** | 容忍 3 个故障 | 4 | 高可用要求 |
+| **3 nodes** | Tolerates 1 failure | 2 | Development and testing environments |
+| **5 nodes** | Tolerates 2 failures | 3 | Production environments |
+| **7 nodes** | Tolerates 3 failures | 4 | High-availability requirements |
 
-### 2.2 选举机制核心概念
+### 2.2 Core Concepts of the Election Mechanism
 
-#### 2.2.1 投票格式与比较算法
+#### 2.2.1 Vote Format and Comparison Algorithm
 
-**投票格式**：
+**Vote format**:
 
-`ZooKeeper` 使用四元组投票格式[1,6]：`(leader, zxid, peerEpoch, electionEpoch)`
+`ZooKeeper` uses a four-tuple vote format [1,6]: `(leader, zxid, peerEpoch, electionEpoch)`
 
-- **leader**：推荐的 `Leader` **节点 ID**
-- **zxid**：推荐节点的最新**事务 ID**  
-- **peerEpoch**：推荐节点的 `epoch` 值
-- **electionEpoch**：当前选举轮次
+- **leader**: The **node ID** of the proposed `Leader`
+- **zxid**: The latest **transaction ID** of the proposed node
+- **peerEpoch**: The proposed node's `epoch` value
+- **electionEpoch**: The current election round
 
-**比较算法**：
+**Comparison algorithm**:
 
-当节点收到其他节点的投票时，按以下优先级顺序进行比较[1,6]：
+When a node receives another node's vote, it compares the following factors in order of priority [1,6]:
 
-1. **electionEpoch 比较**：
-   - 如果接收到的 `electionEpoch` > 本地 `electionEpoch`，更新本地选举轮次并接受该投票
-   - 如果接收到的 `electionEpoch` < 本地 `electionEpoch`，忽略该投票
-   - 如果相等，继续下一步比较
+1. **electionEpoch comparison**:
+   - If the received `electionEpoch` > the local `electionEpoch`, update the local election round and accept the vote.
+   - If the received `electionEpoch` < the local `electionEpoch`, ignore the vote.
+   - If they are equal, proceed to the next comparison.
 
-2. **peerEpoch 比较**：
-   - 数值越大优先级越高，反映节点的数据版本新旧
-   - 如果不相等，选择 `peerEpoch` 更大的候选者
-   - 如果相等，继续下一步比较
+2. **peerEpoch comparison**:
+   - A higher value has higher priority, reflecting the relative freshness of the node's data version.
+   - If the values differ, select the candidate with the higher `peerEpoch`.
+   - If they are equal, proceed to the next comparison.
 
-3. **zxid 比较**：
-   - **64 位**事务标识符，数值越大优先级越高
-   - 确保选择拥有最新数据的节点作为 `Leader`
-   - 如果不相等，选择 `zxid` 更大的候选者
-   - 如果相等，继续下一步比较
+3. **zxid comparison**:
+   - A **64-bit** transaction identifier; a higher value has higher priority.
+   - Ensures that the node with the most recent data is selected as `Leader`.
+   - If the values differ, select the candidate with the higher `zxid`.
+   - If they are equal, proceed to the next comparison.
 
-4. **leader（myid）比较**：
-   - 节点标识符，数值越大优先级越高
-   - 用于打破前面所有条件都相等的平局情况
-   - 选择 `leader`（即候选者的 `myid`）更大的节点
+4. **leader (myid) comparison**:
+   - Node identifier; a higher value has higher priority.
+   - Used to break ties when all preceding conditions are equal.
+   - Select the node with the higher `leader` value (the candidate's `myid`).
 
-#### 2.2.2 Epoch 概念详解
+#### 2.2.2 Epoch Concepts Explained
 
-**electionEpoch（选举轮次）**：
+**electionEpoch (election round)**:
 
-- **定义**：选举过程中的逻辑时钟，标识当前是第几轮选举
-- **作用**：防止不同轮次的投票相互干扰，确保选举过程的有序性
-- **变化时机**：
-  - 节点进入 LOOKING 状态时，`electionEpoch` 递增
-  - 收到更高 `electionEpoch` 的投票时，更新本地值
-- **生命周期**：仅在选举过程中有效，选举结束后重置
+- **Definition**: A logical clock used during the election process, identifying the current election round.
+- **Purpose**: Prevents votes from different rounds from interfering with one another and ensures an orderly election process.
+- **When it changes**:
+  - When a node enters the LOOKING state, `electionEpoch` increments.
+  - When a vote with a higher `electionEpoch` is received, the local value is updated.
+- **Lifecycle**: Valid only during the election process; reset after the election concludes.
 
-**peerEpoch（节点轮次）**：
+**peerEpoch (node epoch)**:
 
-- **定义**：节点记录的最后一个 `Leader` 的 `epoch` 值
-- **作用**：反映节点参与的最新 `Leader` 任期，确保数据一致性
-- **变化时机**：
-  - 新 `Leader` 当选时，所有节点更新为新的 `peerEpoch`
-  - 节点重启后从持久化存储中恢复
-- **生命周期**：持久化保存，跨选举轮次保持
+- **Definition**: The `epoch` value of the last `Leader` recorded by a node.
+- **Purpose**: Reflects the most recent `Leader` term in which the node participated and ensures data consistency.
+- **When it changes**:
+  - When a new `Leader` is elected, all nodes update to the new `peerEpoch`.
+  - After a node restarts, the value is recovered from persistent storage.
+- **Lifecycle**: Persistently stored and retained across election rounds.
 
-**两者关系与应用场景**：
+**Relationship and application scenarios**:
 
-**关系对比：**
+**Comparison of the relationship:**
 
-- **层次不同**：`electionEpoch` 是选举层面的计数器，`peerEpoch` 是集群层面的版本号
-- **作用域不同**：`electionEpoch` 仅在选举期间有效，`peerEpoch` 在整个集群运行期间有效
-- **优先级**：比较投票时，先比较 `electionEpoch`（确保同一轮选举），再比较 `peerEpoch`（确保数据新旧）
+- **Different levels**: `electionEpoch` is an election-level counter, whereas `peerEpoch` is a cluster-level version number.
+- **Different scopes**: `electionEpoch` is valid only during an election, whereas `peerEpoch` remains valid throughout cluster operation.
+- **Priority**: When comparing votes, compare `electionEpoch` first (to ensure the same election round), followed by `peerEpoch` (to establish relative data freshness).
 
-**实际场景举例**：集群运行中 `Leader` 故障，触发新选举
+**Practical scenario example**: A `Leader` failure during cluster operation triggers a new election.
 
-**节点状态**：
+**Node states**:
 
-- 当前集群 `peerEpoch` = 5（上一个 `Leader` 的任期）
-- **节点 A** 启动选举：`electionEpoch = 1`
-- **节点 B** 收到投票后：`electionEpoch = 1`
+- Current cluster `peerEpoch` = 5 (the previous `Leader`'s term)
+- **Node A** initiates an election: `electionEpoch = 1`
+- **Node B** receives the vote: `electionEpoch = 1`
 
-**选举完成后**：新 `Leader` 的 `peerEpoch = 6`
+**After the election concludes**: The new `Leader` has `peerEpoch = 6`
 
-### 2.3 配置参数与算法
+### 2.3 Configuration Parameters and Algorithms
 
-#### 2.3.1 关键配置参数
+#### 2.3.1 Key Configuration Parameters
 
-**基础配置参数**[6]：
+**Basic configuration parameters** [6]:
 
-| 参数 | 默认值 | 说明 | 影响 |
+| Parameter | Default Value | Description | Impact |
 |------|--------|------|------|
-| `tickTime` | **2000ms** | 心跳间隔 | 故障检测速度 |
-| `initLimit` | **10** | 初始连接超时倍数 | 集群启动时间 |
-| `syncLimit` | **5** | 同步超时倍数 | 数据一致性保证 |
-| `electionAlg` | **3** | 选举算法 | 选举效率和可靠性 |
+| `tickTime` | **2000ms** | Heartbeat interval | Failure detection speed |
+| `initLimit` | **10** | Initial connection timeout multiplier | Cluster startup time |
+| `syncLimit` | **5** | Synchronization timeout multiplier | Data consistency guarantees |
+| `electionAlg` | **3** | Election algorithm | Election efficiency and reliability |
 
-#### 2.3.2 选举时间配置与估算
+#### 2.3.2 Election Timing Configuration and Estimation
 
-ZooKeeper 的选举时间受多个配置参数影响：
+ZooKeeper election time is affected by multiple configuration parameters:
 
-| 参数名称 | 默认值 | 说明 | 影响 |
+| Parameter Name | Default Value | Description | Impact |
 |----------|--------|------|------|
-| **tickTime** | **2000ms** | 基本时间单位，心跳间隔 | 故障检测速度 |
-| **initLimit** | **10** | Follower 连接 Leader 的超时时间（tickTime 的倍数） | 初始同步时间 |
-| **syncLimit** | **5** | Follower 与 Leader 同步的超时时间（tickTime 的倍数） | 数据同步时间 |
+| **tickTime** | **2000ms** | Basic time unit and heartbeat interval | Failure detection speed |
+| **initLimit** | **10** | Timeout for a Follower connecting to the Leader (multiple of tickTime) | Initial synchronization time |
+| **syncLimit** | **5** | Timeout for synchronization between a Follower and the Leader (multiple of tickTime) | Data synchronization time |
 
-**选举时间估算[6]**：
+**Election time estimation [6]**:
 
-**1. 故障检测时间**：
+**1. Failure detection time**:
 
-- 心跳超时：`tickTime * syncLimit = 2000ms * 5 = 10s`
-- 实际检测：通常在 **2-5** 秒内完成
+- Heartbeat timeout: `tickTime * syncLimit = 2000ms * 5 = 10s`
+- Actual detection: Usually completed within **2-5** seconds
 
-**2. 选举过程时间**：
+**2. Election process duration**:
 
-- 投票交换：**1-3** 秒（取决于网络延迟）
-- 结果确认：**1-2** 秒
-- 总计：**3-8** 秒
+- Vote exchange: **1-3** seconds (depending on network latency)
+- Result confirmation: **1-2** seconds
+- Total: **3-8** seconds
 
-**3. 完整恢复时间**：
+**3. Complete recovery time**:
 
-- 故障检测 + 选举过程 + 数据同步：通常 **10-20** 秒
+- Failure detection + election process + data synchronization: Typically **10-20** seconds
 
-#### 2.3.3 选举算法配置详解
+#### 2.3.3 Election Algorithm Configuration Explained
 
-`ZooKeeper 支持多种选举算法，通过 electionAlg 参数配置：
+`ZooKeeper supports multiple election algorithms, configured through the electionAlg parameter:`
 
-| 算法编号 | 算法名称 | 状态 | 说明 |
+| Algorithm Number | Algorithm Name | Status | Description |
 |----------|----------|------|------|
-| **0** | `LeaderElection` | 已废弃 | 原始选举算法，性能较差 |
-| **1** | `AuthFastLeaderElection` | 已废弃 | 带认证的快速选举算法 |
-| **2** | `AuthFastLeaderElection` | 已废弃 | UDP 版本的认证快速选举 |
-| **3** | **`FastLeaderElection`** | **默认推荐** | 当前唯一支持的算法 |
+| **0** | `LeaderElection` | Deprecated | Original election algorithm, with relatively poor performance |
+| **1** | `AuthFastLeaderElection` | Deprecated | Authenticated fast election algorithm |
+| **2** | `AuthFastLeaderElection` | Deprecated | UDP version of authenticated fast election |
+| **3** | **`FastLeaderElection`** | **Recommended default** | Currently the only supported algorithm |
 
-**FastLeaderElection 算法特点** [1,6]：
+**FastLeaderElection algorithm characteristics** [1,6]:
 
-- **高效性**：使用 TCP 连接，减少网络开销
-- **可靠性**：支持网络分区恢复
-- **一致性**：严格按照 (electionEpoch, peerEpoch, zxid, myid) 优先级比较
-- **兼容性**：自 **ZooKeeper 3.6.0** 起为唯一可用算法
+- **Efficiency**: Uses TCP connections to reduce network overhead.
+- **Reliability**: Supports recovery from network partitions.
+- **Consistency**: Strictly compares factors in the priority order (electionEpoch, peerEpoch, zxid, myid).
+- **Compatibility**: The only available algorithm since **ZooKeeper 3.6.0**.
 
-**配置示例**：
+**Configuration example**:
 
 ```bash
-# zoo.cfg 配置文件
+# zoo.cfg configuration file
 tickTime=2000
 initLimit=10
 syncLimit=5
-electionAlg=3  # 使用 FastLeaderElection 算法
+electionAlg=3  # Use the FastLeaderElection algorithm
 ```
 
-### 2.4 投票比较实例分析
+### 2.4 Analysis of Vote Comparison Examples
 
-#### 2.4.1 基于 peerEpoch 的选择
+#### 2.4.1 Selection Based on peerEpoch
 
-> 可能是网络分区恢复后的重新选举，或者多个节点同时重启导致的临时状态不一致
+> This may occur during a re-election after recovery from a network partition, or during temporary state inconsistency caused by several nodes restarting simultaneously.
 
-- **投票 A:** `(leader=1, zxid=0x500000001, peerEpoch=4, electionEpoch=3)`
-- **投票 B:** `(leader=2, zxid=0x500000002, peerEpoch=5, electionEpoch=3)`
+- **Vote A:** `(leader=1, zxid=0x500000001, peerEpoch=4, electionEpoch=3)`
+- **Vote B:** `(leader=2, zxid=0x500000002, peerEpoch=5, electionEpoch=3)`
 
-**比较过程：**
+**Comparison process:**
 
-1. **electionEpoch:** `3 == 3` (相等，继续比较)
-2. **peerEpoch:** `4 < 5` (选择投票 B，因为节点 2 的 `peerEpoch` 更大)
+1. **electionEpoch:** `3 == 3` (equal; continue comparison)
+2. **peerEpoch:** `4 < 5` (select Vote B because Node 2 has a higher `peerEpoch`)
 
-**结果：选择节点 2 作为 Leader。**
+**Result: Select Node 2 as Leader.**
 
-#### 2.4.2 基于 zxid 的选择
+#### 2.4.2 Selection Based on zxid
 
-> 两个节点在同一个 `Leader` 任期内处理了不同数量的事务，导致它们的 `zxid` 不同。当前 `Leader` 宕机后，这两个 Follower 节点参与新的选举。
+> Two nodes processed different numbers of transactions during the same `Leader` term, resulting in different `zxid` values. After the current `Leader` crashes, these two Follower nodes participate in a new election.
 
-- **投票 A:** `(leader=1, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
-- **投票 B:** `(leader=2, zxid=0x500000002, peerEpoch=5, electionEpoch=3)`
+- **Vote A:** `(leader=1, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
+- **Vote B:** `(leader=2, zxid=0x500000002, peerEpoch=5, electionEpoch=3)`
 
-**比较过程：**
+**Comparison process:**
 
-1. **electionEpoch:** `3 == 3` (相等，继续比较)
-2. **peerEpoch:** `5 == 5` (相等，继续比较)
-3. **zxid:** `0x500000001 < 0x500000002` (选择投票 B，因为节点 2 的 zxid 更大)
+1. **electionEpoch:** `3 == 3` (equal; continue comparison)
+2. **peerEpoch:** `5 == 5` (equal; continue comparison)
+3. **zxid:** `0x500000001 < 0x500000002` (select Vote B because Node 2 has a higher zxid)
 
-**结果：选择节点 2 作为 Leader。**
+**Result: Select Node 2 as Leader.**
 
-**原因分析：** 节点 2 的 `zxid` 更大，说明它拥有更新、更完整的数据状态，能够保证数据一致性。
+**Reasoning:** Node 2 has a higher `zxid`, indicating a more recent and complete data state that can ensure data consistency.
 
-#### 2.4.3 基于 myid 的平局决胜
+#### 2.4.3 Tie-Breaking Based on myid
 
-- **投票 A**: `(leader=1, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
-- **投票 B**: `(leader=2, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
+- **Vote A**: `(leader=1, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
+- **Vote B**: `(leader=2, zxid=0x500000001, peerEpoch=5, electionEpoch=3)`
 
-**比较过程：**
+**Comparison process:**
 
-1. `electionEpoch`: `3 == 3` (相等，继续比较)
-2. `peerEpoch`: `5 == 5` (相等，继续比较)  
-3. `zxid`: `0x500000001 == 0x500000001` (相等，继续比较)
-4. `leader`: `1 < 2` (选择投票 B，因为节点 2 的 ID 更大)
+1. `electionEpoch`: `3 == 3` (equal; continue comparison)
+2. `peerEpoch`: `5 == 5` (equal; continue comparison)
+3. `zxid`: `0x500000001 == 0x500000001` (equal; continue comparison)
+4. `leader`: `1 < 2` (select Vote B because Node 2 has a higher ID)
 
-**结果：选择节点 2 作为 Leader。**
+**Result: Select Node 2 as Leader.**
 
 ---
 
-## 3. 三节点集群首次启动选举过程
+## 3. Initial Startup Election Process in a Three-Node Cluster
 
-本章通过具体的三节点集群示例，详细演示首次启动时的选举过程。重点关注节点间的投票交换、比较决策和状态转换的完整流程。
+This chapter uses a concrete three-node cluster example to demonstrate the election process during initial startup in detail. It focuses on the complete workflow of vote exchange, comparison-based decisions, and state transitions between nodes.
 
-### 3.1 场景设置
+### 3.1 Scenario Setup
 
-假设我们有一个三节点的 ZooKeeper 集群：
+Assume that we have a three-node ZooKeeper cluster:
 
-- **节点 A**：`myid=1`，`IP=192.168.1.101`
-- **节点 B**：`myid=2`，`IP=192.168.1.102`  
-- **节点 C**：`myid=3`，`IP=192.168.1.103`
+- **Node A**: `myid=1`, `IP=192.168.1.101`
+- **Node B**: `myid=2`, `IP=192.168.1.102`
+- **Node C**: `myid=3`, `IP=192.168.1.103`
 
-所有节点初始状态：`peerEpoch=0`，`zxid=0`，`electionEpoch=1`，**状态**=`LOOKING`。
+Initial state of all nodes: `peerEpoch=0`, `zxid=0`, `electionEpoch=1`, **state**=`LOOKING`.
 
-假设集群启动顺序是：A → B → C，我们将基于此顺序讨论选举过程。
+Assume that the cluster startup order is A → B → C. We will discuss the election process based on this order.
 
-### 3.2 启动顺序：A → B → C
+### 3.2 Startup Order: A → B → C
 
-#### 3.2.1 节点 A 启动（t=0s）
+#### 3.2.1 Node A Starts (t=0s)
 
-**节点 A 状态**：`LOOKING`
+**Node A state**: `LOOKING`
 
-**初始投票**：(`leader=1`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
+**Initial vote**: (`leader=1`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
 
-**行为**：
+**Behavior**:
 
-1. **向自己投票**：`Vote(1, 0, 0, 1)`
-2. 尝试连接其他节点（B、C 未启动，连接失败）
-3. 等待其他节点启动
+1. **Vote for itself**: `Vote(1, 0, 0, 1)`
+2. Attempt to connect to the other nodes (B and C have not started; connections fail).
+3. Wait for the other nodes to start.
 
-**关键点**：单个节点无法形成过半数仲裁（1 < 2），继续等待。
+**Key point**: A single node cannot form a majority quorum (1 < 2), so it continues waiting.
 
-#### 3.2.2 节点 B 启动（t=10s）
+#### 3.2.2 Node B Starts (t=10s)
 
-**节点 B 状态**：`LOOKING`
+**Node B state**: `LOOKING`
 
-**初始投票**：(`leader=2`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
+**Initial vote**: (`leader=2`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
 
-**投票交换过程**：
+**Vote exchange process**:
 
-1. **步骤 1：B 向 A 发送投票**
+1. **Step 1: B sends its vote to A**
    - B → A: `Vote(2, 0, 0, 1)`
 
-2. **步骤 2：A 收到 B 的投票，比较决策因素**
-   - A 的投票：`(1, 0, 0, 1)`
-   - B 的投票：`(2, 0, 0, 1)`
-   - 比较结果：`electionEpoch 相同，peerEpoch 相同，zxid 相同，myid(2) > myid(1)`
-   - A 更新投票：`Vote(2, 0, 0, 1)`
+2. **Step 2: A receives B's vote and compares the decision factors**
+   - A's vote: `(1, 0, 0, 1)`
+   - B's vote: `(2, 0, 0, 1)`
+   - Comparison result: `electionEpoch equal, peerEpoch equal, zxid equal, myid(2) > myid(1)`
+   - A updates its vote: `Vote(2, 0, 0, 1)`
 
-3. **步骤 3：A 向 B 发送更新后的投票**
+3. **Step 3: A sends its updated vote to B**
    - A → B: `Vote(2, 0, 0, 1)`
 
-4. **步骤 4：投票统计**
-   - **节点 A**：支持**节点 B** (2票中的1票)
-   - **节点 B**：支持**节点 B** (2票中的2票)
+4. **Step 4: Vote counting**
+   - **Node A**: Supports **Node B** (the first of 2 votes)
+   - **Node B**: Supports **Node B** (the second of 2 votes)
 
-**关键点**：虽然 B 获得了所有当前节点的支持，但仍未达到过半数仲裁（2 票 ≥ ⌊3/2⌋ + 1 = 2 票，实际上已经满足，但需要等待 C 节点确认）
+**Key point**: Although B has obtained the support of all currently active nodes, the majority quorum has not yet been reached (2 votes ≥ ⌊3/2⌋ + 1 = 2 votes; the requirement is actually satisfied, but confirmation from Node C must be awaited).
 
-#### 3.2.3 节点 C 启动（t=20s）
+#### 3.2.3 Node C Starts (t=20s)
 
-**节点 C 状态**：`LOOKING`
+**Node C state**: `LOOKING`
 
-**初始投票**：(`leader=3`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
+**Initial vote**: (`leader=3`, `zxid=0`, `peerEpoch=0`, `electionEpoch=1`)
 
-**投票交换过程**：
+**Vote exchange process**:
 
-1. **步骤 1：C 向 A、B 发送投票**
+1. **Step 1: C sends its vote to A and B**
    - C → A: `Vote(3, 0, 0, 1)`
    - C → B: `Vote(3, 0, 0, 1)`
 
-2. **步骤 2：A 收到 C 的投票并比较**
-   - A 当前投票：`(2, 0, 0, 1)`
-   - C 的投票：`(3, 0, 0, 1)`
-   - 比较结果：`electionEpoch 相同，peerEpoch 相同，zxid 相同，myid(3) > myid(2)`
-   - A 更新投票为 `Vote(3, 0, 0, 1)`
+2. **Step 2: A receives C's vote and compares it**
+   - A's current vote: `(2, 0, 0, 1)`
+   - C's vote: `(3, 0, 0, 1)`
+   - Comparison result: `electionEpoch equal, peerEpoch equal, zxid equal, myid(3) > myid(2)`
+   - A updates its vote to `Vote(3, 0, 0, 1)`
 
-3. **步骤 3：B 收到 C 的投票并比较**
-   - B 当前投票：`(2, 0, 0, 1)`
-   - C 的投票：`(3, 0, 0, 1)`
-   - 比较结果：`electionEpoch 相同，peerEpoch 相同，zxid 相同，myid(3) > myid(2)`
-   - B 更新投票为 `Vote(3, 0, 0, 1)`
+3. **Step 3: B receives C's vote and compares it**
+   - B's current vote: `(2, 0, 0, 1)`
+   - C's vote: `(3, 0, 0, 1)`
+   - Comparison result: `electionEpoch equal, peerEpoch equal, zxid equal, myid(3) > myid(2)`
+   - B updates its vote to `Vote(3, 0, 0, 1)`
 
-4. **步骤 4：A、B 向所有节点广播更新后的投票**
+4. **Step 4: A and B broadcast their updated votes to all nodes**
    - A → B,C: `Vote(3, 0, 0, 1)`
    - B → A,C: `Vote(3, 0, 0, 1)`
 
-5. **步骤 5：最终投票统计**
-   - **节点 A**：支持**节点 C** (3票中的1票)
-   - **节点 B**：支持**节点 C** (3票中的2票)  
-   - **节点 C**：支持**节点 C** (3票中的3票)
-   - 总计：3票支持节点 C，达到过半数仲裁（3 ≥ 2）
+5. **Step 5: Final vote counting**
+   - **Node A**: Supports **Node C** (the first of 3 votes)
+   - **Node B**: Supports **Node C** (the second of 3 votes)
+   - **Node C**: Supports **Node C** (the third of 3 votes)
+   - Total: 3 votes support Node C, reaching a majority quorum (3 ≥ 2).
 
-#### 3.2.4 选举结果确认
+#### 3.2.4 Confirmation of Election Results
 
-**选举结果：**
+**Election results:**
 
-- **Leader**：**节点 C** (myid=3)
-- **Follower**：**节点 A** (myid=1)、**节点 B** (myid=2)
+- **Leader**: **Node C** (myid=3)
+- **Followers**: **Node A** (myid=1), **Node B** (myid=2)
 
-**状态转换：**
+**State transitions:**
 
-- **节点 A**：`LOOKING` → `FOLLOWING`
-- **节点 B**：`LOOKING` → `FOLLOWING`  
-- **节点 C**：`LOOKING` → `LEADING`
+- **Node A**: `LOOKING` → `FOLLOWING`
+- **Node B**: `LOOKING` → `FOLLOWING`
+- **Node C**: `LOOKING` → `LEADING`
 
-**后续步骤：**
+**Subsequent steps:**
 
-1. **节点 C** 开始 Leader 初始化
-2. **节点 A**、**节点 B** 连接到 Leader **节点 C**
-3. 进入数据同步阶段（zxid 相同，无需同步）
-4. 集群开始正常服务
+1. **Node C** begins Leader initialization.
+2. **Node A** and **Node B** connect to the Leader, **Node C**.
+3. Enter the data synchronization phase (zxid values are identical; no synchronization is required).
+4. The cluster begins normal service.
 
-### 3.3 时序图总结
+### 3.3 Timeline Summary
 
-| 时间轴 | 节点 A (myid=1) | 节点 B (myid=2) | 节点 C (myid=3) |
+| Timeline | Node A (myid=1) | Node B (myid=2) | Node C (myid=3) |
 |--------|----------------|----------------|----------------|
-| **t=0s** | **[启动] LOOKING**<br/>投票: (1,0,0,1) | **[离线]** | **[离线]** |
-| **t=10s** | **LOOKING**<br/>投票: (2,0,0,1) | **[启动] LOOKING**<br/>投票: (2,0,0,1) | **[离线]** |
-| **t=20s** | **LOOKING**<br/>投票: (3,0,0,1) | **LOOKING**<br/>投票: (3,0,0,1) | **[启动] LOOKING**<br/>投票: (3,0,0,1) |
-| **t=25s** | **FOLLOWING**<br/>连接到 C | **FOLLOWING**<br/>连接到 C | **LEADING**<br/>初始化 Leader |
+| **t=0s** | **[STARTUP] LOOKING**<br/>Vote: (1,0,0,1) | **[OFFLINE]** | **[OFFLINE]** |
+| **t=10s** | **LOOKING**<br/>Vote: (2,0,0,1) | **[STARTUP] LOOKING**<br/>Vote: (2,0,0,1) | **[OFFLINE]** |
+| **t=20s** | **LOOKING**<br/>Vote: (3,0,0,1) | **LOOKING**<br/>Vote: (3,0,0,1) | **[STARTUP] LOOKING**<br/>Vote: (3,0,0,1) |
+| **t=25s** | **FOLLOWING**<br/>Connect to C | **FOLLOWING**<br/>Connect to C | **LEADING**<br/>Initialize Leader |
 
 ---
 
-## 4. 异常场景下的选举机制
+## 4. Election Mechanisms Under Abnormal Conditions
 
-在实际生产环境中，ZooKeeper 集群会面临各种异常情况，每种情况都会触发不同的选举机制。本章将系统分析各种异常场景下的选举过程，包括**集群重启**、**节点故障**、**网络分区**等核心场景。
+In real production environments, ZooKeeper clusters encounter various abnormal conditions, each triggering different election mechanisms. This chapter systematically analyzes the election process in such circumstances, including core scenarios such as **cluster restarts**, **node failures**, and **network partitions**.
 
-### 4.1 集群重启场景
+### 4.1 Cluster Restart Scenario
 
-集群重启场景与首次启动的**关键区别**在于节点具有**历史数据状态**。我们重点分析如何基于 zxid 选择拥有最新数据的节点作为新 Leader。
+The **key difference** between a cluster restart and initial startup is that nodes have **historical data states**. We focus on analyzing how zxid is used to select the node with the most recent data as the new Leader.
 
-#### 4.1.1 场景设置与节点状态
+#### 4.1.1 Scenario Setup and Node States
 
-**重启前集群状态：**
+**Cluster state before restarting:**
 
-假设之前运行的三节点集群因维护需要全部重启，重启前的状态如下：
+Assume that a previously running three-node cluster needs to be restarted in its entirety for maintenance. Its state before the restart is as follows:
 
-- **节点 A**：`myid=1`，`peerEpoch=5`，`zxid=0x500000012`，**角色**：Follower
-- **节点 B**：`myid=2`，`peerEpoch=5`，`zxid=0x500000015`，**角色**：Leader  
-- **节点 C**：`myid=3`，`peerEpoch=5`，`zxid=0x500000010`，**角色**：Follower
+- **Node A**: `myid=1`, `peerEpoch=5`, `zxid=0x500000012`, **role**: Follower
+- **Node B**: `myid=2`, `peerEpoch=5`, `zxid=0x500000015`, **role**: Leader
+- **Node C**: `myid=3`, `peerEpoch=5`, `zxid=0x500000010`, **role**: Follower
 
-**关键信息：**
+**Key information:**
 
-- **重启原因**：计划维护，非故障重启
-- **数据状态**：**节点 B** 作为前 Leader，拥有最新的事务 ID（`zxid=0x500000015`）[2]
-- **预期结果**：**节点 B** 应当重新当选 Leader
+- **Reason for restart**: Planned maintenance, not a failure-induced restart.
+- **Data state**: **Node B**, as the previous Leader, possesses the latest transaction ID (`zxid=0x500000015`) [2].
+- **Expected result**: **Node B** should be re-elected as Leader.
 
-#### 4.1.2 重启顺序：Follower 先重启（C → A → B）
+#### 4.1.2 Restart Order: Followers Restart First (C → A → B)
 
-**节点 C 重启（t=0s）**：
+**Node C restarts (t=0s)**:
 
-- **节点 C 状态**：`LOOKING`
-- **从磁盘恢复**：`peerEpoch=5`, `zxid=0x500000010`, `myid=3`
-- **发现现有 Leader**：连接到节点 B（当前 Leader）
-- **状态转换**：`LOOKING` → `FOLLOWING`
-- **行为**：直接成为 `Follower`，同步数据
+- **Node C state**: `LOOKING`
+- **Recovered from disk**: `peerEpoch=5`, `zxid=0x500000010`, `myid=3`
+- **Discover the existing Leader**: Connect to Node B (current Leader).
+- **State transition**: `LOOKING` → `FOLLOWING`
+- **Behavior**: Immediately become a `Follower` and synchronize data.
 
-**节点 A 重启（t=15s）**：
+**Node A restarts (t=15s)**:
 
-- **节点 A 状态**：`LOOKING`  
-- **从磁盘恢复**：`peerEpoch=5`, `zxid=0x500000012`, `myid=1`
-- **发现现有 Leader**：连接到节点 B（当前 Leader）
-- **状态转换**：`LOOKING` → `FOLLOWING`
-- **行为**：直接成为 `Follower`，同步数据
+- **Node A state**: `LOOKING`
+- **Recovered from disk**: `peerEpoch=5`, `zxid=0x500000012`, `myid=1`
+- **Discover the existing Leader**: Connect to Node B (current Leader).
+- **State transition**: `LOOKING` → `FOLLOWING`
+- **Behavior**: Immediately become a `Follower` and synchronize data.
 
-**节点 B 重启（t=30s）**：
+**Node B restarts (t=30s)**:
 
-- **节点 B 状态**：`LOOKING`
-- **从磁盘恢复**：`peerEpoch=5`, `zxid=0x500000015`, `myid=2`  
-- **触发新选举**：由于 `Leader` 下线，节点 A 和 C 进入 `LOOKING` 状态
-- **初始投票**：各节点投票给自己
-  - 节点 A：`Vote(1, 0x500000012, 5, 2)`
-  - 节点 B：`Vote(2, 0x500000015, 5, 2)`
-  - 节点 C：`Vote(3, 0x500000010, 5, 2)`
+- **Node B state**: `LOOKING`
+- **Recovered from disk**: `peerEpoch=5`, `zxid=0x500000015`, `myid=2`
+- **Trigger a new election**: Because the `Leader` goes offline, Nodes A and C enter the `LOOKING` state.
+- **Initial votes**: Each node votes for itself.
+  - Node A: `Vote(1, 0x500000012, 5, 2)`
+  - Node B: `Vote(2, 0x500000015, 5, 2)`
+  - Node C: `Vote(3, 0x500000010, 5, 2)`
 
-**投票交换与选举结果：**
+**Vote exchange and election results:**
 
-- **比较依据**：`zxid` 优先，节点 B 拥有最新的 `zxid=0x500000015`
-- **最终结果**：
-  - **Leader**：**节点 B** (拥有最新的 zxid)
-  - **Follower**：**节点 A**、**节点 C**
+- **Comparison criterion**: `zxid` takes priority; Node B has the latest `zxid=0x500000015`.
+- **Final result**:
+  - **Leader**: **Node B** (possesses the latest zxid)
+  - **Followers**: **Node A**, **Node C**
 
-#### 4.1.3 重启顺序：Leader 先重启（B → C → A）
+#### 4.1.3 Restart Order: Leader Restarts First (B → C → A)
 
-**节点 B 下线（t=0s）**：
+**Node B goes offline (t=0s)**:
 
-- **节点 B 状态**：下线重启中(为了简化分析，假设节点 B 下线到重新启动完毕时间较长)
-- **剩余节点反应**：节点 A 和 C 检测到 Leader 失效（心跳超时）
-- **触发选举**：节点 A 和 C 进入 `LOOKING` 状态，开始选举
+- **Node B state**: Offline and restarting (to simplify the analysis, assume that a relatively long time elapses between Node B going offline and completing its restart).
+- **Remaining nodes' response**: Nodes A and C detect the Leader failure (heartbeat timeout).
+- **Trigger an election**: Nodes A and C enter the `LOOKING` state and begin an election.
 
-**第一轮选举（A 和 C，t=5s）**：
+**First election round (A and C, t=5s)**:
 
-- **节点 A**：`Vote(1, 0x500000012, 5, 1)`
-- **节点 C**：`Vote(3, 0x500000010, 5, 1)`
-- **投票交换**：A 的 `zxid` 更大，C 更新投票为 `Vote(1, 0x500000012, 5, 1)`
-- **选举结果**：**节点 A** 当选为临时 Leader（只有 2 个节点，满足过半数）
+- **Node A**: `Vote(1, 0x500000012, 5, 1)`
+- **Node C**: `Vote(3, 0x500000010, 5, 1)`
+- **Vote exchange**: A has a higher `zxid`; C updates its vote to `Vote(1, 0x500000012, 5, 1)`.
+- **Election result**: **Node A** is elected temporary Leader (only 2 nodes, satisfying the majority requirement).
 
-**节点 C 重启（t=15s）**：
+**Node C restarts (t=15s)**:
 
-- **节点 C 状态**：`LOOKING`
-- **发现现有 Leader**：连接到节点 A（当前 Leader）
-- **状态转换**：`LOOKING` → `FOLLOWING`
-- **行为**：直接成为 `Follower`，同步数据
+- **Node C state**: `LOOKING`
+- **Discover the existing Leader**: Connect to Node A (current Leader).
+- **State transition**: `LOOKING` → `FOLLOWING`
+- **Behavior**: Immediately become a `Follower` and synchronize data.
 
-> 假设**节点 C** 重启速度很快，以至于在节点 B 重新启动完成之前，节点 C 就已经连接到节点 A 成为 Follower。
+> Assume that **Node C** restarts so quickly that, before Node B completes its restart, Node C has already connected to Node A and become a Follower.
 
-**节点 B 重启完成（t=30s）**：
+**Node B completes its restart (t=30s)**:
 
-- **节点 B 状态**：`LOOKING`
-- **从磁盘恢复**：`peerEpoch=5`, `zxid=0x500000015`, `myid=2`
-- **发现现有 Leader**：连接到节点 A（当前 Leader）
+- **Node B state**: `LOOKING`
+- **Recovered from disk**: `peerEpoch=5`, `zxid=0x500000015`, `myid=2`
+- **Discover the existing Leader**: Connect to Node A (current Leader).
 
-**关键判断**：节点 B 的 `zxid=0x500000015` > 节点 A 的 `zxid=0x500000012`
+**Key determination**: Node B's `zxid=0x500000015` > Node A's `zxid=0x500000012`
 
-**触发新选举**：
+**Trigger a new election**:
 
-- **原因**：节点 B 拥有更新的数据，需要重新选举确保数据一致性
-- **新选举过程**：
-  - 节点 A：`Vote(1, 0x500000012, 5, 2)`
-  - 节点 B：`Vote(2, 0x500000015, 5, 2)`
-  - 节点 C：`Vote(3, 0x500000010, 5, 2)`
-- **投票交换**：所有节点更新投票为 `Vote(2, 0x500000015, 5, 2)`
+- **Reason**: Node B possesses more recent data; a new election is required to ensure data consistency.
+- **New election process**:
+  - Node A: `Vote(1, 0x500000012, 5, 2)`
+  - Node B: `Vote(2, 0x500000015, 5, 2)`
+  - Node C: `Vote(3, 0x500000010, 5, 2)`
+- **Vote exchange**: All nodes update their votes to `Vote(2, 0x500000015, 5, 2)`.
 
-**最终结果**：
+**Final result**:
 
-- **Leader**：**节点 B** (拥有最新的 zxid)
-- **Follower**：**节点 A**、**节点 C**
+- **Leader**: **Node B** (possesses the latest zxid)
+- **Followers**: **Node A**, **Node C**
 
-**节点 A 重启（t=45s）**：
+**Node A restarts (t=45s)**:
 
-- **节点 A 状态**：`LOOKING`
-- **从磁盘恢复**：`peerEpoch=5`, `zxid=0x500000012`, `myid=1`
-- **发现现有 Leader**：连接到节点 B（当前 Leader）
-- **状态转换**：`LOOKING` → `FOLLOWING`
-- **行为**：直接成为 Follower，同步数据
+- **Node A state**: `LOOKING`
+- **Recovered from disk**: `peerEpoch=5`, `zxid=0x500000012`, `myid=1`
+- **Discover the existing Leader**: Connect to Node B (current Leader).
+- **State transition**: `LOOKING` → `FOLLOWING`
+- **Behavior**: Immediately become a Follower and synchronize data.
 
-**重要说明**：此场景展示了 ZooKeeper 的**数据一致性保证机制** —— 即使已有 `Leader`，当拥有更新数据的节点加入时，会触发新选举以确保数据完整性。
+**Important note**: This scenario illustrates ZooKeeper's **data consistency guarantee mechanism**: even when a `Leader` already exists, the arrival of a node possessing more recent data triggers a new election to ensure data integrity.
 
-#### 4.1.4 重启顺序：同时重启（B、A、C 几乎同时）
+#### 4.1.4 Restart Order: Simultaneous Restart (B, A, and C Almost Simultaneously)
 
-**所有节点同时重启（t=0s）**：
+**All nodes restart simultaneously (t=0s)**:
 
-- **初始状态**：所有节点进入 `LOOKING` 状态
-- **从磁盘恢复**：
-  - 节点 A：`peerEpoch=5`, `zxid=0x500000012`, `myid=1`
-  - 节点 B：`peerEpoch=5`, `zxid=0x500000015`, `myid=2`
-  - 节点 C：`peerEpoch=5`, `zxid=0x500000010`, `myid=3`
+- **Initial state**: All nodes enter the `LOOKING` state.
+- **Recovered from disk**:
+  - Node A: `peerEpoch=5`, `zxid=0x500000012`, `myid=1`
+  - Node B: `peerEpoch=5`, `zxid=0x500000015`, `myid=2`
+  - Node C: `peerEpoch=5`, `zxid=0x500000010`, `myid=3`
 
-**选举过程**：
+**Election process**:
 
-- **初始投票**：各节点投票给自己
-  - 节点 A：`Vote(1, 0x500000012, 5, 1)`
-  - 节点 B：`Vote(2, 0x500000015, 5, 1)`
-  - 节点 C：`Vote(3, 0x500000010, 5, 1)`
+- **Initial votes**: Each node votes for itself.
+  - Node A: `Vote(1, 0x500000012, 5, 1)`
+  - Node B: `Vote(2, 0x500000015, 5, 1)`
+  - Node C: `Vote(3, 0x500000010, 5, 1)`
 
-- **投票交换与比较**：
-  - 比较 `zxid`：B(0x500000015) > A(0x500000012) > C(0x500000010)
-  - 所有节点更新投票为 `Vote(2, 0x500000015, 5, 1)`
+- **Vote exchange and comparison**:
+  - Compare `zxid`: B(0x500000015) > A(0x500000012) > C(0x500000010)
+  - All nodes update their votes to `Vote(2, 0x500000015, 5, 1)`.
 
-- **最终结果**：
-  - **Leader**：**节点 B** (拥有最新的 `zxid`)
-  - **Follower**：**节点 A**、**节点 C**
+- **Final result**:
+  - **Leader**: **Node B** (possesses the latest `zxid`)
+  - **Followers**: **Node A**, **Node C**
 
-#### 4.1.5 重启场景总结
+#### 4.1.5 Summary of Restart Scenarios
 
-| 重启顺序 | 选举触发时机 | Leader 选择 | 关键特点 |
+| Restart Order | Election Trigger | Leader Selection | Key Characteristics |
 |----------|-------------|-------------|----------|
-| **Follower 先重启** | `Leader` 重启时 | 数据最新的节点 | 避免不必要的选举 |
-| **Leader 先重启** | `Leader` 下线时 | 数据最新的节点 | 立即触发选举 |
-| **同时重启** | 启动时 | 数据最新的节点 | 类似首次启动选举 |
+| **Followers restart first** | When the `Leader` restarts | Node with the most recent data | Avoids unnecessary elections |
+| **Leader restarts first** | When the `Leader` goes offline | Node with the most recent data | Immediately triggers an election |
+| **Simultaneous restart** | During startup | Node with the most recent data | Similar to initial startup election |
 
-**核心原则**：无论重启顺序如何，拥有最新 zxid 的节点总是会当选 Leader，确保数据一致性。
+**Core principle**: Regardless of the restart order, the node with the latest zxid is always elected Leader, ensuring data consistency.
 
-### 4.2 节点故障场景
+### 4.2 Node Failure Scenarios
 
-#### 4.2.1 场景设置
+#### 4.2.1 Scenario Setup
 
-当前运行中的集群状态：
+Current running cluster state:
 
-- **Leader**：**节点 C** (myid=3)
-- **Follower**：**节点 A** (myid=1)、**节点 B** (myid=2)
-- **当前 epoch**：`6`，**最新 zxid**：`0x600000020`
+- **Leader**: **Node C** (myid=3)
+- **Followers**: **Node A** (myid=1), **Node B** (myid=2)
+- **Current epoch**: `6`, **latest zxid**: `0x600000020`
 
-#### 4.2.2 Leader 节点宕机
+#### 4.2.2 Leader Node Crash
 
-**故障检测（t=0-5s）：**
+**Failure detection (t=0-5s):**
 
-**心跳检测机制[6]：**
+**Heartbeat detection mechanism [6]:**
 
-1. **正常心跳流程：**
-   - **Leader** 每 `tickTime/2` (默认 1 秒) 向 Followers 发送心跳
-   - **Followers** 在 `syncLimit * tickTime` (默认 10 秒) 内必须响应
+1. **Normal heartbeat workflow:**
+   - The **Leader** sends heartbeats to Followers every `tickTime/2` (default 1 second).
+   - **Followers** must respond within `syncLimit * tickTime` (default 10 seconds).
 
-2. **故障检测过程：**
-   - **t=0s**：**节点 C** (Leader) 突然宕机，停止发送心跳
-   - **t=1-2s**：**节点 A** 和 **节点 B** 等待心跳消息
-   - **t=3-4s**：连续 3-4 个心跳周期未收到响应
-   - **t=5s**：达到 `syncLimit` 超时阈值，判定 Leader 故障
+2. **Failure detection process:**
+   - **t=0s**: **Node C** (Leader) suddenly crashes and stops sending heartbeats.
+   - **t=1-2s**: **Node A** and **Node B** wait for heartbeat messages.
+   - **t=3-4s**: No response is received for 3-4 consecutive heartbeat periods.
+   - **t=5s**: The `syncLimit` timeout threshold is reached, and the Leader is determined to have failed.
 
-3. **状态转换：**
-   - **节点 A**：`FOLLOWING` → `LOOKING`
-   - **节点 B**：`FOLLOWING` → `LOOKING`
+3. **State transitions:**
+   - **Node A**: `FOLLOWING` → `LOOKING`
+   - **Node B**: `FOLLOWING` → `LOOKING`
 
-**关键配置参数：**
+**Key configuration parameters:**
 
-- tickTime=2000ms：基础时间单位
-- syncLimit=5：同步超时倍数 (5 × 2s = 10s)
-- initLimit=10：初始化超时倍数
+- tickTime=2000ms: Basic time unit
+- syncLimit=5: Synchronization timeout multiplier (5 × 2s = 10s)
+- initLimit=10: Initialization timeout multiplier
 
-**新一轮选举（t=5-8s）：**
+**New election round (t=5-8s):**
 
-**选举参数：**
+**Election parameters:**
 
-- `electionEpoch=1`（新一轮选举）
-- `peerEpoch=6`（继承原 `Leader` 的 `epoch`）
-- `zxid=0x600000020`（两节点数据一致）
+- `electionEpoch=1` (new election round)
+- `peerEpoch=6` (inherited from the original `Leader`'s `epoch`)
+- `zxid=0x600000020` (the two nodes have consistent data)
 
-**详细投票过程：**
+**Detailed voting process:**
 
-1. **初始投票（t=5s）：**
-   - **节点 A** 投票：`(1, 0x600000020, 6, 1)` → 投给自己
-   - **节点 B** 投票：`(2, 0x600000020, 6, 1)` → 投给自己
+1. **Initial voting (t=5s):**
+   - **Node A** votes: `(1, 0x600000020, 6, 1)` → votes for itself.
+   - **Node B** votes: `(2, 0x600000020, 6, 1)` → votes for itself.
 
-2. **投票交换（t=5-6s）：**
-   - **节点 A** 收到 B 的投票，比较决策因素：
-     - `electionEpoch` 相同 (1)
-     - `peerEpoch` 相同 (6)  
-     - `zxid` 相同 (`0x600000020`)
-     - `myid`：B(2) > A(1) → **A 改投 B**
+2. **Vote exchange (t=5-6s):**
+   - **Node A** receives B's vote and compares the decision factors:
+     - `electionEpoch` equal (1)
+     - `peerEpoch` equal (6)
+     - `zxid` equal (`0x600000020`)
+     - `myid`: B(2) > A(1) → **A switches its vote to B**
 
-   - **节点 B** 收到 A 的投票，比较后确认自己更优，保持投票
+   - **Node B** receives A's vote, confirms after comparison that it is the preferable candidate, and retains its vote.
 
-3. **投票确认（t=6-7s）：**
-   - **节点 A** 发送更新投票：`(2, 0x600000020, 6, 1)`
-   - **节点 B** 收到 A 的支持，达到过半数 (2/2)
+3. **Vote confirmation (t=6-7s):**
+   - **Node A** sends its updated vote: `(2, 0x600000020, 6, 1)`
+   - **Node B** receives A's support, reaching a majority (2/2).
 
-4. **选举结果（t=7-8s）：**
-   - **节点 B** 当选新 `Leader`，状态：`FOLLOWING` → `LEADING`
-   - **节点 A** 成为 `Follower`，状态：`LOOKING` → `FOLLOWING`
+4. **Election result (t=7-8s):**
+   - **Node B** is elected the new `Leader`; state: `FOLLOWING` → `LEADING`
+   - **Node A** becomes a `Follower`; state: `LOOKING` → `FOLLOWING`
 
-**关键时间点：**
+**Key time points:**
 
-- **故障检测**：1-5秒
-- **重新选举**：5-8秒  
-- **服务恢复**：8秒后
+- **Failure detection**: 1-5 seconds
+- **Re-election**: 5-8 seconds
+- **Service recovery**: After 8 seconds
 
-#### 4.2.3 Follower 节点故障
+#### 4.2.3 Follower Node Failure
 
-**单个 Follower 宕机：**
+**Single Follower crash:**
 
-- 集群仍满足过半数要求（2 ≥ 2）
-- 不触发重新选举，集群继续正常服务
-- 故障节点恢复后自动重新加入
+- The cluster still satisfies the majority requirement (2 ≥ 2).
+- No re-election is triggered; the cluster continues normal service.
+- The failed node automatically rejoins after recovery.
 
-**多个 Follower 宕机：**
+**Multiple Follower crashes:**
 
-- 不满足过半数要求时，Leader 自动转为 `LOOKING`
-- **集群停止服务，等待节点恢复**
+- When the majority requirement is no longer satisfied, the Leader automatically transitions to `LOOKING`.
+- **The cluster stops serving requests and waits for node recovery.**
 
-#### 4.2.4 原 Leader 节点恢复
+#### 4.2.4 Recovery of the Original Leader
 
-**节点恢复过程：**
+**Node recovery process:**
 
-1. 从磁盘加载历史状态
-2. 发现集群已有新 Leader
-3. 自动降级为 `Follower` 状态
-4. 连接到当前 Leader 并同步数据
+1. Load the historical state from disk.
+2. Discover that the cluster already has a new Leader.
+3. Automatically transition to the `Follower` state.
+4. Connect to the current Leader and synchronize data.
 
-### 4.3 网络分区场景
+### 4.3 Network Partition Scenarios
 
-#### 4.3.1 网络分区的特征与影响
+#### 4.3.1 Characteristics and Impact of Network Partitions
 
-**网络分区定义：**
-网络分区是指由于网络故障导致集群节点被分割成多个无法相互通信的子集群[3,4]。
+**Definition of a network partition:**
+A network partition occurs when a network failure divides cluster nodes into multiple subclusters that cannot communicate with one another [3,4].
 
-**与节点宕机的区别：**
+**Differences from node crashes:**
 
-| 特征 | 节点宕机 | 网络分区 |
+| Characteristic | Node Crash | Network Partition |
 |------|----------|----------|
-| **节点状态** | 故障节点停止运行 | 所有节点都在运行 |
-| **数据处理** | 故障节点停止处理请求 | 分区内节点可能继续处理请求 |
-| **脑裂风险** | 无风险 | 高风险，需过半数机制防护 |
-| **恢复复杂度** | 相对简单 | 复杂，需检查数据一致性 |
+| **Node state** | Failed node stops running | All nodes are running |
+| **Data processing** | Failed node stops processing requests | Nodes within a partition may continue processing requests |
+| **Split-brain risk** | No risk | High risk; requires protection through a majority mechanism |
+| **Recovery complexity** | Relatively simple | Complex; data consistency must be checked |
 
-#### 4.3.2 分区期间的集群行为
+#### 4.3.2 Cluster Behavior During a Partition
 
-**网络分区检测机制：**
+**Network partition detection mechanism:**
 
-1. **连接监控：**
-   - 每个节点维护与其他节点的 TCP 连接
-   - 定期发送心跳消息检测连接状态
-   - 连接超时阈值：`syncLimit * tickTime`
+1. **Connection monitoring:**
+   - Each node maintains TCP connections to other nodes.
+   - Periodically sends heartbeat messages to check connection status.
+   - Connection timeout threshold: `syncLimit * tickTime`
 
-2. **分区检测过程：**
-   - **t=0s**：网络故障发生，节点间连接中断
-   - **t=1-3s**：各节点尝试重新连接，发送心跳失败
-   - **t=4-5s**：连续心跳失败，判定网络分区
-   - **t=5s**：触发分区处理逻辑
+2. **Partition detection process:**
+   - **t=0s**: A network failure occurs, interrupting connections between nodes.
+   - **t=1-3s**: Nodes attempt to reconnect; heartbeat transmission fails.
+   - **t=4-5s**: Consecutive heartbeat failures lead to detection of a network partition.
+   - **t=5s**: Partition-handling logic is triggered.
 
-**场景设置：**
+**Scenario setup:**
 
-- **分区 1**：**节点 A** (Leader)
-- **分区 2**：**节点 B** + **节点 C** (Followers)
+- **Partition 1**: **Node A** (Leader)
+- **Partition 2**: **Node B** + **Node C** (Followers)
 
-**详细分区行为：**
+**Detailed partition behavior:**
 
-**分区 1 行为（节点 A）：**
+**Partition 1 behavior (Node A):**
 
-1. **连接检测**：无法连接到节点 B 和 C
-2. **过半数检查**：当前分区节点数 1 < 过半数 2
-3. **状态转换**：`LEADING` → `LOOKING`
-4. **服务停止**：停止接受客户端写请求
-5. **等待重连**：持续尝试连接其他节点
+1. **Connection detection**: Cannot connect to Nodes B and C.
+2. **Majority check**: Current partition size 1 < majority quorum 2.
+3. **State transition**: `LEADING` → `LOOKING`
+4. **Service suspension**: Stop accepting client write requests.
+5. **Await reconnection**: Continue attempting to connect to other nodes.
 
-**分区 2 行为（节点 B + C）：**
+**Partition 2 behavior (Nodes B + C):**
 
-1. **Leader 失联检测**：无法连接到 Leader A
-2. **过半数检查**：当前分区节点数 2 ≥ 过半数 2
-3. **触发选举**：B 和 C 进入 `LOOKING` 状态
-4. **选举过程**：基于 `zxid` 和 `myid` 选出新 Leader
-5. **服务继续**：新 Leader 继续提供服务
+1. **Leader disconnection detection**: Cannot connect to Leader A.
+2. **Majority check**: Current partition size 2 ≥ majority quorum 2.
+3. **Trigger an election**: B and C enter the `LOOKING` state.
+4. **Election process**: Elect a new Leader based on `zxid` and `myid`.
+5. **Service continuation**: The new Leader continues providing service.
 
-**关键机制：**
+**Key mechanisms:**
 
-- **过半数原则**确保只有一个分区能够继续服务[3,4]
-- **连接超时检测**快速识别网络分区
-- **状态自动降级**防止脑裂问题
+- The **majority principle** ensures that only one partition can continue providing service [3,4].
+- **Connection timeout detection** rapidly identifies network partitions.
+- **Automatic state demotion** prevents split-brain problems.
 
-#### 4.3.3 网络恢复后的处理
+#### 4.3.3 Handling Network Recovery
 
-**恢复过程：**
+**Recovery process:**
 
-1. **连接重建**：分区节点重新建立网络连接和心跳通信
+1. **Connection re-establishment**: Partitioned nodes re-establish network connections and heartbeat communication.
 
-2. **Leader 仲裁**：
-   - 发现 `Leader` 冲突（原 `Leader A` vs 新 `Leader C`）
-   - 比较 `peerEpoch`：分区 2 的 `epoch` 更新 (7 > 6)
-   - 原 `Leader A` 自动降级为 `Follower`
+2. **Leader arbitration**:
+   - Discover a `Leader` conflict (original `Leader A` vs. new `Leader C`).
+   - Compare `peerEpoch`: Partition 2 has a more recent `epoch` (7 > 6).
+   - The original `Leader A` is automatically demoted to `Follower`.
 
-3. **数据同步**：
-   - 检查各节点的 `zxid` 差异
-   - 执行增量同步或回滚操作
-   - 确保数据一致性
+3. **Data synchronization**:
+   - Examine differences in `zxid` among nodes.
+   - Perform incremental synchronization or rollback operations.
+   - Ensure data consistency.
 
-4. **服务恢复**：集群重新统一，恢复正常服务
+4. **Service recovery**: The cluster reunifies and resumes normal service.
 
-**关键机制：**
+**Key mechanisms:**
 
-- **Epoch 优先原则**：较新的 `epoch` 获得 `Leader` 地位[2]
-- **自动数据同步**：基于 `zxid` 差异进行数据修复[1,2]
+- **Epoch priority principle**: The more recent `epoch` obtains the `Leader` position [2].
+- **Automatic data synchronization**: Repair data based on differences in `zxid` [1,2].
 
-#### 4.3.4 复杂网络分区场景
+#### 4.3.4 Complex Network Partition Scenarios
 
-**场景 1：多重分区（5 节点集群）**：
+**Scenario 1: Multiple Partitions (Five-Node Cluster)**:
 
-**原始集群**：A(Leader) + B + C + D + E
+**Original cluster**: A(Leader) + B + C + D + E
 
-**分区结果：**
+**Partition results:**
 
-- 分区 1：A + B (2 节点，< 过半数 3)
-- 分区 2：C (1 节点，< 过半数 3)  
-- 分区 3：D + E (2 节点，< 过半数 3)
+- Partition 1: A + B (2 nodes, < majority quorum 3)
+- Partition 2: C (1 node, < majority quorum 3)
+- Partition 3: D + E (2 nodes, < majority quorum 3)
 
-**分区行为：**
+**Partition behavior:**
 
-- **所有分区**都无法满足过半数要求
-- **所有节点**转为 `LOOKING` 状态
-- **集群完全停止服务**，等待网络恢复
+- **All partitions** fail to satisfy the majority requirement.
+- **All nodes** transition to the `LOOKING` state.
+- **The cluster completely stops providing service** and waits for network recovery.
 
-**场景 2：级联分区恢复**：
+**Scenario 2: Cascading Partition Recovery**:
 
 ```bash
-t=0s:   A|B-C|D-E (三个分区)
-t=10s:  A-B|C|D-E (B-C 连接恢复)
-t=20s:  A-B-C|D-E (A-C 连接恢复)  
-t=30s:  A-B-C-D-E (完全恢复)
+t=0s:   A|B-C|D-E (three partitions)
+t=10s:  A-B|C|D-E (B-C connection restored)
+t=20s:  A-B-C|D-E (A-C connection restored)
+t=30s:  A-B-C-D-E (complete recovery)
 ```
 
-**恢复过程：**
+**Recovery process:**
 
-1. **t=10s**：分区 1 (A+B) 达到过半数，选举 Leader
-2. **t=20s**：C 加入分区 1，无需重新选举
-3. **t=30s**：D、E 加入，集群完全恢复
+1. **t=10s**: Partition 1 (A+B) reaches a majority and elects a Leader.
+2. **t=20s**: C joins Partition 1; no re-election is needed.
+3. **t=30s**: D and E join, and the cluster fully recovers.
 
-**场景 3：不对称分区**:
+**Scenario 3: Asymmetric Partition**:
 
-**分区类型**：单向网络故障
+**Partition type**: Unidirectional network failure
 
-- A → B, C：连接正常
-- B, C → A：连接中断
+- A → B, C: Connections are normal.
+- B, C → A: Connections are interrupted.
 
-**复杂行为：**
+**Complex behavior:**
 
-- **节点 A** 认为集群正常，继续发送心跳
-- **节点 B, C** 检测到 Leader 失联，触发选举
-- **潜在脑裂风险**：需要严格的过半数检查
+- **Node A** considers the cluster healthy and continues sending heartbeats.
+- **Nodes B, C** detect disconnection from the Leader and trigger an election.
+- **Potential split-brain risk**: Strict majority checks are required.
 
 ---
 
-## 5. 总结
+## 5. Summary
 
-ZooKeeper 的 Leader 选举机制是其分布式协调能力的核心基础。通过本文的详细分析，从基础架构到具体的选举场景，我们全面了解了 ZooKeeper 选举机制的工作原理。
+ZooKeeper's Leader election mechanism is the core foundation of its distributed coordination capabilities. Through the detailed analysis in this article, from the underlying architecture to specific election scenarios, we have gained a comprehensive understanding of how ZooKeeper's election mechanism operates.
 
-### 5.1 核心选举场景分类
+### 5.1 Classification of Core Election Scenarios
 
-通过前面章节的详细分析，我们可以对 ZooKeeper 的各种选举场景进行归纳总结：
+Based on the detailed analysis in the preceding chapters, the various ZooKeeper election scenarios can be summarized as follows:
 
-| 场景类型 | 具体场景 | 主要特点 | 关键机制 |
+| Scenario Type | Specific Scenario | Main Characteristics | Key Mechanisms |
 |----------|----------|----------|----------|
-| **正常场景** | 首次启动选举 | 所有节点同时启动，按 myid 优先级选举 | myid 比较、过半数确认 |
-| **故障场景** | Leader 故障 | Follower 检测到 Leader 失联，重新选举 | 心跳检测、状态转换 |
-| **故障场景** | Follower 故障 | 不影响 Leader 地位，故障恢复后重新加入 | 数据同步、状态恢复 |
-| **网络场景** | 网络分区 | 集群被分割，只有过半数分区能提供服务 | 过半数机制、分区检测 |
-| **网络场景** | 网络恢复 | 分区合并，解决 Leader 冲突 | Epoch 比较、数据同步 |
+| **Normal scenario** | Initial startup election | All nodes start simultaneously; election follows myid priority | myid comparison, majority confirmation |
+| **Failure scenario** | Leader failure | Followers detect disconnection from the Leader and re-elect | Heartbeat detection, state transitions |
+| **Failure scenario** | Follower failure | Does not affect the Leader's position; rejoins after recovery | Data synchronization, state recovery |
+| **Network scenario** | Network partition | The cluster is divided; only the majority partition can provide service | Majority mechanism, partition detection |
+| **Network scenario** | Network recovery | Partitions merge; Leader conflicts are resolved | Epoch comparison, data synchronization |
 
-### 5.2 选举决策因素及优先级
+### 5.2 Election Decision Factors and Priorities
 
-ZooKeeper 选举过程中的决策因素按优先级排序[1,6]：
+The decision factors in ZooKeeper's election process are ranked by priority [1,6]:
 
-1. **electionEpoch（选举轮次）**：优先级最高，确保选举的时序性
-2. **peerEpoch（数据版本）**：保证数据一致性
-3. **zxid（事务ID）**：数据完整性保证，选择最新数据的节点
-4. **myid（节点ID）**：最后的决定因素，确保选举结果的确定性
+1. **electionEpoch (election round)**: Highest priority; ensures the temporal ordering of elections.
+2. **peerEpoch (data version)**: Ensures data consistency.
+3. **zxid (transaction ID)**: Guarantees data integrity by selecting the node with the most recent data.
+4. **myid (node ID)**: Final deciding factor; ensures deterministic election results.
 
-**应用场景：**
+**Application scenarios:**
 
-- **集群启动**：主要依赖 myid（数据相同时）
-- **故障恢复**：主要依赖 zxid（选择数据最新节点）
-- **网络分区**：依赖过半数原则和 peerEpoch
+- **Cluster startup**: Relies primarily on myid (when data is identical).
+- **Failure recovery**: Relies primarily on zxid (to select the node with the most recent data).
+- **Network partition**: Relies on the majority principle and peerEpoch.
 
-### 5.3 关键学习要点
+### 5.3 Key Learning Points
 
-**选举机制的核心特性：**
+**Core characteristics of the election mechanism:**
 
-1. **过半数原则**：确保集群的一致性和可用性，防止"脑裂"问题[3,4]
-2. **数据优先**：优先选择拥有最新数据的节点作为 Leader[1,2]
-3. **自动恢复**：无需人工干预的故障检测和恢复能力[1,6]
-4. **状态一致**：所有节点最终达到一致的集群状态[2,3]
+1. **Majority principle**: Ensures cluster consistency and availability and prevents split-brain problems [3,4].
+2. **Data priority**: Prioritizes the node with the most recent data as Leader [1,2].
+3. **Automatic recovery**: Failure detection and recovery capabilities without manual intervention [1,6].
+4. **State consistency**: All nodes eventually reach a consistent cluster state [2,3].
 
-**理解要点：**
+**Points to understand:**
 
-- 选举不是随机的，而是基于明确的优先级规则
-- 过半数机制防止了"脑裂"问题
-- 选举过程保证了数据的一致性和完整性
+- Elections are not random; they follow explicit priority rules.
+- The majority mechanism prevents split-brain problems.
+- The election process ensures data consistency and integrity.
 
 ---
 
-## 参考文献
+## References
 
 [1] Hunt, P., Konar, M., Junqueira, F. P., & Reed, B. (2010). ZooKeeper: Wait-free coordination for Internet-scale systems. *Proceedings of the 2010 USENIX Annual Technical Conference (USENIX ATC '10)*, 145-158. USENIX Association.
 
@@ -796,7 +796,7 @@ ZooKeeper 选举过程中的决策因素按优先级排序[1,6]：
 
 [6] Junqueira, F., & Reed, B. (2013). *ZooKeeper: Distributed Process Coordination*. O'Reilly Media.
 
-[7] 倪超. (2015). *从 Paxos 到 ZooKeeper：分布式一致性原理与实践*. 电子工业出版社.
+[7] Ni, Chao. (2015). *From Paxos to ZooKeeper: Principles and Practice of Distributed Consistency*. Publishing House of Electronics Industry.
 
 [8] Kleppmann, M. (2017). *Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems*. O'Reilly Media.
 
