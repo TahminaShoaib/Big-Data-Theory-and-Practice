@@ -734,207 +734,207 @@ To comprehensively evaluate the position of Paxos, we compare it with Raft, PBFT
 - **PBFT**: Used only in scenarios requiring protection against malicious nodes (such as consortium blockchains), because of its considerable performance overhead.
 - **EPaxos**: Suitable for geographically distributed deployments (Geo-Replication) with relatively few write conflicts, providing better latency performance.
 
-## 7. Paxos 算法的理论应用领域
+## 7. Theoretical Application Domains of Paxos
 
-Paxos 算法不仅是一个具体的共识协议，更是构建现代分布式系统的理论基石。从状态机复制模型到强一致性保证，从容错设计到高可用架构，Paxos 的思想贯穿了分布式计算的各个层面。本章将探讨 Paxos 在分布式理论体系中的核心地位，以及它如何指导从传统数据库到区块链、云原生等前沿技术的设计与实现。
+Paxos is not merely a specific consensus protocol; it is also a theoretical cornerstone for constructing modern distributed systems. From state machine replication models to strong consistency guarantees, and from fault-tolerant design to highly available architectures, the principles of Paxos permeate every level of distributed computing. This chapter examines the central position of Paxos in distributed systems theory and how it guides the design and implementation of technologies ranging from traditional databases to emerging blockchain and cloud-native systems.
 
-### 7.1 分布式系统理论基础
+### 7.1 Theoretical Foundations of Distributed Systems
 
-Paxos 算法族作为分布式共识的理论基石，为以下研究领域提供了重要基础：
+As a theoretical cornerstone of distributed consensus, the Paxos algorithm family provides an important foundation for the following research domains.
 
-#### 7.1.1 状态机复制（State Machine Replication）
+#### 7.1.1 State Machine Replication
 
-状态机复制（State Machine Replication, SMR）是实现容错服务的标准方法。其理论基础是一个确定性状态机 $S = (Q, \Sigma, \delta, q_0, F)$，其中 $Q$ 是状态集合，$\Sigma$ 是输入集合，$\delta$ 是状态转移函数。SMR 的核心要求是：如果多个副本以相同的初始状态 $q_0$ 开始，并且以相同的顺序执行相同的操作序列 $op_1, op_2, \ldots, op_n$，那么它们最终将处于相同的状态，并产生相同的输出 [16]。
+State machine replication (SMR) is a standard method for implementing fault-tolerant services. Its theoretical foundation is a deterministic state machine $S = (Q, \Sigma, \delta, q_0, F)$, where $Q$ is the set of states, $\Sigma$ is the set of inputs, and $\delta$ is the state transition function. The fundamental requirement of SMR is that if multiple replicas begin in the same initial state $q_0$ and execute the same sequence of operations $op_1, op_2, \ldots, op_n$ in the same order, they will ultimately reach identical states and produce identical outputs [16].
 
-Paxos 在 SMR 中的关键作用在于**定序**。它确保了所有非故障副本能够对输入的操作序列达成全局一致的顺序 [1,2]。通过 Paxos 协议，分布式系统能够在部分节点故障的情况下，依然保证状态机副本间的强一致性，从而实现高可用的容错服务。
+The key role of Paxos in SMR is **ordering**. It ensures that all non-faulty replicas can agree on a globally consistent ordering of the input operation sequence [1,2]. Through Paxos, distributed systems can maintain strong consistency among state machine replicas even when some nodes fail, thereby providing highly available, fault-tolerant services.
 
-#### 7.1.2 分布式数据一致性模型
+#### 7.1.2 Distributed Data Consistency Models
 
-在分布式一致性模型（Consistency Models）的层级结构中，Paxos 提供了最高级别的保证。如下图所示，一致性模型由强到弱依次排列：
-
-```text
-强一致性 (Strong Consistency)
-    ↓
-线性一致性 (Linearizability) ← Paxos 保证
-    ↓
-顺序一致性 (Sequential Consistency)
-    ↓
-因果一致性 (Causal Consistency)
-    ↓
-最终一致性 (Eventual Consistency)
-```
-
-Paxos 保证了**线性一致性（Linearizability）**，这意味着操作一旦完成，对所有后续的读操作都是可见的，且操作看起来是原子且瞬时发生的 [1,2,16]。在 CAP 定理的框架下，Paxos 属于 **CP**（Consistency & Partition Tolerance）系统，即在网络分区发生时，优先保证数据的一致性，必要时牺牲部分可用性。这使得 Paxos 成为构建强一致性存储系统（如 Spanner, Etcd）的首选理论基础。
-
-### 7.2 分布式算法设计原理
-
-#### 7.2.1 共识算法族的设计模式
-
-Paxos 的设计体现了分布式共识算法的几个通用设计模式：
-
-1. **两阶段提交（Two-Phase Commit）**：通过 Prepare-Promise 和 Accept-Accepted 两个阶段，分离了"提案权的获取"与"提案值的确认"，有效解决了并发冲突。
-2. **多数派决策（Quorum-based Decision）**：利用 $N/2 + 1$ 的多数派机制，确保了系统的活性与安全性，避免了单点故障。
-3. **全局偏序（Global Ordering）**：通过单调递增的提案编号，为异步系统中的事件建立了全序关系。
-
-基于这些模式，衍生出了丰富的算法变种以适应不同场景：**Fast Paxos** 通过减少消息轮数优化延迟；**Multi-Paxos** 引入稳定的 Leader 角色以提升吞吐量；**Generalized Paxos** 允许不冲突的操作并发执行；而 **Vertical Paxos** 则专注于动态成员变更（Reconfiguration）的处理。
-
-#### 7.2.2 容错系统的理论框架
-
-在分布式系统的故障模型层级中，故障类型由轻到重可以分为：时序故障、遗漏故障、崩溃故障、恶意故障和拜占庭故障。
-
-Paxos 主要解决的是**崩溃故障（Crash Faults）**，即节点可能随时停止响应且不再恢复，但不会发送伪造消息。Paxos 证明了在异步网络环境中，只要故障节点数 $f < N/2$，系统就能达成共识。这一理论边界为容错系统的设计划定了安全范围，同时也指出了其局限性——无法直接处理包含恶意行为的拜占庭故障（这通常需要 PBFT 等更复杂的算法）。
-
-### 7.3 分布式系统架构设计
-
-#### 7.3.1 共识层的架构模式
-
-在现代分布式系统的分层架构中，Paxos 通常位于核心的**共识层（Consensus Layer）**，起着承上启下的作用：
+Within the hierarchy of distributed consistency models, Paxos provides the highest level of guarantees. As illustrated below, the consistency models are arranged from strongest to weakest:
 
 ```text
-应用层 (Application Layer)
+Strong Consistency
     ↓
-状态机层 (State Machine Layer)
+Linearizability ← Guaranteed by Paxos
     ↓
-共识层 (Consensus Layer) ← Paxos 位置
+Sequential Consistency
     ↓
-网络层 (Network Layer)
+Causal Consistency
     ↓
-存储层 (Storage Layer)
+Eventual Consistency
 ```
 
-这种架构设计遵循了**关注点分离**原则：共识层负责解决底层的节点协同与数据一致性问题，向状态机层提供标准化的日志复制服务，而应用层则专注于业务逻辑的实现。这种模块化设计使得共识算法（如 Raft, Paxos）可以像插件一样被替换或升级，而不影响上层业务。
+Paxos guarantees **linearizability**, meaning that once an operation completes, its effects are visible to all subsequent read operations, and operations appear to occur atomically and instantaneously [1,2,16]. Within the framework of the CAP theorem, Paxos belongs to the **CP** (Consistency & Partition Tolerance) class of systems: when a network partition occurs, data consistency is prioritized, sacrificing some availability when necessary. This makes Paxos a preferred theoretical foundation for constructing strongly consistent storage systems such as Spanner and Etcd.
 
-#### 7.3.2 高可用系统的理论基础
+### 7.2 Principles of Distributed Algorithm Design
 
-高可用性（High Availability, HA）通常通过可靠性工程中的两个关键指标来衡量：**MTBF**（平均故障间隔时间）和 **MTTR**（平均恢复时间）。系统的可用性公式为：
+#### 7.2.1 Design Patterns of Consensus Algorithm Families
+
+The design of Paxos embodies several general design patterns for distributed consensus algorithms:
+
+1. **Two-Phase Commit**: The Prepare-Promise and Accept-Accepted phases separate the acquisition of the right to propose from confirmation of the proposal value, effectively resolving concurrency conflicts.
+2. **Quorum-based Decision**: The majority mechanism of $N/2 + 1$ ensures system liveness and safety while avoiding single points of failure.
+3. **Global Partial Ordering (Global Ordering)**: Monotonically increasing proposal numbers establish a total ordering of events in asynchronous systems.
+
+These patterns have given rise to numerous algorithmic variants suited to different scenarios. **Fast Paxos** optimizes latency by reducing message rounds; **Multi-Paxos** introduces a stable Leader role to improve throughput; **Generalized Paxos** permits concurrent execution of nonconflicting operations; and **Vertical Paxos** focuses on dynamic membership changes (reconfiguration).
+
+#### 7.2.2 Theoretical Framework of Fault-Tolerant Systems
+
+Within the hierarchy of distributed system failure models, failures can be classified in increasing order of severity as timing failures, omission failures, crash failures, malicious failures, and Byzantine failures.
+
+Paxos primarily addresses **crash faults**, in which nodes may stop responding at any time and never recover, but do not send fabricated messages. Paxos demonstrates that in asynchronous network environments, the system can reach consensus as long as the number of faulty nodes satisfies $f < N/2$. This theoretical bound establishes a safe operating range for fault-tolerant system design while also identifying its limitations: it cannot directly address Byzantine failures involving malicious behavior, which generally require more complex algorithms such as PBFT.
+
+### 7.3 Distributed System Architecture Design
+
+#### 7.3.1 Consensus Layer Architecture Pattern
+
+In the layered architecture of modern distributed systems, Paxos typically resides in the core **Consensus Layer**, serving as a bridge between the layers above and below it:
+
+```text
+Application Layer
+    ↓
+State Machine Layer
+    ↓
+Consensus Layer ← Position of Paxos
+    ↓
+Network Layer
+    ↓
+Storage Layer
+```
+
+This architectural design follows the principle of **separation of concerns**. The consensus layer resolves underlying node coordination and data consistency problems, providing standardized log replication services to the state machine layer, while the application layer concentrates on implementing business logic. This modular design enables consensus algorithms such as Raft and Paxos to be replaced or upgraded like plug-ins without affecting higher-level business functionality.
+
+#### 7.3.2 Theoretical Foundations of Highly Available Systems
+
+High availability (HA) is generally measured using two key indicators from reliability engineering: **MTBF** (mean time between failures) and **MTTR** (mean time to recovery). The formula for system availability is:
 $$ \text{Availability} = \frac{\text{MTBF}}{\text{MTBF} + \text{MTTR}} $$
 
-> **学术出处**：MTBF/MTTR 可用性模型是可靠性工程的经典理论，最早由美国国防部在 MIL-HDBK-217 标准中系统化，后被 IEEE 标准 (IEEE 1413.1) 和 ITU-T 建议书广泛采用。
+> **Academic source**: The MTBF/MTTR availability model is a classical theory in reliability engineering. It was first systematized by the United States Department of Defense in the MIL-HDBK-217 standard and subsequently widely adopted in IEEE standards (IEEE 1413.1) and ITU-T recommendations.
 
-Paxos 通过其容错机制显著提升了系统的可用性：
+Paxos substantially improves system availability through its fault-tolerance mechanisms:
 
-1. **提升 MTBF**：通过消除单点故障，使得单个节点的失效不会导致整体服务的不可用。
-2. **降低 MTTR**：支持自动的主备切换和故障恢复，无需人工干预即可在极短时间内恢复服务。
+1. **Increase MTBF**: Eliminating single points of failure ensures that the failure of an individual node does not render the entire service unavailable.
+2. **Reduce MTTR**: Automatic primary-backup failover and failure recovery allow service to be restored within a very short time without manual intervention.
 
-### 7.4 现代分布式系统中的应用
+### 7.4 Applications in Modern Distributed Systems
 
-#### 7.4.1 区块链技术的理论基础
+#### 7.4.1 Theoretical Foundations of Blockchain Technology
 
-区块链技术本质上是分布式共识理论的延伸。在许可链（Permissioned Blockchain）和联盟链中，Paxos 及其变种（如 Raft, PBFT）扮演着关键角色。
+Blockchain technology is fundamentally an extension of distributed consensus theory. In permissioned blockchains and consortium blockchains, Paxos and its variants (such as Raft and PBFT) play important roles.
 
-与比特币等公有链采用的 PoW（工作量证明）机制不同，Paxos 族算法不依赖算力竞争，而是通过消息传递达成共识。这使得它们具有更高的吞吐量和确定性，但通常要求节点身份已知且可信（或半可信）。如下表所示：
+Unlike the Proof of Work (PoW) mechanism used by public blockchains such as Bitcoin, algorithms in the Paxos family do not rely on competition in computational power; instead, they reach consensus through message passing. This gives them higher throughput and determinism, but generally requires known and trusted (or semi-trusted) node identities, as shown in the following table:
 
-| 机制           | 基础理论   | 容错模型   | 性能特点       | 适用场景          |
+| Mechanism | Theoretical Foundation | Fault-Tolerance Model | Performance Characteristics | Suitable Scenarios |
 | :------------- | :--------- | :--------- | :------------- | :---------------- |
-| **PoW**        | 计算难题   | 拜占庭容错 | 低吞吐，高延迟 | 公有链 (Bitcoin)  |
-| **PBFT**       | Paxos 扩展 | 拜占庭容错 | 高吞吐，低延迟 | 联盟链 (Fabric)   |
-| **Raft/Paxos** | 多数派投票 | 崩溃容错   | 极高吞吐       | 私有链/企业级系统 |
+| **PoW** | Computational puzzles | Byzantine fault tolerance | Low throughput, high latency | Public blockchains (Bitcoin) |
+| **PBFT** | Paxos extension | Byzantine fault tolerance | High throughput, low latency | Consortium blockchains (Fabric) |
+| **Raft/Paxos** | Majority voting | Crash fault tolerance | Extremely high throughput | Private blockchains / enterprise systems |
 
-#### 7.4.2 云原生系统的一致性保证
+#### 7.4.2 Consistency Guarantees in Cloud-Native Systems
 
-在微服务和云原生架构中，Paxos 及其衍生协议（如 Raft）是解决分布式协调问题的核心。
+In microservice and cloud-native architectures, Paxos and its derivative protocols, such as Raft, are central to solving distributed coordination problems.
 
-- **服务发现与配置管理**：Kubernetes 的核心存储 Etcd 基于 Raft（Paxos 的简化版），保证了集群状态、配置信息和元数据的强一致性 [16,17]。
-- **分布式锁与协调**：Google Chubby 和 Apache Zookeeper（基于 ZAB 协议，类 Paxos）利用 Paxos 实现了高可用的分布式锁服务，解决了跨服务事务协调的难题 [8,9]。
-- **服务网格（Service Mesh）**：在复杂的微服务调用链中，底层的一致性保障机制确保了路由规则和策略配置的全局同步。
+- **Service discovery and configuration management**: Kubernetes' core storage system Etcd is based on Raft (a simplified version of Paxos), ensuring strong consistency of cluster state, configuration information, and metadata [16,17].
+- **Distributed locks and coordination**: Google Chubby and Apache ZooKeeper (based on the Paxos-like ZAB protocol) use Paxos to implement highly available distributed lock services, addressing the challenges of cross-service transaction coordination [8,9].
+- **Service mesh**: In complex microservice invocation chains, underlying consistency mechanisms ensure global synchronization of routing rules and policy configurations.
 
 ---
 
-## 8. Paxos 算法族的理论扩展与发展
+## 8. Theoretical Extensions and Development of the Paxos Algorithm Family
 
-### 8.1 算法理论的演进路径
+### 8.1 Evolution of Algorithmic Theory
 
-Paxos 算法提出后，为了适应不同的应用场景和性能需求，学术界和工业界对其进行了大量的扩展和优化。这些演进主要集中在三个维度：**消息复杂度的降低**（如 Multi-Paxos, Fast Paxos）、**并发能力的提升**（如 EPaxos, Generalized Paxos）以及**适用场景的泛化**（如 Vertical Paxos）。
+Following the introduction of Paxos, academia and industry have extensively extended and optimized it to accommodate different application scenarios and performance requirements. These developments primarily concentrate on three dimensions: **reducing message complexity** (such as Multi-Paxos and Fast Paxos), **improving concurrency** (such as EPaxos and Generalized Paxos), and **generalizing application scenarios** (such as Vertical Paxos).
 
-#### 8.1.1 从 Basic Paxos 到 Multi-Paxos
+#### 8.1.1 From Basic Paxos to Multi-Paxos
 
-Basic Paxos 虽然在理论上解决了共识问题，但在实际应用中面临三大挑战：首先是**效率问题**，每次共识都需要完整的两阶段交互，导致 $O(n^2)$ 的消息复杂度 [1,2]；其次是**活性问题**，多 Proposer 竞争可能导致活锁（Livelock），阻碍系统达成共识 [3]；最后是**实用性问题**，Basic Paxos 仅针对单次决议，而实际系统通常需要对一系列连续的操作达成共识 [2,5]。
+Although Basic Paxos theoretically solves the consensus problem, it faces three major challenges in practical applications. First is **efficiency**: each consensus instance requires a complete two-phase interaction, resulting in $O(n^2)$ message complexity [1,2]. Second is **liveness**: competition among multiple Proposers may cause livelock, preventing the system from reaching consensus [3]. Finally, there is **practicality**: Basic Paxos addresses only a single decision, whereas real systems generally need to reach consensus on a series of consecutive operations [2,5].
 
-Multi-Paxos 通过引入**强领导者（Strong Leader）**机制，将共识过程从“争抢式”转变为“协调式”。其核心改进在于将 Prepare 阶段的作用域从“单个提案”扩展到“整个任期”。
+Multi-Paxos introduces a **Strong Leader** mechanism, transforming consensus from a competitive process into a coordinated one. Its central improvement extends the scope of the Prepare phase from a single proposal to an entire term.
 
-1. **Leader 选举与租约**：通过一次 Basic Paxos 选举出唯一的 Leader。该 Leader 在其任期（Lease）内拥有对提案序列的独占权，从而消除了 Proposer 之间的竞争。
-2. **阶段合并（Phase Pipelining）**：在 Leader 稳定的情况下，后续的提案可以直接跳过 Phase 1（Prepare），直接进入 Phase 2（Accept）。Learner 只需要关注 Leader 的确认消息。
+1. **Leader election and leases**: A unique Leader is elected through one instance of Basic Paxos. During its term (lease), the Leader has exclusive authority over the proposal sequence, eliminating competition among Proposers.
+2. **Phase Pipelining**: When the Leader remains stable, subsequent proposals can bypass Phase 1 (Prepare) and proceed directly to Phase 2 (Accept). Learners need only monitor the Leader's confirmation messages.
 
-这种改进将稳态下的消息交互轮次从 2 RTT 降低到 1 RTT，消息复杂度从 $O(n^2)$ 降低到 $O(n)$。
+This improvement reduces steady-state message exchange rounds from 2 RTT to 1 RTT and message complexity from $O(n^2)$ to $O(n)$.
 
-设 $L$ 为当前 Leader，对于连续的提案序列 $\{v_1, v_2, \ldots, v_k\}$：
+Let $L$ be the current Leader. For a consecutive proposal sequence $\{v_1, v_2, \ldots, v_k\}$:
 
-- **全序关系**：$L$ 为每个提案 $v_i$ 分配严格递增的全局唯一编号 $n_i$，保证了操作的线性一致性。
-- **租约窗口**：$L$ 在时间窗口 $[t_{start}, t_{end}]$ 内保持权威性。若 $L$ 宕机，系统退化为 Basic Paxos 重新选举。
-- **批量优化**：$L$ 可以将多个提案打包在同一个 Accept 消息中发送，进一步提高吞吐量。
+- **Total ordering**: $L$ assigns each proposal $v_i$ a strictly increasing, globally unique number $n_i$, ensuring linearizability of operations.
+- **Lease window**: $L$ retains its authority within the time window $[t_{start}, t_{end}]$. If $L$ crashes, the system falls back to Basic Paxos to conduct another election.
+- **Batch optimization**: $L$ can bundle several proposals into a single Accept message, further improving throughput.
 
-#### 8.1.2 理论优化的方向
+#### 8.1.2 Directions of Theoretical Optimization
 
-学术界对 Paxos 的优化主要遵循以下两条路径：
+Academic research on Paxos optimization primarily follows two paths:
 
-| 优化方向           | 代表算法                   | 核心思想                                          | 理论代价                           |
+| Optimization Direction | Representative Algorithm | Core Principle | Theoretical Cost |
 | :----------------- | :------------------------- | :------------------------------------------------ | :--------------------------------- |
-| **消息复杂度优化** | **Fast Paxos** [13]        | 客户端直接向 Acceptor 提案，无冲突时 1 RTT        | 需要更大的 Quorum ($\approx 3N/4$) |
-|                    | **Cheap Paxos** [14]       | 减少参与共识的节点数量，使用辅助节点              | 故障恢复时间可能增加               |
-| **并发性优化**     | **Generalized Paxos** [12] | 利用操作的可交换性（Commutativity），允许并发提交 | 协议逻辑极其复杂                   |
-|                    | **EPaxos** [10]            | 去中心化 Leader，基于依赖图解决冲突               | 依赖图维护开销大                   |
+| **Message complexity optimization** | **Fast Paxos** [13] | Clients propose directly to Acceptors; 1 RTT in the absence of conflicts | Requires a larger quorum ($\approx 3N/4$) |
+|                    | **Cheap Paxos** [14] | Reduces the number of nodes participating in consensus by using auxiliary nodes | Failure recovery time may increase |
+| **Concurrency optimization** | **Generalized Paxos** [12] | Exploits the commutativity of operations to permit concurrent submissions | Extremely complex protocol logic |
+|                    | **EPaxos** [10] | Decentralizes leadership and resolves conflicts using dependency graphs | High dependency-graph maintenance overhead |
 
-#### 8.1.3 Fast Paxos：消息轮次的极致优化
+#### 8.1.3 Fast Paxos: Extreme Optimization of Message Rounds
 
-Fast Paxos 挑战了经典 Paxos 的“Proposer-Acceptor”两级结构，提出允许**客户端（Client）直接向 Acceptor 发送提案**。其核心假设是：在广域网等高延迟环境中，减少 RTT 比减少消息数量更重要。
+Fast Paxos challenges the two-tier Proposer-Acceptor structure of classic Paxos by allowing **clients to send proposals directly to Acceptors**. Its central assumption is that reducing RTT is more important than reducing message volume in high-latency environments such as wide-area networks.
 
-1. **快速路径（Fast Path）**：在没有冲突的情况下，Client 直接发送 Accept 消息给 Acceptor 集合。如果多数派 Acceptor 接受了该值，则达成共识。这实现了理论上的最优延迟（1 RTT）。
-2. **冲突恢复（Collision Recovery）**：当多个 Client 并发提案导致 Acceptor 接收的值不一致时，系统会自动检测到“冲突”，并回退到经典的 Basic Paxos 流程（Slow Path），由 Coordinator 进行决议。
+1. **Fast Path**: In the absence of conflicts, the Client sends Accept messages directly to the set of Acceptors. If a majority of Acceptors accept the value, consensus is reached. This achieves theoretically optimal latency (1 RTT).
+2. **Collision Recovery**: When concurrent proposals from multiple Clients cause Acceptors to receive inconsistent values, the system automatically detects the conflict and falls back to the classic Basic Paxos procedure (Slow Path), with the Coordinator resolving the decision.
 
-设系统中发生并发提案冲突的概率为 $p$。Fast Paxos 的性能收益取决于 $p$ 的大小。期望消息轮次 $E[\text{rounds}]$ 为：
+Let $p$ be the probability of a conflict between concurrent proposals in the system. The performance benefit of Fast Paxos depends on the magnitude of $p$. The expected number of message rounds $E[\text{rounds}]$ is:
 
 $$ E[\text{rounds}] = 1 \cdot (1-p) + 3 \cdot p = 1 + 2p $$
 
-> **推导说明**：
+> **Derivation**:
 >
-> - **无冲突 ($1-p$)**：直接路径耗时 1 RTT。
-> - **有冲突 ($p$)**：冲突检测与回退（1 RTT） + Basic Paxos 恢复（2 RTT） $\approx$ 3 RTT。
-> - **结论**：当 $p < 0.5$ 时，Fast Paxos 优于 Basic Paxos（2 RTT）。这表明 Fast Paxos 适用于**低争用、高延迟**的网络环境。
+> - **No conflict ($1-p$)**: The direct path requires 1 RTT.
+> - **Conflict ($p$)**: Conflict detection and fallback (1 RTT) + Basic Paxos recovery (2 RTT) $\approx$ 3 RTT.
+> - **Conclusion**: When $p < 0.5$, Fast Paxos outperforms Basic Paxos (2 RTT). This indicates that Fast Paxos is suitable for **low-contention, high-latency** network environments.
 
-#### 8.1.4 EPaxos：无领导者的并行共识
+#### 8.1.4 EPaxos: Leaderless Parallel Consensus
 
-EPaxos (Egalitarian Paxos) 彻底摒弃了 Multi-Paxos 的“单点 Leader”设计，实现了**完全去中心化**的并行共识 [10]。它解决了 Leader 节点在广域网部署中的带宽瓶颈和单点延迟问题。
+EPaxos (Egalitarian Paxos) entirely abandons the single-Leader design of Multi-Paxos, implementing **fully decentralized** parallel consensus [10]. It addresses the bandwidth bottleneck and single-point latency problems associated with Leader nodes in wide-area network deployments.
 
-EPaxos 不再强求所有命令的全局线性顺序，而是基于**依赖关系**（Dependency）构建偏序关系：
+Rather than imposing a global linear ordering on all commands, EPaxos establishes a partial order based on **dependencies**:
 
-1. **动态依赖**：每个副本在接受命令时，会记录该命令与并发命令的冲突关系（依赖集）。
-2. **图排序**：所有副本通过交换依赖信息，在本地构建一个相同的**命令依赖图**。
-3. **确定性执行**：使用确定性算法（如 Tarjan 算法）对依赖图进行拓扑排序，从而获得一致的执行序列。
+1. **Dynamic dependencies**: When accepting a command, each replica records conflicts between that command and concurrent commands (the dependency set).
+2. **Graph ordering**: All replicas exchange dependency information to construct an identical local **command dependency graph**.
+3. **Deterministic execution**: A deterministic algorithm, such as Tarjan's algorithm, is used to topologically sort the dependency graph, producing a consistent execution sequence.
 
-在复杂度与性能方面，EPaxos 展现了显著的优势。其消息复杂度在最坏情况下为 $O(n^2)$，但在无冲突的 Fast Path 路径下仅需 1 RTT 即可完成提交。由于摒弃了单一 Leader 的设计，所有节点均可处理提案，从而实现了负载的完美均衡。这种特性使其特别适合跨数据中心（Geo-Replicated）的部署场景，能够有效降低系统的平均延迟。
+In terms of complexity and performance, EPaxos demonstrates substantial advantages. Its worst-case message complexity is $O(n^2)$, but commits require only 1 RTT along the conflict-free Fast Path. By abandoning the single-Leader design, it allows all nodes to process proposals, achieving perfectly balanced load distribution. This makes it particularly suitable for cross-data-center (geo-replicated) deployments, effectively reducing average system latency.
 
-### 8.2 与其他理论的融合
+### 8.2 Integration with Other Theories
 
-#### 8.2.1 博弈论与机制设计
+#### 8.2.1 Game Theory and Mechanism Design
 
-传统的分布式共识假设节点是“诚实但可能故障的”（Crash Fault），而区块链等去中心化场景引入了“理性节点”假设。
+Traditional distributed consensus assumes that nodes are honest but may fail (crash faults), whereas decentralized scenarios such as blockchain introduce the assumption of rational nodes.
 
-- **纳什均衡与激励兼容**：研究者利用博弈论分析 Paxos 参与者的行为，证明在特定惩罚/奖励机制下，**诚实执行协议**是所有参与者的纳什均衡策略。
-- **拜占庭容错的经济学解释**：PBFT 等算法可以被视为一种机制设计，通过提高作恶成本（计算量、抵押资产）来保证系统的安全性。
+- **Nash equilibrium and incentive compatibility**: Researchers use game theory to analyze the behavior of Paxos participants, demonstrating that under specific punishment/reward mechanisms, **honest execution of the protocol** is a Nash equilibrium strategy for all participants.
+- **Economic interpretation of Byzantine fault tolerance**: Algorithms such as PBFT can be viewed as a form of mechanism design that ensures system safety by increasing the cost of malicious behavior (computational effort or collateralized assets).
 
-#### 8.2.2 信息论与复杂性理论
+#### 8.2.2 Information Theory and Complexity Theory
 
-从信息论角度看，Paxos 触及了分布式系统通信的理论边界：
+From the perspective of information theory, Paxos addresses the theoretical boundaries of communication in distributed systems:
 
-- **通信复杂度下界**：已有研究证明，在异步网络中达成共识，至少需要 $\Omega(n)$ 的消息量。Multi-Paxos 在稳态下达到了这一理论下界。
-- **时间复杂度下界**：在存在故障可能的情况下，共识协议至少需要 2 步交互（Prepare/Accept 语义）。Fast Paxos 的 1 RTT 实际上是利用了“乐观执行”的思想，并不违背这一理论下界（因为它在冲突时会回退）。
+- **Communication complexity lower bound**: Existing research has demonstrated that reaching consensus in an asynchronous network requires at least $\Omega(n)$ messages. Multi-Paxos achieves this theoretical lower bound in steady state.
+- **Time complexity lower bound**: When failures are possible, consensus protocols require at least two interaction steps (Prepare/Accept semantics). The 1 RTT of Fast Paxos exploits the principle of optimistic execution and does not violate this theoretical lower bound, because it falls back to the classic procedure when conflicts occur.
 
-### 8.3 未来研究方向
+### 8.3 Future Research Directions
 
-#### 8.3.1 新兴计算模型下的共识
+#### 8.3.1 Consensus Under Emerging Computing Models
 
-随着计算架构的演进，共识算法正面临新的挑战与机遇：
+As computing architectures evolve, consensus algorithms face new challenges and opportunities:
 
-- **量子计算**：量子纠缠效应可能被用于实现不需要经典通信的“量子共识”，或者在量子网络中构建抗量子攻击的拜占庭容错协议。
-- **边缘计算**：在设备异构、网络不稳定的边缘环境下，传统的“多数派”假设可能失效。研究者正在探索基于**加权投票**和**局部共识**的新型协议。
+- **Quantum computing**: Quantum entanglement may be used to implement quantum consensus without classical communication or to construct Byzantine fault-tolerant protocols resistant to quantum attacks in quantum networks.
+- **Edge computing**: In edge environments characterized by heterogeneous devices and unstable networks, traditional majority assumptions may cease to hold. Researchers are exploring new protocols based on **weighted voting** and **local consensus**.
 
-#### 8.3.2 跨学科融合：AI for Systems
+#### 8.3.2 Interdisciplinary Integration: AI for Systems
 
-机器学习（ML）正在重塑系统软件的设计：
+Machine learning (ML) is reshaping the design of system software:
 
-- **自适应参数调优**：利用强化学习（RL）动态调整 Paxos 的超时时间、心跳间隔和 Quorum 选取策略，以适应波动的网络环境。
-- **故障预测与路由**：基于历史数据预测节点故障概率，智能选择 Leader 节点，从而最大限度地减少 Leader 切换带来的可用性抖动。
-- **形式化验证的自动化**：利用 AI 辅助定理证明（如 Coq, TLA+），降低验证复杂分布式协议正确性的门槛 [15]。
+- **Adaptive parameter tuning**: Reinforcement learning (RL) dynamically adjusts Paxos timeouts, heartbeat intervals, and quorum selection strategies to adapt to fluctuating network conditions.
+- **Failure prediction and routing**: Historical data is used to predict node failure probabilities and intelligently select Leader nodes, minimizing fluctuations in availability caused by Leader transitions.
+- **Automation of formal verification**: AI-assisted theorem proving (such as Coq and TLA+) lowers the barrier to verifying the correctness of complex distributed protocols [15].
 
 ---
 
