@@ -170,7 +170,7 @@ The on-disk layout of the XFS file system typically comprises the following comp
 1. **Superblock**
    - Located at a fixed position on disk (usually block 0), it contains file system metadata such as the file system version, UUID, block size, and journal information. It is the core structure of the XFS file system and records its overall state and configuration.
 
-   ~~~c
+   ```c
    struct xfs_super_block {
        __be32 sb_magicnum;       /* Magic number identifying the file system */
        __be32 sb_blocksize;      /* File system block size */
@@ -181,7 +181,7 @@ The on-disk layout of the XFS file system typically comprises the following comp
        __be32 sb_logstart;       /* Starting block number of the journal area */
        /* Other fields */
    };
-   ~~~
+   ```
 
 2. **Log Area**
    - Records file system metadata operations to ensure file system integrity. The journal is typically located in a specific region of the disk and may be internal (within the file system) or external (on a separate device).
