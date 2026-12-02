@@ -1,137 +1,137 @@
-# Watermark 水印：直观解释与示例
+# Watermarks: Intuitive Explanations and Examples
 
-## 1. 背景与理论关联
+## 1. Background and Theoretical Connections
 
-- 本文作为课程补充材料，直观讲解 **Watermark（事件时间水印）** 如何在 **乱序数据** 下 **推动窗口进度与收敛**，并与 **Allowed Lateness（允许延迟）**、**Side Output（侧输出）** 协同 **处理迟到与超迟到事件**。
-- **理论参考**：参阅 [从 ETL 到流式计算入门](./从ETL到流式计算入门.md#2312-时间语义处理时间-vs-事件时间)，涵盖事件时间、处理时间的形式化建模与水印机制的理论依据。
+- As supplementary course material, this article explains intuitively how **watermarks (event-time watermarks)** **advance window progress and convergence** in the presence of **out-of-order data**, and how they work with **Allowed Lateness (AL)** and **Side Output** to **handle late and excessively late events**.
+- **Theoretical reference**: See [Introduction to Streaming Computing from ETL](../Introduction%20to%20Streaming%20Computing%20from%20ETL.md#2312-%E6%97%B6%E9%97%B4%E8%AF%AD%E4%B9%89%E5%A4%84%E7%90%86%E6%97%B6%E9%97%B4-vs-%E4%BA%8B%E4%BB%B6%E6%97%B6%E9%97%B4), which covers formal modeling of event time and processing time and the theoretical foundations of watermark mechanisms.
 
-动机与风险概述
+Overview of motivation and risks
 
-- **背景**：真实链路存在网络抖动、设备时钟误差、异步采集与多源合并（如 Kafka 多 Topic Join），事件到达顺序与发生顺序常不一致；批/流一体要求离线重跑与准实时监控口径一致。
-- **需求**：
-  - 明确窗口何时能安全关闭并产出结果（避免无限等待或过早关窗）。
-  - 保持事件时间口径一致、可复算（与离线批处理结果一致）。
-  - 控制状态保留与清理成本，避免状态膨胀。
-  - 对迟到与超迟到事件有清晰可控的处理策略（更新/侧输出）。
-- **若不使用水印的风险**：
-  - 关窗不可判定（过早丢数据或长期不产出，导致 SLA 失效）。
-  - 口径不一致（处理时间窗口受系统负载影响，难以复现，无法与事件时间口径对齐）。
-  - 状态失控（缺少清理边界导致状态膨胀，影响稳定性与成本）。
-  - 多源合并异常（无统一进度导致频繁重算或卡住，结果抖动）。
-  - 更新不可控（迟到更新无规范，下游幂等与事务落地困难）。
+- **Background**: Real-world data pipelines experience network jitter, device clock errors, asynchronous data collection, and multi-source merging (such as joins across multiple Kafka topics). Event arrival order often differs from occurrence order. Unified batch and stream processing requires consistent definitions for offline reruns and near-real-time monitoring.
+- **Requirements**:
+  - Establish when a window can safely close and produce results (avoiding indefinite waiting or premature closure).
+  - Maintain consistent and reproducible event-time definitions (consistent with offline batch-processing results).
+  - Control state retention and cleanup costs to avoid excessive state growth.
+  - Establish clear and controllable strategies for late and excessively late events (updates/side output).
+- **Risks of not using watermarks**:
+  - Indeterminate window closure (premature data loss or prolonged absence of results, resulting in SLA violations).
+  - Inconsistent definitions (processing-time windows are affected by system load, are difficult to reproduce, and cannot align with event-time definitions).
+  - Uncontrolled state growth (lack of cleanup boundaries causes state expansion, affecting stability and cost).
+  - Multi-source merging problems (lack of unified progress leads to frequent recomputation or stalls, and fluctuating results).
+  - Uncontrolled updates (without standardized late-update handling, downstream idempotency and transactional implementation become difficult).
 
-## 2. 核心概念速览
+## 2. Quick Overview of Core Concepts
 
-- **事件时间**（Event Time）：事件在源系统发生的业务时间。
-- **处理时间**（Processing Time）：事件在计算引擎实际处理的系统时间。
-- **摄入时间**（Ingestion Time）：事件被采集并进入数据系统的时间。
-- **水印**（Watermark）：计算引擎对「事件时间进度」的保守估计，常见定义为 `maxObservedEventTime - 延迟上界`。
-- **允许延迟**（Allowed Lateness， AL）：窗口在被水印判定可关闭后，仍可接受迟到事件进行补充更新的额外时间。
-- **侧输出**（Side Output）：超过允许延迟的迟到事件不再进入主窗口的结果通道，而是进入单独的输出以供审计或补偿处理。
+- **Event Time**: The business time at which an event occurs in the source system.
+- **Processing Time**: The system time at which the computation engine actually processes an event.
+- **Ingestion Time**: The time at which an event is collected and enters the data system.
+- **Watermark**: The computation engine's conservative estimate of event-time progress, commonly defined as `maxObservedEventTime - upper delay bound`.
+- **Allowed Lateness (AL)**: The additional time during which a window can still accept late events for supplementary updates after the watermark has determined that it can close.
+- **Side Output**: Late events exceeding the allowed lateness no longer enter the main window result channel; instead, they enter a separate output for auditing or compensatory processing.
 
-## 3. 乱序事件与窗口收敛示例
+## 3. Example of Out-of-Order Events and Window Convergence
 
-**1. 场景设定**：
+**1. Scenario settings**:
 
-- 窗口大小 5 分钟，窗口 `W1 = [10:00:00, 10:05:00)`；乱序延迟上界 `L = 2 分钟`（水印策略）；允许延迟 `AL = 1 分钟`。
-- 事件到达序列（括号内为事件时间）：
-  - E01（事件时间 10:01:00）在 10:01:10 到达（正常）
-  - E03（事件时间 10:03:00）在 10:04:20 到达（乱序：到达顺序与事件时间顺序不一致）
-  - EX（事件时间 10:07:00）在 10:07:10 到达（后续事件：推进 Watermark 触发关窗）
-  - E02（事件时间 10:02:00）在 10:07:20 到达（迟到：关窗后 AL 内补充）
-  - 标记规则：`E01/E02/E03` 按事件时间升序编号；`EX` 表示用于演示的后续事件（事件时间在当前窗口结束之后，用于推进 Watermark 触发关窗）。
-  - 简洁判定：
-    **乱序** 指到达顺序与事件时间顺序不一致；
-    **迟到** 指到达时 `Watermark ≥ 窗口结束时间` 且仍在 `AL` 内；
-    **超迟到** 指超过 `AL`，进入 `Side Output`。
-- **`maxEvt`**：当前已观测到的最大事件时间（按事件时间比较）。
-- **`Watermark`**：系统对事件时间进度的保守估计，常取 `maxEvt - L`，只前进不后退。
-- **`W1`**：窗口区间 `10:00:00-10:05:00`，采用左闭右开语义（含 10:00:00，不含 10:05:00）。
-- **`AL`**：允许延迟时长（窗口初次关闭后，仍接受迟到事件更新的时间）。
+- Window size of 5 minutes, window `W1 = [10:00:00, 10:05:00)`; upper bound on out-of-order delay `L = 2 minutes` (watermark strategy); allowed lateness `AL = 1 minute`.
+- Event arrival sequence (event times are in parentheses):
+  - E01 (event time 10:01:00) arrives at 10:01:10 (normal).
+  - E03 (event time 10:03:00) arrives at 10:04:20 (out of order: arrival order differs from event-time order).
+  - EX (event time 10:07:00) arrives at 10:07:10 (subsequent event: advances the watermark to trigger window closure).
+  - E02 (event time 10:02:00) arrives at 10:07:20 (late: supplementary update within AL after window closure).
+  - Labeling convention: `E01/E02/E03` are numbered in ascending event-time order; `EX` denotes a subsequent demonstration event (its event time is after the end of the current window, and it advances the watermark to trigger window closure).
+  - Concise classification:
+    **Out of order** means arrival order differs from event-time order;
+    **Late** means `Watermark ≥ Window End Time` upon arrival, but the event remains within `AL`;
+    **Excessively late** means beyond `AL`, entering `Side Output`.
+- **`maxEvt`**: The maximum event time observed so far (compared by event time).
+- **`Watermark`**: The system's conservative estimate of event-time progress, commonly calculated as `maxEvt - L`; it advances only and never moves backward.
+- **`W1`**: Window interval `10:00:00-10:05:00`, with left-closed, right-open semantics (includes 10:00:00 but excludes 10:05:00).
+- **`AL`**: Allowed lateness duration (the time after initial window closure during which late-event updates are still accepted).
 
-**2. 水印推进与窗口行为规则**：
+**2. Watermark advancement and window behavior rules**:
 
-- **关闭规则**：当 `Watermark ≥ 窗口结束时间` 时，触发窗口初次计算与关闭。
-- **更新规则**：在 `AL` 时间内到达的迟到事件，对已关闭窗口进行补充更新（可能产生更新/撤回与重算输出）。
-- **清理规则**：当 `Watermark > 窗口结束时间 + AL` 时，窗口最终定版并清理状态；超迟到事件进入 `Side Output`。
-- **多源合并**：多输入场景下，系统 Watermark 取各输入流 Watermark 的最小值，以确保安全推进。
+- **Closure rule**: When `Watermark ≥ Window End Time`, trigger the initial window computation and closure.
+- **Update rule**: Late events arriving within `AL` supplement and update the closed window (potentially producing update/retraction and recomputation outputs).
+- **Cleanup rule**: When `Watermark > Window End Time + AL`, the window is finalized and its state is cleaned up; excessively late events enter `Side Output`.
+- **Multi-source merging**: In multi-input scenarios, the system watermark is the minimum watermark across all input streams to ensure safe advancement.
 
-**3. 事件时间最大值推进与水印（逐步演示）**：
+**3. Maximum event-time advancement and watermarks (step-by-step demonstration)**:
 
-1. 当前摄入时间 10:01:10，观测到 E01（事件时间 10:01:00）
+1. Current ingestion time 10:01:10; observe E01 (event time 10:01:00).
 
-   - `maxEvt = 10:01:00`，`Watermark = maxEvt - L = 10:01:00 - 2 分钟 = 9:59:00`
-   - W1 (10:00:00-10:05:00) 尚未关闭（`Watermark < 10:05:00`）。
+   - `maxEvt = 10:01:00`, `Watermark = maxEvt - L = 10:01:00 - 2 minutes = 9:59:00`
+   - W1 (10:00:00-10:05:00) has not yet closed (`Watermark < 10:05:00`).
 
-2. 当前摄入时间 10:04:20，观测到 E03（事件时间 10:03:00）
+2. Current ingestion time 10:04:20; observe E03 (event time 10:03:00).
 
-   - `maxEvt = 10:03:00`，`Watermark = 10:03:00 - 2 分钟 = 10:01:00`
-   - W1 仍未关闭（`Watermark < 10:05:00`）。
+   - `maxEvt = 10:03:00`, `Watermark = 10:03:00 - 2 minutes = 10:01:00`
+   - W1 remains unclosed (`Watermark < 10:05:00`).
 
-3. 当前摄入时间 10:07:10，观测到 EX（事件时间 10:07:00）
+3. Current ingestion time 10:07:10; observe EX (event time 10:07:00).
 
-   - `maxEvt = 10:07:00`，`Watermark = 10:07:00 - 2 分钟 = 10:05:00`
-   - 触发 W1 初次计算（`Watermark ≥ 10:05:00`）；窗口保持开启，进入允许延迟期（AL = 1 分钟）。
+   - `maxEvt = 10:07:00`, `Watermark = 10:07:00 - 2 minutes = 10:05:00`
+   - Trigger the initial computation of W1 (`Watermark ≥ 10:05:00`); the window remains open and enters the allowed lateness period (AL = 1 minute).
 
-4. 当前摄入时间 10:07:20，观测到 E02（事件时间 10:02:00）
+4. Current ingestion time 10:07:20; observe E02 (event time 10:02:00).
 
-   - `maxEvt 仍为 10:07:00`，`Watermark = 10:07:00 - 2 分钟 = 10:05:00`，仍处于 `AL` 内，W1 允许进行补充更新（更新聚合/重新输出，带上更新标识；下游需采用幂等/事务，避免重复影响）。
+   - `maxEvt remains 10:07:00`, `Watermark = 10:07:00 - 2 minutes = 10:05:00`, still within `AL`. W1 permits a supplementary update (update the aggregation/re-emit results with an update identifier; downstream systems must use idempotency or transactions to avoid duplicate effects).
 
-5. 后续摄入事件使 `Watermark > 10:05:00 + AL`（例如 `maxEvt` 升至 10:08:10 → `Watermark = 10:06:10 > 10:06:00 (= 10:05:00 + AL)`）
-   - W1 最终定版并清理状态；此后到达的更迟事件进入 `Side Output`，不再影响主结果口径与报表一致性。
+5. Subsequently ingested events cause `Watermark > 10:05:00 + AL` (for example, `maxEvt` rises to 10:08:10 → `Watermark = 10:06:10 > 10:06:00 (= 10:05:00 + AL)`).
+   - W1 is finalized and its state is cleaned up; later events arriving thereafter enter `Side Output` and no longer affect the definitions of the main results or reporting consistency.
 
-**提示**：
+**Tips**:
 
-- **触发与关闭区别**：
-  - **首次触发**：`Watermark ≥ 窗口结束时间` 时，触发窗口计算并输出结果，但**保留状态**。
-  - **彻底关闭**：`Watermark ≥ 窗口结束时间 + AL` 时，**清理状态**并关闭窗口（后续数据入侧输出）。
-- **Watermark 停滞风险**：Watermark 推进依赖**新数据的事件时间**，与**系统时间**无关。
-  - **现象**：若数据源断流，Watermark 停止推进，导致窗口永远无法关闭（即使系统时间已过很久）。
-  - **解决**：生产环境需配置 **空闲源策略（Idle Source Policy）**，在无数据时强制推进 Watermark。
-- **数据一致性**：AL 期间的更新输出应带版本标识，配合下游的幂等写入或事务提交，避免重复计算导致的数据错误。
+- **Difference between triggering and closure**:
+  - **Initial triggering**: When `Watermark ≥ Window End Time`, trigger window computation and emit results, but **retain the state**.
+  - **Complete closure**: When `Watermark ≥ Window End Time + AL`, **clean up the state** and close the window (subsequent data enters side output).
+- **Risk of watermark stagnation**: Watermark advancement depends on the **event time of new data**, independently of **system time**.
+  - **Observed behavior**: If a data source stops emitting data, the watermark stops advancing, and the window can remain open indefinitely (even if considerable system time has passed).
+  - **Solution**: In production environments, configure an **Idle Source Policy** to force watermark advancement when no data is available.
+- **Data consistency**: Update outputs during AL should carry version identifiers and be combined with downstream idempotent writes or transactional commits to avoid errors caused by duplicate computations.
 
-## 4. Flink 示例（事件时间 + 水印 + 允许延迟）
+## 4. Flink Example (Event Time + Watermarks + Allowed Lateness)
 
 ```scala
-// 示例环境：Flink DataStream API（Scala）
-// 目标：按用户 ID 与 5 分钟事件时间窗口聚合，允许 1 分钟延迟，超迟到事件走侧输出。
+// Example environment: Flink DataStream API (Scala)
+// Objective: Aggregate by user ID and 5-minute event-time windows, allow 1 minute of lateness, and route excessively late events to side output.
 
 case class UserEvent(userId: String, eventTime: java.time.Instant, value: Long)
 
 val watermarkStrategy =
   WatermarkStrategy
-    .forBoundedOutOfOrderness(java.time.Duration.ofMinutes(2)) // 乱序延迟上界 L = 2m
+    .forBoundedOutOfOrderness(java.time.Duration.ofMinutes(2)) // Out-of-order delay bound L = 2m
     .withTimestampAssigner((e: UserEvent, _: Long) => e.eventTime.toEpochMilli)
 
 val input: DataStream[UserEvent] = env
-  .fromSource(kafkaSource, watermarkStrategy, "user-events") // 绑定水印策略
+  .fromSource(kafkaSource, watermarkStrategy, "user-events") // Bind the watermark strategy
 
 val lateTag = new OutputTag[UserEvent]("late-events") {}
 
 val result = input
   .keyBy(_.userId)
-  .window(TumblingEventTimeWindows.of(Time.minutes(5))) // 5 分钟滚动窗口
-  .allowedLateness(Time.minutes(1))                      // 允许延迟 AL = 1m
-  .sideOutputLateData(lateTag)                           // 超迟到走侧输出
+  .window(TumblingEventTimeWindows.of(Time.minutes(5))) // 5-minute tumbling window
+  .allowedLateness(Time.minutes(1))                      // Allowed lateness AL = 1m
+  .sideOutputLateData(lateTag)                           // Route excessively late events to side output
   .reduce(
     (a, b) => UserEvent(a.userId, a.eventTime, a.value + b.value)
   )
 
-val mainSink = result.addSink(/* 生产库 Sink：幂等或两阶段提交 */)
-val lateSink = result.getSideOutput(lateTag).addSink(/* 侧输出：审计或补偿渠道 */)
+val mainSink = result.addSink(/* Production database sink: idempotency or two-phase commit */)
+val lateSink = result.getSideOutput(lateTag).addSink(/* Side output: auditing or compensation channel */)
 ```
 
-要点说明：
+Key points:
 
-- `forBoundedOutOfOrderness` 采用「有界乱序」水印策略，设置乱序延迟上界（通常通过历史时延分布估计）。
-- `allowedLateness` 与 `sideOutputLateData` 协同，确保窗口结果既能在合理迟到范围内更新，又能对超迟到事件进行隔离与补偿处理。
-- Sink 层需采用两阶段提交或幂等写，以实现端到端的精确一次语义。
+- `forBoundedOutOfOrderness` uses a bounded-out-of-orderness watermark strategy, setting the upper bound on out-of-order delay (typically estimated from historical latency distributions).
+- `allowedLateness` and `sideOutputLateData` work together to ensure that window results can be updated within a reasonable lateness interval while excessively late events are isolated for compensatory processing.
+- The sink layer must use two-phase commit or idempotent writes to achieve end-to-end exactly-once semantics.
 
-## 5. Spark 示例（Structured Streaming 水印）
+## 5. Spark Example (Structured Streaming Watermarks)
 
 ```scala
-// 目标：在 Spark Structured Streaming 中基于事件时间窗口统计，
-//       设置 watermark 与窗口，处理迟到数据。
+// Objective: Calculate statistics using event-time windows in Spark Structured Streaming,
+//            configure watermarks and windows, and handle late data.
 
 val spark = SparkSession.builder().appName("WatermarkDemo").getOrCreate()
 import spark.implicits._
@@ -143,10 +143,10 @@ val df = spark.readStream
   .load()
   .selectExpr("CAST(value AS STRING)")
   .as[String]
-  .map(parseToEvent) // 将 JSON 解析为包含 event_time 的行
+  .map(parseToEvent) // Parse JSON into rows containing event_time
 
 val withWatermark = df
-  .withWatermark("event_time", "2 minutes") // 乱序延迟上界 L = 2m
+  .withWatermark("event_time", "2 minutes") // Out-of-order delay bound L = 2m
 
 val agg = withWatermark
   .groupBy(
@@ -162,26 +162,26 @@ val query = agg.writeStream
   .start()
 ```
 
-要点说明：
+Key points:
 
-- `withWatermark` 声明事件时间列的水印延迟上界；当水印超过窗口结束时间时，窗口将被清理，减少状态占用。
-- Spark 的迟到数据处理与 Flink 的 `allowedLateness` 机制有所差异，需结合具体业务场景验证窗口更新与数据保留策略。
+- `withWatermark` declares the upper bound on watermark delay for the event-time column. When the watermark exceeds the window end time, the window is cleaned up, reducing state usage.
+- Spark's late-data handling differs from Flink's `allowedLateness` mechanism; window update and data retention strategies must be validated against the specific business scenario.
 
-## 6. 工程实践建议
+## 6. Engineering Recommendations
 
-- 观测与建模：通过延迟分布（P50/P95/P99）选择水印延迟上界；不同 Topic/业务键可采用差异化策略，且需按延迟分布动态调整。
-- 口径一致性：使用事件时间语义定义所有窗口与指标；统一时区与时间精度（UTC、毫秒）。
-- 延迟与成本：`allowedLateness` 越大，状态保留时间越长；需结合状态后端能力与成本优化。
-- 容错与一致性：与检查点、两阶段提交/幂等写协同，确保端到端精确一次；侧输出纳入审计与补偿流程。
-- 监控与告警：持续监控水印推进、状态大小、迟到率与重算率，动态调整参数。
+- Observation and modeling: Select the upper bound on watermark delay using latency distributions (P50/P95/P99). Different topics/business keys may use differentiated strategies, which must be dynamically adjusted according to latency distributions.
+- Consistency of definitions: Define all windows and metrics using event-time semantics; standardize time zones and temporal precision (UTC, milliseconds).
+- Latency and cost: The greater the `allowedLateness`, the longer the state retention period. Optimize this in conjunction with state backend capabilities and costs.
+- Fault tolerance and consistency: Coordinate checkpoints with two-phase commit/idempotent writes to ensure end-to-end exactly-once semantics; incorporate side output into auditing and compensation workflows.
+- Monitoring and alerts: Continuously monitor watermark advancement, state size, late-event rate, and recomputation rate, and dynamically adjust parameters.
 
-## 7. 常见误区与对策
+## 7. Common Misconceptions and Remedies
 
-- 误区：水印越保守越安全。对策：过度保守将显著拖慢窗口收敛与结果产出；建议按延迟分布分层配置。
-- 误区：允许延迟只是“再等一会”。对策：需要明确补充更新的语义与下游可见性，标注更新标识并做好幂等写。
-- 误区：事件时间只在实时场景重要。对策：离线重跑与准实时分析同样应基于事件时间，保证口径一致与可复算性。
+- Misconception: The more conservative the watermark, the safer it is. Remedy: Excessively conservative watermarks significantly delay window convergence and result production; configure differentiated settings based on latency distributions.
+- Misconception: Allowed lateness simply means waiting a little longer. Remedy: Clearly define the semantics and downstream visibility of supplementary updates, include update identifiers, and implement idempotent writes.
+- Misconception: Event time matters only in real-time scenarios. Remedy: Offline reruns and near-real-time analysis should also use event time to ensure consistent definitions and reproducibility.
 
-## 8. 参考文献
+## 8. References
 
 [1] Apache Flink. "Event Time and Watermarks." Flink Documentation. Accessed: Dec. 12, 2025. [Online]. Available: https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/watermarks/
 
@@ -189,4 +189,4 @@ val query = agg.writeStream
 
 [3] Chandy, K. M., & Lamport, L. "Distributed Snapshots: Determining Global States of Distributed Systems." ACM Transactions on Computer Systems, vol. 3, no. 1, pp. 63–75, 1985.
 
-> 说明：本文中的示例数据与时间设定为教学示例，旨在说明水印推进、窗口关闭与迟到处理的工程机制，并非真实生产指标。
+> Note: The example data and time settings in this article are instructional examples intended to illustrate the engineering mechanisms of watermark advancement, window closure, and late-event handling. They are not actual production metrics.

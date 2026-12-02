@@ -1,223 +1,223 @@
 # Spark 3.5.x Standalone Demo
 
-## 1. 项目概述
+## 1. Project Overview
 
-基于 Apache Spark 3.5.1 的 Standalone 模式演示项目，实现了 Spark Shell 快速体验的所有功能。
+This demonstration project is based on Apache Spark 3.5.1 in Standalone mode and implements all the features of the Spark Shell quick-start experience.
 
-**功能特性**：
+**Features**:
 
-- ✅ RDD 创建和基本操作
-- ✅ 文本处理 WordCount
-- ✅ 数据缓存性能演示
-- ✅ RDD 血缘关系查看
-- ✅ 存储级别演示
-- ✅ Standalone 集群部署
-- ✅ Docker 容器化运行
+- ✅ RDD creation and basic operations
+- ✅ WordCount text processing
+- ✅ Data caching performance demonstration
+- ✅ RDD lineage inspection
+- ✅ Storage level demonstration
+- ✅ Standalone cluster deployment
+- ✅ Docker containerized execution
 
 ---
 
-## 2. 技术架构
+## 2. Technical Architecture
 
-### 2.1 技术栈
+### 2.1 Technology Stack
 
 - **Spark Version**: 3.5.1
 - **Scala Version**: 2.13.12
-- **运行模式**: Standalone
-- **容器**: Docker + bitnami/spark:3.5.1
+- **Execution mode**: Standalone
+- **Container**: Docker + bitnami/spark:3.5.1
 
-### 2.2 项目结构
+### 2.2 Project Structure
 
 ```text
 spark-3.5-demo/
-├── src/main/scala/SparkShellDemo.scala  # Scala 主程序
+├── src/main/scala/SparkShellDemo.scala  # Main Scala program
 ├── scripts/
-│   ├── start-spark-standalone.sh      # 启动 Spark 集群
-│   ├── stop-spark-standalone.sh       # 停止 Spark 集群
-│   ├── run-demo.sh                    # 运行完整 Demo
-│   ├── run-scala-demo.sh              # 运行 Scala Demo
-│   ├── run-local.sh                   # 本地运行（不依赖集群）
-│   └── build.sh                       # 项目构建脚本
-├── data/                              # 数据目录
-├── build.sbt                          # SBT 构建配置
-└── README.md                          # 项目说明
+│   ├── start-spark-standalone.sh      # Start the Spark cluster
+│   ├── stop-spark-standalone.sh       # Stop the Spark cluster
+│   ├── run-demo.sh                    # Run the complete demo
+│   ├── run-scala-demo.sh              # Run the Scala demo
+│   ├── run-local.sh                   # Run locally (without a cluster)
+│   └── build.sh                       # Project build script
+├── data/                              # Data directory
+├── build.sbt                          # SBT build configuration
+└── README.md                          # Project documentation
 ```
 
-### 2.3 Spark 集群信息
+### 2.3 Spark Cluster Information
 
 - **Master Web UI**: <http://localhost:8080>
 - **Master URL**: `spark://localhost:7077`
-- **Worker 配置**: 2 cores, 2GB memory
-- **网络模式**: host 模式（容器直接使用主机网络栈）
+- **Worker configuration**: 2 cores, 2GB memory
+- **Network mode**: host mode (containers directly use the host network stack)
 
 ---
 
-## 3. 快速开始
+## 3. Quick Start
 
-### 3.1 前置要求
+### 3.1 Prerequisites
 
 - Docker
 - sbt (Scala Build Tool)
-- Java 8+ (推荐 Java 8 或 11，Java 17 在本地模式有兼容性问题)
+- Java 8+ (Java 8 or 11 is recommended; Java 17 has compatibility issues in local mode)
 
-### 3.2 构建项目
+### 3.2 Build the Project
 
 ```bash
-# 构建项目（生成 JAR 文件）
+# Build the project (generate a JAR file)
 ./scripts/build.sh
 
-# 生成的 JAR 文件: target/scala-2.13/spark-3-5-demo_2.13-1.0.jar
+# Generated JAR file: target/scala-2.13/spark-3-5-demo_2.13-1.0.jar
 ```
 
-### 3.3 容器化运行 Demo
+### 3.3 Run the Demo in Containers
 
 ```bash
-# 启动 Spark Standalone 集群
+# Start the Spark Standalone cluster
 ./scripts/start-spark-standalone.sh
 
-# 查看集群状态
+# View cluster status
 open http://localhost:8080
 
-# 运行 Scala Demo（提交到集群）
+# Run the Scala demo (submit it to the cluster)
 ./scripts/run-scala-demo.sh
 
-# 或者运行完整 Demo（包含集群启动、构建、运行）
+# Alternatively, run the complete demo (including cluster startup, build, and execution)
 ./scripts/run-demo.sh
 
-# 停止 Spark 集群
+# Stop the Spark cluster
 ./scripts/stop-spark-standalone.sh
 ```
 
-### 3.4 本地开发测试
+### 3.4 Local Development and Testing
 
-使用 sbt run 直接在本地 JVM 中运行，用于代码开发和调试。
+Use sbt run to execute the program directly in the local JVM for code development and debugging.
 
 ```bash
-# 本地模式运行（注意：Java 17 有兼容性问题）
+# Run in local mode (note: Java 17 has compatibility issues)
 ./scripts/run-local.sh
 ```
 
 ---
 
-## 4. 功能详解
+## 4. Detailed Feature Descriptions
 
-源码：[SparkShellDemo.scala](src/main/scala/SparkShellDemo.scala)
+Source code: [SparkShellDemo.scala](src/main/scala/SparkShellDemo.scala)
 
-### 4.1 RDD 创建和操作
+### 4.1 RDD Creation and Operations
 
-- 创建数字 RDD
-- 过滤偶数
-- 计算平方
-- 统计操作
+- Create a numeric RDD
+- Filter even numbers
+- Calculate squares
+- Perform statistical operations
 
-### 4.2 文本处理 WordCount
+### 4.2 WordCount Text Processing
 
-- 读取文本文件
-- 分词和词频统计
-- 结果排序和展示
+- Read text files
+- Tokenize text and count word frequencies
+- Sort and display results
 
-### 4.3 数据缓存性能演示
+### 4.3 Data Caching Performance Demonstration
 
-- 模拟耗时操作
-- 缓存前后性能对比
-- 展示缓存效果
+- Simulate time-consuming operations
+- Compare performance before and after caching
+- Demonstrate the effects of caching
 
-### 4.4 RDD 血缘关系
+### 4.4 RDD Lineage
 
-- 查看 RDD 转换链
-- 分析依赖关系
-- 理解 Spark 执行计划
+- Inspect the RDD transformation chain
+- Analyze dependencies
+- Understand Spark execution plans
 
-### 4.5 存储级别演示
+### 4.5 Storage Level Demonstration
 
-- MEMORY_AND_DISK_2 存储级别
-- OFF_HEAP 存储级别
-- 不同存储级别的配置说明
+- MEMORY_AND_DISK_2 storage level
+- OFF_HEAP storage level
+- Explanation of the configurations for different storage levels
 
 ---
 
-## 5. 开发指南
+## 5. Development Guide
 
-### 5.1 sbt (Scala Build Tool) 介绍
+### 5.1 Introduction to sbt (Scala Build Tool)
 
-sbt (Scala Build Tool) 是 Scala 语言生态系统中广泛使用的构建工具，专门为 Scala 项目设计，提供强大的依赖管理、增量编译和丰富的插件生态系统。
+sbt (Scala Build Tool) is a widely used build tool in the Scala ecosystem. Designed specifically for Scala projects, it provides powerful dependency management, incremental compilation, and a rich plugin ecosystem.
 
-#### 5.1.1 主要特性
+#### 5.1.1 Main Features
 
-- **增量编译**: 智能检测代码变更，只重新编译受影响的部分，大幅提升编译速度
-- **交互式 Shell**: 提供交互式命令行界面，支持实时执行构建命令和代码测试
-- **依赖管理**: 自动解析和下载项目依赖，支持 Maven 和 Ivy 仓库
-- **插件生态系统**: 丰富的插件支持，可扩展构建功能（如代码格式化、静态分析等）
-- **并行执行**: 支持并行任务执行，优化构建性能
+- **Incremental compilation**: Intelligently detects code changes and recompiles only affected portions, substantially improving compilation speed
+- **Interactive shell**: Provides an interactive command-line interface supporting real-time execution of build commands and code tests
+- **Dependency management**: Automatically resolves and downloads project dependencies, supporting Maven and Ivy repositories
+- **Plugin ecosystem**: Extensive plugin support extends build functionality (such as code formatting and static analysis)
+- **Parallel execution**: Supports parallel task execution to optimize build performance
 
-#### 5.1.2 常用命令
+#### 5.1.2 Common Commands
 
 ```bash
-# 编译项目
+# Compile the project
 sbt compile
 
-# 运行测试
+# Run tests
 sbt test
 
-# 打包项目（生成 JAR）
+# Package the project (generate a JAR)
 sbt package
 
-# 清理编译产物
+# Clean compilation artifacts
 sbt clean
 
-# 运行主程序
+# Run the main program
 sbt run
 
-# 进入交互式 shell
+# Enter the interactive shell
 sbt
 
-# 查看项目信息
+# View project information
 sbt about
 
-# 显示项目依赖树
+# Display the project dependency tree
 sbt dependencyTree
 ```
 
-#### 5.1.3 项目配置
+#### 5.1.3 Project Configuration
 
-项目配置主要在 `build.sbt` 文件中定义，包含：
+Project configuration is primarily defined in the `build.sbt` file, including:
 
-- Scala 版本设置
-- 项目依赖声明
-- 编译器选项
-- 任务和设置定义
+- Scala version settings
+- Project dependency declarations
+- Compiler options
+- Task and setting definitions
 
-#### 5.1.4 在 Spark 项目中的优势
+#### 5.1.4 Advantages in Spark Projects
 
-1. **原生 Scala 支持**: 对 Scala 语言特性提供最佳支持
-2. **Spark 集成**: 与 Spark 框架无缝集成，简化依赖管理
-3. **开发效率**: 增量编译和热重载功能提升开发体验
-4. **社区支持**: 丰富的 Spark 相关插件和模板
+1. **Native Scala support**: Provides optimal support for Scala language features
+2. **Spark integration**: Integrates seamlessly with the Spark framework, simplifying dependency management
+3. **Development efficiency**: Incremental compilation and hot reloading improve the development experience
+4. **Community support**: Extensive Spark-related plugins and templates
 
-### 5.2 开发操作说明
+### 5.2 Development Instructions
 
-#### 5.2.1 修改代码后重新构建
+#### 5.2.1 Rebuild After Modifying Code
 
 ```bash
-# 清理并重新构建
+# Clean and rebuild
 sbt clean assembly
 
-# 只编译
+# Compile only
 sbt compile
 ```
 
-#### 5.2.2 查看 Spark Web UI
+#### 5.2.2 View the Spark Web UI
 
-访问 <http://localhost:8080> 可以查看：
+Visit <http://localhost:8080> to view:
 
-- 集群节点状态
-- 运行中的应用程序
-- 已完成的任务统计
-- 环境配置信息
+- Cluster node status
+- Running applications
+- Statistics on completed tasks
+- Environment configuration information
 
 ---
 
-## 参考文档
+## References
 
-- [Apache Spark 官方文档](https://spark.apache.org/docs/3.5.1/)
+- [Official Apache Spark Documentation](https://spark.apache.org/docs/3.5.1/)
 - [Spark Programming Guide](https://spark.apache.org/docs/3.5.1/rdd-programming-guide.html)
 - [Spark Configuration](https://spark.apache.org/docs/3.5.1/configuration.html)
