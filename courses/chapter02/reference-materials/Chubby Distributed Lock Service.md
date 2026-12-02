@@ -1,84 +1,84 @@
-# Chubby 分布式锁服务
+# Chubby Distributed Lock Service
 
-## 1. 引言
+## 1. Introduction
 
-`Chubby` 是 `Google` 开发的一个分布式锁服务，旨在为松耦合的分布式系统提供粗粒度锁定以及可靠的小容量存储服务 [1]。该服务由 **Mike Burrows** 在 2006 年的 **OSDI** 会议上首次发表，成为了分布式系统协调服务的经典案例 [1]。
+`Chubby` is a distributed lock service developed by `Google` to provide coarse-grained locking and reliable storage of small amounts of data for loosely coupled distributed systems [1]. The service was first presented by **Mike Burrows** at the **OSDI** conference in 2006 and became a classic example of a distributed system coordination service [1].
 
-Chubby 的设计重点是可用性和可靠性，而非高性能 [1]。它在 `Google` 内部被广泛应用于 `GFS`、`BigTable` 等关键系统中，为这些系统提供主节点选举、配置管理等协调服务。
-
----
-
-## 2. 设计背景与动机
-
-### 2.1 分布式系统协调问题
-
-在大规模分布式系统中，多个进程需要协调它们的活动并就系统的基本信息达成一致 [1]。典型的协调需求包括：
-
-1. **主节点选举**：确保整个系统中只有一个服务器充当主节点
-2. **资源独占访问**：确保只有一个服务器可以写入数据库或文件
-3. **配置信息共享**：在分布式环境中可靠地存储和访问配置数据
-
-### 2.2 锁服务 vs Paxos 库
-
-虽然可以通过 **Paxos** 共识算法直接解决分布式协调问题，但 `Google` 选择构建锁服务的原因包括 [1]：
-
-1. **开发者友好性**：对于开发者来说，在代码中添加锁定语义比实现共识机制更容易
-2. **事件通知与数据存储**：应用程序通常需要在分布式环境中访问少量数据，这与锁定机制结合得很好
-3. **应用程序进展**：在 `Paxos` 设置中，需要大多数应用程序正常运行才能取得进展，而在集中式锁服务模式下，只要一个客户端正常运行且能正确访问 `Chubby` 的锁，就可以取得进展
+Chubby's design emphasizes availability and reliability rather than high performance [1]. It is widely used within `Google` in critical systems such as `GFS` and `BigTable`, providing coordination services including master election and configuration management.
 
 ---
 
-## 3. 系统架构
+## 2. Design Background and Motivation
 
-### 3.1 整体架构
+### 2.1 Coordination Problems in Distributed Systems
 
-`Chubby` 系统由两个主要组件构成 [1]：
+In large-scale distributed systems, multiple processes need to coordinate their activities and agree on fundamental information about the system [1]. Typical coordination requirements include:
 
-1. **Chubby 客户端库**：链接到应用程序中，代表应用程序执行锁定协议
-2. **Chubby 主服务器**：由多个副本组成的集群，通常包含 5 个副本
+1. **Master election**: Ensure that only one server acts as the master across the entire system.
+2. **Exclusive resource access**: Ensure that only one server can write to a database or file.
+3. **Configuration information sharing**: Reliably store and access configuration data in a distributed environment.
 
-### 3.2 主节点选举
+### 2.2 Lock Service vs. Paxos Library
 
-`Chubby` 使用 `Paxos` 分布式共识协议在副本中选举主节点 [1]。主节点选举过程包括：
+Although distributed coordination problems can be solved directly using the **Paxos** consensus algorithm, `Google` chose to build a lock service for the following reasons [1]:
 
-1. **共识协议**：所有副本使用 Paxos 算法选举出一个主节点
-2. **租约机制**：其他副本向主节点授予租约，在租约期间不会选举新的主节点
-3. **故障恢复**：如果主节点失败，共识协议会重新运行以选举新的主节点
+1. **Developer friendliness**: Adding locking semantics to code is easier for developers than implementing consensus mechanisms.
+2. **Event notification and data storage**: Applications often need to access small amounts of data in a distributed environment, a requirement that integrates well with locking mechanisms.
+3. **Application progress**: In a `Paxos` setup, a majority of the application instances must operate correctly for progress to be made. In the centralized lock-service model, progress can be made as long as one client operates correctly and can properly access a `Chubby` lock.
 
-#### 3.2.1 Paxos 算法实现细节
+---
 
-`Chubby` 中的 `Paxos` 实现采用了经典的三阶段协议 [1]：
+## 3. System Architecture
 
-**Phase 1: Prepare 阶段**：
+### 3.1 Overall Architecture
+
+The `Chubby` system consists of two main components [1]:
+
+1. **Chubby client library**: Linked into applications, it executes the locking protocol on their behalf.
+2. **Chubby master servers**: A cluster consisting of multiple replicas, typically five.
+
+### 3.2 Master Election
+
+`Chubby` uses the `Paxos` distributed consensus protocol to elect a master from among its replicas [1]. The master election process includes:
+
+1. **Consensus protocol**: All replicas use the Paxos algorithm to elect a master.
+2. **Lease mechanism**: The other replicas grant a lease to the master, and no new master is elected during the lease period.
+3. **Failure recovery**: If the master fails, the consensus protocol runs again to elect a new master.
+
+#### 3.2.1 Paxos Algorithm Implementation Details
+
+The `Paxos` implementation in `Chubby` adopts the classic three-phase protocol [1]:
+
+**Phase 1: Prepare**:
 
 ```text
-1. Proposer 选择一个提案编号 n，向所有 Acceptor 发送 Prepare(n) 请求
-2. Acceptor 收到 Prepare(n) 请求后：
-   - 如果 n 大于之前见过的所有提案编号，则承诺不再接受编号小于 n 的提案
-   - 返回已接受的最大编号提案（如果存在）
+1. The Proposer selects a proposal number n and sends a Prepare(n) request to all Acceptors.
+2. Upon receiving a Prepare(n) request, an Acceptor:
+   - If n exceeds every proposal number previously observed, promises not to accept any proposal numbered below n.
+   - Returns the highest-numbered proposal it has accepted, if one exists.
 ```
 
-**Phase 2: Accept 阶段**：
+**Phase 2: Accept**:
 
 ```text
-1. Proposer 收到大多数 Acceptor 的 Promise 响应后：
-   - 如果响应中包含已接受的提案，选择编号最大的提案值
-   - 否则可以选择任意值（在 Chubby 中通常是候选主节点的 ID）
-2. 向所有 Acceptor 发送 Accept(n, value) 请求
-3. Acceptor 收到 Accept 请求后，如果 n 不小于承诺的编号，则接受该提案
+1. After receiving Promise responses from a majority of Acceptors, the Proposer:
+   - If the responses contain accepted proposals, selects the value of the highest-numbered proposal.
+   - Otherwise, may select an arbitrary value (typically the candidate master's ID in Chubby).
+2. Sends an Accept(n, value) request to all Acceptors.
+3. Upon receiving an Accept request, an Acceptor accepts the proposal if n is not less than its promised number.
 ```
 
-**Phase 3: Learn 阶段**：
+**Phase 3: Learn**:
 
 ```text
-1. 当大多数 Acceptor 接受提案后，该值被选定
-2. Learner（其他副本）获知选定的值，确认新的主节点
+1. Once a majority of Acceptors have accepted the proposal, the value is chosen.
+2. Learners (other replicas) learn the chosen value and confirm the new master.
 ```
 
-#### 3.2.2 选举过程时序图
+#### 3.2.2 Election Process Sequence Diagram
 
 ```text
-副本1(Proposer)      副本2(Acceptor)          副本3(Acceptor)       副本4(Acceptor)       副本5(Acceptor)
+Replica1(Proposer)    Replica2(Acceptor)    Replica3(Acceptor)    Replica4(Acceptor)    Replica5(Acceptor)
        |                     |                     |                     |                     |
        |-- Prepare(n=1) ---->|                     |                     |                     |
        |-- Prepare(n=1) -------------------------->|                     |                     |
@@ -100,258 +100,258 @@ Chubby 的设计重点是可用性和可靠性，而非高性能 [1]。它在 `G
        |<-- Accepted <---------------------------------------------------|                     |
        |<-- Accepted <-------------------------------------------------------------------------|
        |                     |                     |                     |                     |
-       |== 副本1 成为主节点 == |                     |                     |                     |
+       |== Replica 1 becomes master ==|           |                     |                     |
 ```
 
-#### 3.2.3 故障检测和恢复机制
+#### 3.2.3 Failure Detection and Recovery Mechanisms
 
-**故障检测**：
+**Failure detection**:
 
-1. **心跳机制**：主节点定期向所有副本发送心跳消息
-2. **租约超时**：副本在租约期内未收到心跳则认为主节点故障
-3. **网络分区检测**：通过多数派机制避免脑裂问题
+1. **Heartbeat mechanism**: The master periodically sends heartbeat messages to all replicas.
+2. **Lease timeout**: A replica considers the master to have failed if it receives no heartbeat during the lease period.
+3. **Network partition detection**: A majority mechanism prevents split-brain problems.
 
-**故障恢复流程**：
+**Failure recovery workflow**:
 
 ```text
-1. 故障检测
-   ├── 副本检测到主节点心跳超时
-   ├── 等待随机退避时间（避免同时发起选举）
-   └── 触发新一轮 Paxos 选举
+1. Failure detection
+   ├── A replica detects a master heartbeat timeout.
+   ├── Wait for a random backoff interval (to avoid simultaneous election attempts).
+   └── Trigger a new round of Paxos election.
 
-2. 重新选举
-   ├── 候选副本发起 Prepare 请求
-   ├── 获得大多数副本支持
-   ├── 完成 Accept 阶段
-   └── 新主节点开始服务
+2. Re-election
+   ├── A candidate replica issues a Prepare request.
+   ├── Obtain support from a majority of replicas.
+   ├── Complete the Accept phase.
+   └── The new master begins serving requests.
 
-3. 状态同步
-   ├── 新主节点获取最新的数据状态
-   ├── 向客户端发送主节点变更通知
-   └── 恢复正常服务
+3. State synchronization
+   ├── The new master obtains the latest data state.
+   ├── Notify clients of the change of master.
+   └── Resume normal service.
 ```
 
-**容错保证**：
+**Fault-tolerance guarantees**:
 
-- **活性保证**：只要大多数副本正常，系统就能选出主节点
-- **安全性保证**：任何时刻最多只有一个主节点被选出
-- **一致性保证**：所有副本对主节点身份达成一致
+- **Liveness guarantee**: As long as a majority of replicas are functioning, the system can elect a master.
+- **Safety guarantee**: At most one master is elected at any given time.
+- **Consistency guarantee**: All replicas agree on the master's identity.
 
-### 3.3 客户端发现与连接
+### 3.3 Client Discovery and Connection
 
-客户端通过以下方式连接到 `Chubby` 服务：
+Clients connect to the `Chubby` service as follows:
 
-1. **DNS 查询**：客户端使用 DNS 查找主节点
-2. **重定向机制**：副本响应 DNS 查询时会将客户端重定向到当前主节点
-3. **请求处理**：一旦客户端找到主节点，所有请求都发送到该主节点
+1. **DNS lookup**: Clients use DNS to locate the master.
+2. **Redirection mechanism**: When responding to DNS queries, replicas redirect clients to the current master.
+3. **Request processing**: Once a client locates the master, all requests are sent to that master.
 
 ---
 
-## 4. 核心技术特性
+## 4. Core Technical Features
 
-### 4.1 文件系统接口
+### 4.1 File System Interface
 
-`Chubby` 提供类似 UNIX 文件系统的 API [1]：
+`Chubby` provides an API resembling a UNIX file system [1]:
 
 ```bash
-# Chubby 文件路径格式
+# Chubby file path format
 /ls/cell/dir1/dir2/.../dirn/filename
 
-# 示例路径
+# Example paths
 /ls/foo/wombat/pouch
 /ls/foo/wombat/pouch/file1
 ```
 
-其中：
+Where:
 
-- `ls`：标识 Chubby 文件
-- `cell`：Chubby 单元的名称
-- 其余部分：常规路径结构
+- `ls`: Identifies Chubby files.
+- `cell`: The name of the Chubby cell.
+- Remaining components: Conventional path structure.
 
-#### 4.1.1 节点类型
+#### 4.1.1 Node Types
 
-- **永久节点**：持久存在的文件和目录
-- **临时节点**：当没有客户端打开时自动删除的文件；当目录为空时自动删除的目录
+- **Permanent nodes**: Persistent files and directories.
+- **Ephemeral nodes**: Files automatically deleted when no client has them open; directories automatically deleted when they are empty.
 
-#### 4.1.2 元数据
+#### 4.1.2 Metadata
 
-每个节点维护四个随时间递增的数字 [1]：
+Each node maintains four monotonically increasing numbers [1]:
 
-1. **实例编号**：每次创建具有给定名称的文件时递增
-2. **内容生成编号**：每次文件内容更改时递增
-3. **锁生成编号**：每次获取锁时递增
-4. **ACL 生成编号**：每次写入访问控制列表时递增
+1. **Instance number**: Incremented whenever a file with a given name is created.
+2. **Content generation number**: Incremented whenever the file's contents change.
+3. **Lock generation number**: Incremented whenever a lock is acquired.
+4. **ACL generation number**: Incremented whenever the access control list is written.
 
-### 4.2 锁机制
+### 4.2 Locking Mechanism
 
-#### 4.2.1 粗粒度锁 vs 细粒度锁
+#### 4.2.1 Coarse-Grained vs. Fine-Grained Locks
 
-`Chubby` 采用粗粒度锁定策略 [1]：
+`Chubby` adopts a coarse-grained locking strategy [1]:
 
-- **粗粒度锁**：持续时间为小时或天
-- **细粒度锁**：持续时间为秒或更短
+- **Coarse-grained locks**: Last for hours or days.
+- **Fine-grained locks**: Last for seconds or less.
 
-粗粒度锁的优势：
+Advantages of coarse-grained locks:
 
-1. 对锁服务的负载较小
-2. 锁获取率相对于客户端事务率较低
-3. 客户端不会因锁服务器的临时不可用而显著延迟
+1. Lower load on the lock service.
+2. A low lock acquisition rate relative to the client transaction rate.
+3. Clients are not significantly delayed by temporary unavailability of the lock server.
 
-#### 4.2.2 咨询锁 vs 强制锁
+#### 4.2.2 Advisory vs. Mandatory Locks
 
-`Chubby` 使用咨询锁（`advisory locks`）而非强制锁 [1]：
+`Chubby` uses `advisory locks` rather than mandatory locks [1]:
 
-- **咨询锁**：不阻止其他客户端访问文件，客户端需要在操作文件前检查锁状态
-- **强制锁**：直接阻止对锁定文件的访问
+- **Advisory locks**: Do not prevent other clients from accessing files; clients must check the lock state before operating on a file.
+- **Mandatory locks**: Directly prevent access to locked files.
 
-选择咨询锁的原因：
+Reasons for choosing advisory locks:
 
-1. 便于调试和管理访问
-2. 避免强制锁带来的复杂性和开销
-3. Google 有标准确保开发者进行错误检查
+1. Facilitate debugging and administrative access.
+2. Avoid the complexity and overhead associated with mandatory locks.
+3. Google has standards to ensure that developers perform error checking.
 
-#### 4.2.3 序列器（Sequencer）
+#### 4.2.3 Sequencer
 
-为解决分布式系统中消息乱序问题，`Chubby` 引入序列器机制 [1]：
+To address out-of-order messages in distributed systems, `Chubby` introduces a sequencer mechanism [1]:
 
-序列器包含：
+A sequencer contains:
 
-- 锁的名称
-- 锁模式（独占或共享）
-- 锁生成编号
+- The lock's name.
+- The lock mode (exclusive or shared).
+- The lock generation number.
 
-客户端将序列器传递给文件服务器，服务器验证序列器并保护客户端在给定锁模式下的操作。
+The client passes the sequencer to the file server, which validates it and protects the client's operations under the specified lock mode.
 
-### 4.3 缓存机制
+### 4.3 Caching Mechanism
 
-为减少对 `Chubby` 单元的读取流量，客户端维护一致的写透缓存 [1]：
+To reduce read traffic to the `Chubby` cell, clients maintain a consistent write-through cache [1]:
 
-1. **主节点跟踪**：主节点维护每个客户端缓存内容的列表
-2. **租约和失效**：主节点发出租约和失效通知
-3. **一致性算法**：当客户端发出写请求时，服务器向所有缓存该文件的客户端发送失效通知
+1. **Master tracking**: The master maintains a list of each client's cached contents.
+2. **Leases and invalidation**: The master issues leases and invalidation notifications.
+3. **Consistency algorithm**: When a client issues a write request, the server sends invalidation notifications to all clients caching that file.
 
-### 4.4 事件通知
+### 4.4 Event Notification
 
-`Chubby` 提供事件通知机制，客户端可以订阅以下事件 [1]：
+`Chubby` provides an event notification mechanism that allows clients to subscribe to the following events [1]:
 
-1. 文件内容修改
-2. 子节点添加、删除或修改
-3. 主节点故障转移
-4. 锁被获取
+1. Modification of file contents.
+2. Addition, deletion, or modification of child nodes.
+3. Master failover.
+4. Lock acquisition.
 
 ---
 
-## 5. API 接口
+## 5. API Interface
 
-`Chubby` 提供的主要 API 包括 [1]：
+The principal APIs provided by `Chubby` include [1]:
 
-| API 方法 | 功能描述 | 参数说明 |
+| API Method | Functional Description | Parameters |
 |---------|---------|---------|
-| `Open` | 打开文件或目录 | 路径、模式（读/写/锁定） |
-| `Close` | 关闭句柄 | 句柄引用 |
-| `Poison` | 使句柄无效 | 句柄引用 |
-| `GetContentsAndStat` | 获取文件内容和状态 | 文件句柄 |
-| `GetStat` | 获取文件状态 | 文件句柄 |
-| `ReadDir` | 读取目录内容 | 目录句柄 |
-| `SetContents` | 设置文件内容 | 文件句柄、内容（支持比较并交换语义） |
-| `Delete` | 删除文件或目录 | 路径名 |
-| `Acquire` | 获取锁 | 锁句柄、锁模式（独占/共享） |
-| `TryAcquire` | 尝试获取锁 | 锁句柄、锁模式（非阻塞） |
-| `Release` | 释放锁 | 锁句柄 |
-| `GetSequencer` | 获取序列器 | 锁句柄 |
-| `SetSequencer` | 设置序列器 | 序列器对象 |
-| `CheckSequencer` | 检查序列器 | 序列器对象 |
+| `Open` | Open a file or directory | Path, mode (read/write/lock) |
+| `Close` | Close a handle | Handle reference |
+| `Poison` | Invalidate a handle | Handle reference |
+| `GetContentsAndStat` | Retrieve file contents and status | File handle |
+| `GetStat` | Retrieve file status | File handle |
+| `ReadDir` | Read directory contents | Directory handle |
+| `SetContents` | Set file contents | File handle, contents (supports compare-and-swap semantics) |
+| `Delete` | Delete a file or directory | Path name |
+| `Acquire` | Acquire a lock | Lock handle, lock mode (exclusive/shared) |
+| `TryAcquire` | Attempt to acquire a lock | Lock handle, lock mode (non-blocking) |
+| `Release` | Release a lock | Lock handle |
+| `GetSequencer` | Retrieve a sequencer | Lock handle |
+| `SetSequencer` | Set a sequencer | Sequencer object |
+| `CheckSequencer` | Check a sequencer | Sequencer object |
 
 ---
 
-## 6. 应用场景
+## 6. Application Scenarios
 
-### 6.1 Google 内部应用
+### 6.1 Applications Within Google
 
-`Chubby` 在 `Google` 内部被广泛应用于多个关键系统：
+`Chubby` is widely used in several critical systems within `Google`:
 
-1. **GFS（Google File System）**：用于主节点选举和元数据管理
-2. **BigTable**：用于主服务器选举和表分片管理
-3. **MapReduce**：用于作业协调和资源管理
+1. **GFS (Google File System)**: Used for master election and metadata management.
+2. **BigTable**: Used for master server election and table partition management.
+3. **MapReduce**: Used for job coordination and resource management.
 
-### 6.2 典型使用模式
+### 6.2 Typical Usage Patterns
 
-1. **主节点选举**：多个应用程序竞争获取锁，第一个获得锁的成为主节点
-2. **配置管理**：存储和分发系统配置信息
-3. **命名服务**：作为分布式系统的命名服务使用
-4. **分布式队列**：实现分布式工作队列
-
----
-
-## 7. 性能特征
-
-### 7.1 规模指标
-
-- **单个 Chubby 单元**：通常服务约 10,000 台机器 [1]
-- **并发客户端**：每个实例可同时处理数万个客户端
-- **RPC 分布**：93% 的 RPC 是客户端与 Chubby 单元之间的 KeepAlive 消息
-
-### 7.2 设计权衡
-
-Chubby 的设计优先考虑：
-
-1. **主要目标**：可靠性、可用性、易于理解的语义
-2. **次要目标**：吞吐量和存储容量
+1. **Master election**: Multiple applications compete to acquire a lock; the first to acquire it becomes the master.
+2. **Configuration management**: Store and distribute system configuration information.
+3. **Naming service**: Serve as a naming service for distributed systems.
+4. **Distributed queues**: Implement distributed work queues.
 
 ---
 
-## 8. 与其他系统的比较
+## 7. Performance Characteristics
+
+### 7.1 Scale Metrics
+
+- **Single Chubby cell**: Typically serves approximately 10,000 machines [1].
+- **Concurrent clients**: Each instance can handle tens of thousands of clients simultaneously.
+- **RPC distribution**: 93% of RPCs are KeepAlive messages between clients and the Chubby cell.
+
+### 7.2 Design Trade-offs
+
+Chubby's design prioritizes:
+
+1. **Primary objectives**: Reliability, availability, and easily understood semantics.
+2. **Secondary objectives**: Throughput and storage capacity.
+
+---
+
+## 8. Comparison with Other Systems
 
 ### 8.1 Apache ZooKeeper
 
-`Apache ZooKeeper` 是 `Chubby` 的开源替代方案，提供类似的分布式协调服务功能 [2]。
+`Apache ZooKeeper` is an open-source alternative to `Chubby`, providing similar distributed coordination service functionality [2].
 
-### 8.2 与 Paxos 库的对比
+### 8.2 Comparison with the Paxos Library
 
-相比直接使用 `Paxos` 库，`Chubby` 锁服务的优势：
+Advantages of the `Chubby` lock service over directly using a `Paxos` library:
 
-1. 更容易集成到现有程序结构中
-2. 提供数据服务功能
-3. 对程序员更友好的锁定语义
-4. 集中化的容错和可用性管理
-
----
-
-## 9. 技术影响与意义
-
-### 9.1 理论贡献
-
-虽然 `Chubby` 声称没有提出新的算法或技术，但它在工程实践方面做出了重要贡献：
-
-1. **工程实现**：展示了如何将 `Paxos` 共识算法应用于实际的大规模分布式系统
-2. **设计权衡**：证明了在分布式协调服务中优先考虑可用性和易用性的价值
-3. **实践经验**：提供了大规模部署分布式锁服务的宝贵经验
-
-### 9.2 产业影响
-
-`Chubby` 的设计理念影响了后续的分布式协调系统：
-
-1. **Apache ZooKeeper**：直接受到 `Chubby` 启发的开源实现
-2. **etcd**：`Kubernetes` 生态系统中的分布式键值存储
-3. **Consul**：`HashiCorp` 的服务发现和配置管理工具
+1. Easier integration into existing program structures.
+2. Provision of data service functionality.
+3. Programmer-friendly locking semantics.
+4. Centralized fault-tolerance and availability management.
 
 ---
 
-## 10. 总结
+## 9. Technical Impact and Significance
 
-`Chubby` 作为 `Google` 的分布式锁服务，成功地解决了大规模分布式系统中的协调问题。其设计重点关注可用性、可靠性和易用性，而非极致性能，这一设计哲学在实践中证明了其价值。
+### 9.1 Theoretical Contributions
 
-`Chubby` 的核心贡献包括：
+Although `Chubby` claims not to introduce new algorithms or techniques, it has made important contributions to engineering practice:
 
-1. **实用的锁服务设计**：提供了比直接使用共识算法更易于使用的接口
-2. **成熟的工程实现**：在 `Google` 内部大规模部署并稳定运行多年
-3. **设计经验总结**：为后续的分布式协调系统提供了重要的设计参考
+1. **Engineering implementation**: Demonstrates how to apply the `Paxos` consensus algorithm in practical, large-scale distributed systems.
+2. **Design trade-offs**: Demonstrates the value of prioritizing availability and ease of use in distributed coordination services.
+3. **Practical experience**: Provides valuable experience in deploying distributed lock services at scale.
 
-通过 `Chubby` 的成功实践，我们可以看到在分布式系统设计中，工程实用性往往比理论创新更为重要。`Chubby` 的设计思想和实现经验，至今仍对分布式系统的设计和实现具有重要的指导意义。
+### 9.2 Industry Impact
+
+`Chubby`'s design principles influenced subsequent distributed coordination systems:
+
+1. **Apache ZooKeeper**: An open-source implementation directly inspired by `Chubby`.
+2. **etcd**: A distributed key-value store in the `Kubernetes` ecosystem.
+3. **Consul**: A service discovery and configuration management tool from `HashiCorp`.
 
 ---
 
-## 参考文献
+## 10. Summary
+
+As `Google`'s distributed lock service, `Chubby` successfully addressed coordination problems in large-scale distributed systems. Its design emphasizes availability, reliability, and ease of use rather than maximum performance, a design philosophy that has demonstrated its value in practice.
+
+The core contributions of `Chubby` include:
+
+1. **Practical lock service design**: Provides an interface that is easier to use than directly applying consensus algorithms.
+2. **Mature engineering implementation**: Deployed at scale within `Google` and operated reliably for many years.
+3. **Synthesis of design experience**: Provides an important design reference for subsequent distributed coordination systems.
+
+The successful practical application of `Chubby` demonstrates that, in distributed system design, engineering practicality is often more important than theoretical innovation. `Chubby`'s design principles and implementation experience remain important guides for the design and implementation of distributed systems today.
+
+---
+
+## References
 
 [1] Burrows, M. (2006). **The Chubby lock service for loosely-coupled distributed systems**. In *Proceedings of the 7th USENIX Symposium on Operating Systems Design and Implementation (OSDI '06)*, pp. 335-350. USENIX Association.
 
