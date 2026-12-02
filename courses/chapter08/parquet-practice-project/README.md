@@ -1,187 +1,187 @@
-# Parquet 实践练习项目
+# Parquet Practical Exercises Project
 
-本项目是专为 Parquet 文件格式学习设计的实践项目，通过渐进式练习帮助掌握列式存储的核心特性和最佳实践。
+This practical project is specifically designed for learning the Parquet file format. Progressive exercises help learners master the core features and best practices of columnar storage.
 
-## 1. 项目特性
+## 1. Project Features
 
-- **渐进式学习**: 从基础操作到高级特性的完整学习路径
-- **性能对比**: 直观的性能测试和可视化分析
-- **实用工具**: 完整的数据生成、分析和测试工具集
-- **实际应用**: 贴近真实场景的练习案例
+- **Progressive learning**: A complete learning path from basic operations to advanced features
+- **Performance comparison**: Intuitive performance testing and visual analysis
+- **Practical utilities**: A complete toolkit for data generation, analysis, and testing
+- **Practical applications**: Exercise cases closely aligned with real-world scenarios
 
-## 2. 环境要求
+## 2. Environment Requirements
 
 - Python 3.8+
-- 至少 2GB 可用内存
-- 500MB 可用磁盘空间
+- At least 2GB of available memory
+- 500MB of available disk space
 
 ---
 
-## 3. 快速开始
+## 3. Quick Start
 
-### 3.1 环境准备
+### 3.1 Environment Preparation
 
 ```bash
-# 创建虚拟环境
+# Create a virtual environment
 python3 -m venv venv
 
-# 激活虚拟环境
+# Activate the virtual environment
 source venv/bin/activate  # Linux/macOS
-# 或 venv\Scripts\activate  # Windows
+# Or venv\Scripts\activate  # Windows
 
-# 安装依赖
+# Install dependencies
 pip install -r requirements.txt
 ```
 
-### 3.2 验证安装
+### 3.2 Verify the Installation
 
 ```bash
-python -c "import pandas, pyarrow; print('安装成功！')"
+python -c "import pandas, pyarrow; print('Installation successful!')"
 ```
 
-### 3.3 运行练习
+### 3.3 Run the Exercises
 
-#### 3.3.1 交互式模式（推荐）
+#### 3.3.1 Interactive Mode (Recommended)
 
 ```bash
 python main.py --interactive
 ```
 
-#### 3.3.2 命令行模式（按 Parquet 实践练习.md 章节顺序）
+#### 3.3.2 Command-Line Mode (Following the Section Order of Parquet Practical Exercises.md)
 
 ```bash
-# 查看帮助
+# View help
 python main.py --help
 
-# 2.1 基础练习：Parquet 文件读写（对应文档 2.1 章节）
+# 2.1 Basic exercise: Parquet file reading and writing (corresponds to Section 2.1 of the document)
 python main.py --exercise basic --records 100000
 
-# 2.2 进阶练习：压缩算法比较（对应文档 2.2 章节）
+# 2.2 Intermediate exercise: Compression algorithm comparison (corresponds to Section 2.2 of the document)
 python main.py --exercise compression --records 50000
 
-# 2.3 专家练习：查询优化（对应文档 2.3 章节）
+# 2.3 Expert exercise: Query optimization (corresponds to Section 2.3 of the document)
 python main.py --exercise query --records 100000
 
-# 2.4 专家练习：分区存储（对应文档 2.4 章节）
+# 2.4 Expert exercise: Partitioned storage (corresponds to Section 2.4 of the document)
 python main.py --exercise partition --records 100000
 
-# 2.5 挑战练习：嵌套数据结构（对应文档 2.5 章节）
+# 2.5 Challenge exercise: Nested data structures (corresponds to Section 2.5 of the document)
 python main.py --exercise advanced --records 1000
 
-# 运行所有练习（完整学习路径）
+# Run all exercises (complete learning path)
 python main.py --exercise all --records 50000
 ```
 
 ---
 
-## 4. 学习路径与指南
+## 4. Learning Path and Guide
 
-本项目与 [Parquet 实践练习](Parquet%20Practical%20Exercises.md) 文档完全配套，提供渐进式的 Parquet 学习体验。
+This project fully complements the [Parquet Practical Exercises](Parquet%20Practical%20Exercises.md) document, providing a progressive Parquet learning experience.
 
-### 4.1 文档与项目对应关系
+### 4.1 Correspondence Between Documentation and Project
 
-| 练习模块                | 对应文档章节 | 学习重点                   | 推荐记录数 |
+| Exercise Module | Corresponding Document Section | Learning Focus | Recommended Record Count |
 | ----------------------- | ------------ | -------------------------- | ---------- |
-| `basic.py`              | 2.1 基础练习 | Parquet 基本读写、性能对比 | 100,000    |
-| `compression.py`        | 2.2 进阶练习 | 压缩算法比较、性能权衡     | 50,000     |
-| `query_optimization.py` | 2.3 专家练习 | 查询优化技术、性能提升     | 100,000    |
-| `partitioning.py`       | 2.4 专家练习 | 分区存储、查询优化         | 100,000    |
-| `advanced.py`           | 2.5 挑战练习 | 嵌套数据结构、复杂 Schema  | 1,000      |
+| `basic.py` | 2.1 Basic exercise | Basic Parquet reading and writing, performance comparison | 100,000 |
+| `compression.py` | 2.2 Intermediate exercise | Compression algorithm comparison, performance trade-offs | 50,000 |
+| `query_optimization.py` | 2.3 Expert exercise | Query optimization techniques, performance improvement | 100,000 |
+| `partitioning.py` | 2.4 Expert exercise | Partitioned storage, query optimization | 100,000 |
+| `advanced.py` | 2.5 Challenge exercise | Nested data structures, complex schemas | 1,000 |
 
-### 4.2 学习路线图
+### 4.2 Learning Roadmap
 
-建议按照以下顺序完成练习，每个练习对应文档的一个章节：
+It is recommended that you complete the exercises in the following order. Each exercise corresponds to a section of the document:
 
-1. **基础练习**（文档 2.1 章节）
+1. **Basic exercise** (Section 2.1 of the document)
 
    ```bash
    python main.py --exercise basic --records 100000
    ```
 
-   - 学习目标：掌握 Parquet 文件的基本读写操作
-   - 学习要点：文件大小对比、压缩效果分析、数据完整性验证
+   - Learning objective: Master basic Parquet file reading and writing operations.
+   - Key learning points: File size comparison, compression effectiveness analysis, and data integrity verification.
 
-2. **压缩算法练习**（文档 2.2 章节）
+2. **Compression algorithm exercise** (Section 2.2 of the document)
 
    ```bash
    python main.py --exercise compression --records 50000
    ```
 
-   - 学习目标：比较不同压缩算法的性能特点
-   - 学习要点：SNAPPY、GZIP、LZ4、BROTLI 算法对比
+   - Learning objective: Compare the performance characteristics of different compression algorithms.
+   - Key learning points: Comparison of SNAPPY, GZIP, LZ4, and BROTLI algorithms.
 
-3. **查询优化练习**（文档 2.3 章节）
+3. **Query optimization exercise** (Section 2.3 of the document)
 
    ```bash
    python main.py --exercise query --records 100000
    ```
 
-   - 学习目标：掌握投影下推和谓词下推技术
-   - 学习要点：查询性能优化、组合优化策略
+   - Learning objective: Master projection pushdown and predicate pushdown techniques.
+   - Key learning points: Query performance optimization and combined optimization strategies.
 
-4. **分区存储练习**（文档 2.4 章节）
+4. **Partitioned storage exercise** (Section 2.4 of the document)
 
    ```bash
    python main.py --exercise partition --records 100000
    ```
 
-   - 学习目标：学习分区存储的实现和优势
-   - 学习要点：分区裁剪、查询性能提升
+   - Learning objective: Learn the implementation and advantages of partitioned storage.
+   - Key learning points: Partition pruning and query performance improvement.
 
-5. **高级特性练习**（文档 2.5 章节）
+5. **Advanced features exercise** (Section 2.5 of the document)
 
    ```bash
    python main.py --exercise advanced --records 1000
    ```
 
-   - 学习目标：处理嵌套数据结构和复杂 Schema
-   - 学习要点：嵌套数据处理、Schema 定义
+   - Learning objective: Process nested data structures and complex schemas.
+   - Key learning points: Nested data processing and schema definition.
 
-### 4.3 学习建议
+### 4.3 Learning Recommendations
 
-1. **循序渐进**：按照文档章节顺序完成练习，从基础到高级
-2. **理论结合实践**：先阅读文档的理论部分，再运行对应的练习代码
-3. **结果分析**：仔细分析每个练习的输出结果，理解性能差异的原因
-4. **参数调整**：尝试修改记录数量、压缩算法等参数，观察性能变化
+1. **Progress gradually**: Complete the exercises in the order of the document's sections, from basic to advanced.
+2. **Combine theory with practice**: Read the theoretical portion of the document before running the corresponding exercise code.
+3. **Analyze results**: Carefully analyze the output of each exercise to understand the reasons for performance differences.
+4. **Adjust parameters**: Experiment with changing parameters such as the number of records and compression algorithms, and observe the resulting performance changes.
 
-### 4.4 预期学习成果
+### 4.4 Expected Learning Outcomes
 
-完成所有练习后，您将能够：
+After completing all exercises, you will be able to:
 
-- ✅ 理解 Parquet 列式存储的原理和优势
-- ✅ 掌握 Parquet 文件的基本读写操作
-- ✅ 选择合适的压缩算法优化存储性能
-- ✅ 应用查询优化技术提升查询性能
-- ✅ 实现分区存储优化大数据查询
-- ✅ 处理复杂的嵌套数据结构
+- ✅ Understand the principles and advantages of Parquet columnar storage
+- ✅ Master basic Parquet file reading and writing operations
+- ✅ Select appropriate compression algorithms to optimize storage performance
+- ✅ Apply query optimization techniques to improve query performance
+- ✅ Implement partitioned storage to optimize big data queries
+- ✅ Process complex nested data structures
 
-### 4.5 代码实现讲解
+### 4.5 Explanation of Code Implementation
 
-#### 4.5.1 基础练习代码要点
+#### 4.5.1 Key Code Points for the Basic Exercise
 
 ```python
-# 核心代码示例：数据生成和格式转换
-df.to_csv('user_data.csv', index=False)  # CSV 格式
-df.to_parquet('user_data.parquet', engine='pyarrow')  # Parquet 格式
+# Core code example: data generation and format conversion
+df.to_csv('user_data.csv', index=False)  # CSV format
+df.to_parquet('user_data.parquet', engine='pyarrow')  # Parquet format
 
-# 性能对比关键指标
+# Key metrics for performance comparison
 csv_size = os.path.getsize('user_data.csv') / (1024 * 1024)  # MB
 parquet_size = os.path.getsize('user_data.parquet') / (1024 * 1024)  # MB
-compression_ratio = csv_size / parquet_size  # 压缩比
+compression_ratio = csv_size / parquet_size  # Compression ratio
 ```
 
-**技术要点**：使用 `pyarrow` 引擎确保最佳性能，精确计算文件大小和压缩比。
+**Key technical points**: Use the `pyarrow` engine to ensure optimal performance, and calculate file sizes and compression ratios accurately.
 
-#### 4.5.2 压缩算法练习代码要点
+#### 4.5.2 Key Code Points for the Compression Algorithm Exercise
 
 ```python
-# 不同压缩算法测试
+# Test different compression algorithms
 compression_algorithms = ['snappy', 'gzip', 'lz4', 'brotli']
 for algorithm in compression_algorithms:
     df.to_parquet(f'user_data_{algorithm}.parquet',
                   compression=algorithm, engine='pyarrow')
 
-# 性能指标记录
+# Record performance metrics
 results[algorithm] = {
     'size_mb': file_size,
     'write_time': write_time,
@@ -189,42 +189,42 @@ results[algorithm] = {
 }
 ```
 
-**技术要点**：统一测试环境，确保算法比较的公平性，记录完整的性能指标。
+**Key technical points**: Use a consistent testing environment to ensure a fair comparison of algorithms and record comprehensive performance metrics.
 
-#### 4.5.3 查询优化练习代码要点
+#### 4.5.3 Key Code Points for the Query Optimization Exercise
 
 ```python
-# 投影下推示例：只读取需要的列
+# Projection pushdown example: read only the required columns
 columns_to_read = ['user_id', 'username', 'city']
 df_selected = pd.read_parquet('user_data.parquet', columns=columns_to_read)
 
-# 谓词下推示例：过滤条件下推
+# Predicate pushdown example: push down filtering conditions
 df_filtered = pd.read_parquet('user_data.parquet',
-                             filters=[('city', '=', '北京'), ('age', '>', 30)])
+                             filters=[('city', '=', '\u5317\u4eac'), ('age', '>', 30)])
 ```
 
-**技术要点**：利用 Parquet 的列式存储特性，减少 I/O 和数据传输量。
+**Key technical points**: Leverage Parquet's columnar storage characteristics to reduce I/O and the volume of data transferred.
 
-#### 4.5.4 分区练习代码要点
+#### 4.5.4 Key Code Points for the Partitioning Exercise
 
 ```python
-# 按城市分区存储
+# Partition storage by city
 df.to_parquet('partitioned_data', partition_cols=['city'], engine='pyarrow')
 
-# 分区查询：只读取北京的数据
-df_beijing = pd.read_parquet('partitioned_data/city=北京')
+# Partition query: read only data for Beijing
+df_beijing = pd.read_parquet('partitioned_data/city=\u5317\u4eac')
 
-# 分区过滤查询
+# Partition filtering query
 df_filtered = pd.read_parquet('partitioned_data',
-                             filters=[('city', '=', '北京')])
+                             filters=[('city', '=', '\u5317\u4eac')])
 ```
 
-**技术要点**：分区目录结构符合 `column=value` 格式，支持高效的分区裁剪。
+**Key technical points**: The partition directory structure follows the `column=value` format, supporting efficient partition pruning.
 
-#### 4.5.5 高级特性练习代码要点
+#### 4.5.5 Key Code Points for the Advanced Features Exercise
 
 ```python
-# 嵌套数据结构定义
+# Define a nested data structure
 import pyarrow as pa
 schema = pa.schema([
     ('user_id', pa.int64()),
@@ -234,85 +234,85 @@ schema = pa.schema([
     ])))
 ])
 
-# 复杂数据写入
+# Write complex data
 table = pa.Table.from_pandas(df, schema=schema)
 pa.parquet.write_table(table, 'nested_data.parquet')
 ```
 
-**技术要点**：使用 PyArrow Schema 明确定义复杂数据类型，确保数据一致性。
+**Key technical points**: Use a PyArrow schema to explicitly define complex data types and ensure data consistency.
 
-### 4.6 扩展学习
+### 4.6 Further Learning
 
-完成基础练习后，可以进一步探索：
+After completing the basic exercises, you can explore:
 
-- **集成 Apache Spark**：使用 PySpark 处理大规模 Parquet 数据
-- **数据湖实践**：结合 Delta Lake 或 Apache Iceberg
-- **云存储集成**：将 Parquet 文件存储到云存储服务
-- **实时数据处理**：结合 Apache Kafka 实现实时数据存储
+- **Integration with Apache Spark**: Use PySpark to process large-scale Parquet data
+- **Data lake practice**: Integrate with Delta Lake or Apache Iceberg
+- **Cloud storage integration**: Store Parquet files in cloud storage services
+- **Real-time data processing**: Integrate with Apache Kafka to implement real-time data storage
 
 ---
 
-## 5. 项目结构
+## 5. Project Structure
 
 ```bash
 parquet-practice-project/
-├── src/parquet_practice/          # 核心代码模块
-│   ├── cli/                       # 命令行接口
-│   │   ├── main.py               # 主程序入口
-│   │   └── performance.py        # 性能测试工具
-│   ├── exercises/                 # 练习模块
-│   │   ├── basic.py              # 基础练习
-│   │   ├── compression.py        # 压缩算法练习
-│   │   ├── query_optimization.py # 查询优化练习
-│   │   ├── partitioning.py       # 分区练习
-│   │   └── advanced.py           # 高级特性练习
-│   ├── utils.py                  # 工具函数
-│   └── __init__.py              # 包初始化
+├── src/parquet_practice/          # Core code modules
+│   ├── cli/                       # Command-line interface
+│   │   ├── main.py               # Main program entry point
+│   │   └── performance.py        # Performance testing utility
+│   ├── exercises/                 # Exercise modules
+│   │   ├── basic.py              # Basic exercise
+│   │   ├── compression.py        # Compression algorithm exercise
+│   │   ├── query_optimization.py # Query optimization exercise
+│   │   ├── partitioning.py       # Partitioning exercise
+│   │   └── advanced.py           # Advanced features exercise
+│   ├── utils.py                  # Utility functions
+│   └── __init__.py              # Package initialization
 
-├── tests/                        # 测试文件
-│   ├── unit/                     # 单元测试
-│   │   └── test_basic.py         # 基础功能测试
-│   ├── integration/              # 集成测试
-│   │   └── test_comprehensive.py  # 综合测试
-│   └── __init__.py              # 测试包初始化
-├── output/                      # 统一输出目录
-│   ├── reports/                # 性能报告目录（存放图表文件）
-│   └── *.json                  # 练习结果JSON文件（直接存放在根目录）
-├── docs/                         # 文档目录
-├── pyproject.toml               # 项目配置
-├── pytest.ini                   # 测试配置
-├── requirements.txt             # 依赖文件
-└── Makefile                     # 构建工具
+├── tests/                        # Test files
+│   ├── unit/                     # Unit tests
+│   │   └── test_basic.py         # Basic functionality tests
+│   ├── integration/              # Integration tests
+│   │   └── test_comprehensive.py  # Comprehensive tests
+│   └── __init__.py              # Test package initialization
+├── output/                      # Unified output directory
+│   ├── reports/                # Performance report directory (stores chart files)
+│   └── *.json                  # Exercise result JSON files (stored directly in the output root)
+├── docs/                         # Documentation directory
+├── pyproject.toml               # Project configuration
+├── pytest.ini                   # Test configuration
+├── requirements.txt             # Dependencies file
+└── Makefile                     # Build tool
 ```
 
 ---
 
-## 6. 输出文件
+## 6. Output Files
 
-练习结果保存在 `output/` 目录：
+Exercise results are saved in the `output/` directory:
 
-### 6.1 JSON 结果文件
+### 6.1 JSON Result Files
 
-- `basic_exercise_results.json` - 基础练习结果（CSV vs Parquet 性能对比）
-- `compression_results.json` - 压缩算法比较结果（SNAPPY、GZIP、LZ4、BROTLI）
-- `query_optimization_results.json` - 查询优化结果（投影下推、谓词下推）
-- `partitioning_results.json` - 分区存储结果（分区裁剪、性能分析）
-- `advanced_results.json` - 高级特性结果（嵌套数据结构处理）
+- `basic_exercise_results.json` - Basic exercise results (CSV vs Parquet performance comparison)
+- `compression_results.json` - Compression algorithm comparison results (SNAPPY, GZIP, LZ4, BROTLI)
+- `query_optimization_results.json` - Query optimization results (projection pushdown, predicate pushdown)
+- `partitioning_results.json` - Partitioned storage results (partition pruning, performance analysis)
+- `advanced_results.json` - Advanced features results (nested data structure processing)
 
-### 6.2 可视化图表
+### 6.2 Visualization Charts
 
-- `compression_comparison.png` - 压缩算法性能对比图表
-- `reports/performance_comparison.png` - 综合性能对比图表
+- `compression_comparison.png` - Compression algorithm performance comparison chart
+- `reports/performance_comparison.png` - Comprehensive performance comparison chart
 
-### 6.3 数据文件（临时生成）
+### 6.3 Data Files (Temporarily Generated)
 
-练习过程中会生成临时数据文件，包括：
+Temporary data files are generated during the exercises, including:
 
-- CSV 格式的示例数据文件
-- Parquet 格式的示例数据文件（不同压缩算法）
-- 分区数据目录结构
-- 嵌套数据结构文件
+- Sample data files in CSV format
+- Sample data files in Parquet format (using different compression algorithms)
+- Partitioned data directory structures
+- Nested data structure files
 
-这些临时文件在练习完成后会自动清理，只保留最终的分析结果。
+These temporary files are automatically cleaned up after the exercises are completed, leaving only the final analysis results.
 
 ---
