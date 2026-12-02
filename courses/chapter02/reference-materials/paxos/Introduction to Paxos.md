@@ -538,201 +538,201 @@ In terms of **space complexity**, the Acceptor must persist its state, with spac
 
 ---
 
-## 6. Paxos 算法的理论性质分析
+## 6. Analysis of the Theoretical Properties of Paxos
 
-本章将深入探讨 Paxos 算法的理论基础。我们将从严格的数学角度证明其安全性（Safety），即算法在任何情况下都不会产生错误结果；分析其活性（Liveness），探讨在异步网络环境中达成共识的条件；并量化其容错能力和性能复杂度。这些理论分析不仅验证了算法的正确性，也为实际工程实现中的参数调优和架构设计提供了指导。
+This chapter examines the theoretical foundations of Paxos in depth. We prove its safety from a rigorous mathematical perspective, meaning that the algorithm never produces an incorrect result; analyze its liveness and explore the conditions for reaching consensus in asynchronous network environments; and quantify its fault tolerance and performance complexity. These theoretical analyses not only establish algorithmic correctness but also guide parameter tuning and architectural design in practical engineering implementations.
 
-### 6.1 安全性（Safety）的数学证明
+### 6.1 Mathematical Proof of Safety
 
-Basic Paxos 的安全性是其最重要的性质，我们通过严格的数学证明来验证其正确性 [1,2]。安全性主要包含两个方面：**唯一性（Uniqueness）**和**有效性（Validity）**。
+Safety is the most important property of Basic Paxos, and we verify its correctness through rigorous mathematical proofs [1,2]. Safety primarily comprises two aspects: **uniqueness** and **validity**.
 
-#### 6.1.1 核心安全性定理
+#### 6.1.1 Fundamental Safety Theorem
 
-**定理 6.1**（唯一性定理）：在任何执行过程中，如果两个提案 $(n, v)$ 和 $(n', v')$ 被选定，那么必然有 $v = v'$。即系统中最多只有一个值能被选定。
+**Theorem 6.1** (Uniqueness Theorem): In any execution, if two proposals $(n, v)$ and $(n', v')$ are chosen, then necessarily $v = v'$. That is, at most one value can be chosen in the system.
 
-> **学术出处**：此定理及其证明方法最初由 Leslie Lamport 在其经典论文 "The Part-Time Parliament" (1998) 和 "Paxos Made Simple" (2001) 中提出 [1,2]。证明技术基于多数派交集的组合数学性质和算法不变式分析 [16]。
+> **Academic source**: This theorem and its proof techniques were originally introduced by Leslie Lamport in his classic papers "The Part-Time Parliament" (1998) and "Paxos Made Simple" (2001) [1,2]. The proof techniques are based on the combinatorial properties of majority intersections and analysis of algorithmic invariants [16].
 
-**证明**：
-我们使用反证法来证明这一关键性质。
+**Proof**:
+We use proof by contradiction to establish this crucial property.
 
-**假设**：假设存在两个不同的值 $v_1 \neq v_2$ 同时被选定。设提案 $(n_1, v_1)$ 和 $(n_2, v_2)$ 分别被选定，且不失一般性，假设 $n_1 < n_2$。这意味着提案 $(n_1, v_1)$ 先被选定，随后提案 $(n_2, v_2)$ 也被选定。
+**Assumption**: Suppose two distinct values $v_1 \neq v_2$ are both chosen. Let proposals $(n_1, v_1)$ and $(n_2, v_2)$ be chosen respectively and, without loss of generality, assume $n_1 < n_2$. This means that proposal $(n_1, v_1)$ is chosen first, followed by proposal $(n_2, v_2)$.
 
-**1. 多数派交集性质**
-由于 $(n_1, v_1)$ 被选定，根据选定的定义，存在多数派 Acceptor 集合 $S_1$ 接受了该提案。同理，对于 $(n_2, v_2)$，存在多数派集合 $S_2$。根据多数派的定义（$|S| > N/2$），任意两个多数派集合必有交集，即 $S_1 \cap S_2 \neq \emptyset$。
+**1. Majority Intersection Property**
+Because $(n_1, v_1)$ is chosen, by the definition of being chosen, there exists a majority set of Acceptors $S_1$ that accepted this proposal. Similarly, for $(n_2, v_2)$, there exists a majority set $S_2$. By the definition of a majority ($|S| > N/2$), any two majority sets necessarily intersect, namely $S_1 \cap S_2 \neq \emptyset$.
 
-**2. 矛盾推导**
-设 Acceptor $a \in S_1 \cap S_2$ 是交集中的一个成员。
+**2. Derivation of the Contradiction**
+Let Acceptor $a \in S_1 \cap S_2$ be a member of the intersection.
 
-- 因为 $a \in S_1$，它接受了 $(n_1, v_1)$。
-- 因为 $a \in S_2$，它也参与了 $(n_2, v_2)$ 的决策过程。
+- Because $a \in S_1$, it accepted $(n_1, v_1)$.
+- Because $a \in S_2$, it also participated in the decision process for $(n_2, v_2)$.
 
-根据 Paxos 协议的 Prepare 阶段规则，Proposer 在发出 Accept$(n_2, v_2)$ 之前，必须先获得多数派对 Prepare$(n_2)$ 的承诺。当 Acceptor $a$ 收到 Prepare$(n_2)$ 请求时，由于 $n_2 > n_1$，且 $a$ 已经接受了 $(n_1, v_1)$，根据协议，$a$ 必须在 Promise 响应中报告其已接受的最高编号提案 $(n_1, v_1)$。
+According to the rules of the Prepare phase of Paxos, before issuing Accept$(n_2, v_2)$, the Proposer must obtain majority promises in response to Prepare$(n_2)$. When Acceptor $a$ receives the Prepare$(n_2)$ request, because $n_2 > n_1$ and $a$ has already accepted $(n_1, v_1)$, the protocol requires $a$ to report its highest-numbered accepted proposal $(n_1, v_1)$ in the Promise response.
 
-**3. 提案值选择约束**
-根据算法 5.3 的**提案值选择逻辑**，Proposer 在收到 Promise 响应集合后，必须从所有响应中选择编号最高的已接受提案的值作为自己的提案值。由于 $a$ 报告了 $(n_1, v_1)$，Proposer 在构建提案 $(n_2, v_2)$ 时，看到的已接受提案中必然包含 $(n_1, v_1)$（或者编号更高的提案，其值也必须等于 $v_1$）。因此，Proposer 被迫设置 $v_2 = v_1$。
+**3. Proposal Value Selection Constraint**
+According to the **proposal value selection logic** of Algorithm 5.3, after receiving the set of Promise responses, the Proposer must select the value of the highest-numbered accepted proposal among all responses as its own proposal value. Because $a$ reported $(n_1, v_1)$, when constructing proposal $(n_2, v_2)$, the accepted proposals observed by the Proposer necessarily include $(n_1, v_1)$ (or a higher-numbered proposal whose value must also equal $v_1$). Therefore, the Proposer is compelled to set $v_2 = v_1$.
 
-**结论**：
-这与我们的假设 $v_1 \neq v_2$ 矛盾。因此，假设不成立，唯一性得证。这一证明揭示了 Paxos 算法的核心机制：**通过多数派交集确保信息的传递，通过提案值继承确保共识的延续**。
+**Conclusion**:
+This contradicts our assumption that $v_1 \neq v_2$. Therefore, the assumption is false, and uniqueness is proved. This proof reveals the core mechanism of Paxos: **majority intersection ensures information propagation, while inheritance of proposal values ensures continuity of consensus**.
 
-#### 6.1.2 有效性定理
+#### 6.1.2 Validity Theorem
 
-**定理 6.2**（有效性定理）：只有被某个 Proposer 提议的值才可能被选定。
+**Theorem 6.2** (Validity Theorem): Only a value proposed by some Proposer can be chosen.
 
-**证明**：
-我们可以通过对提案编号进行数学归纳法来证明。
+**Proof**:
+We can prove this by mathematical induction on proposal numbers.
 
-1. **基础步骤**：对于系统中编号最小的提案 $n_0$，在 Prepare 阶段，所有 Acceptor 返回的 Promise 响应中必然不包含任何已接受的提案（因为不存在编号小于 $n_0$ 的提案）。因此，Proposer 可以自由选择其初始值 $v_0$。这个值显然是由 Proposer 提出的。
-2. **归纳步骤**：假设对于所有编号 $n < k$ 的被选定提案，其值都源自某个 Proposer 的提议。对于编号为 $k$ 的提案，Proposer 在 Prepare 阶段收集到的 Promise 响应中，要么为空（选择自己的值），要么包含一系列已接受的提案 $(n_i, v_i)$，其中 $n_i < k$。根据算法逻辑，Proposer 会选择其中编号最大的 $v_{max}$ 作为本次提案的值。根据归纳假设，$v_{max}$ 也是源自某个 Proposer 的提议。
-3. **结论**：所有被选定的值，追根溯源，都来自于某个 Proposer 的初始提议，算法不会凭空产生新的值。
+1. **Base case**: For the proposal with the smallest number $n_0$ in the system, the Promise responses returned by all Acceptors during the Prepare phase necessarily contain no accepted proposals (because there are no proposals numbered below $n_0$). Therefore, the Proposer may freely select its initial value $v_0$. This value is clearly proposed by the Proposer.
+2. **Inductive step**: Assume that for all chosen proposals numbered $n < k$, their values originate from a proposal made by some Proposer. For proposal number $k$, the Promise responses collected by the Proposer during the Prepare phase are either empty (in which case it selects its own value) or contain a series of accepted proposals $(n_i, v_i)$, where $n_i < k$. According to the algorithmic logic, the Proposer selects $v_{max}$ associated with the highest proposal number as the value of its current proposal. By the inductive hypothesis, $v_{max}$ also originates from a proposal made by some Proposer.
+3. **Conclusion**: Ultimately, every chosen value originates from an initial proposal made by some Proposer; the algorithm does not generate new values out of nothing.
 
-### 6.2 活性（Liveness）分析
+### 6.2 Liveness Analysis
 
-活性分析是 Paxos 算法理论分析的核心难点，因为它直接关联到 FLP 不可能性定理的理论限制。
+Liveness analysis is a central theoretical difficulty in analyzing Paxos because it is directly related to the limitations established by the FLP impossibility theorem.
 
-#### 6.2.1 FLP 定理与 Paxos 的权衡
+#### 6.2.1 The FLP Theorem and Paxos Trade-Offs
 
-**FLP 不可能性定理**指出，在异步分布式系统中，即使只有一个进程可能发生故障，也不存在能够同时保证**安全性**（Safety）和**活性**（Liveness）的确定性共识算法 [3]。
+The **FLP impossibility theorem** states that in an asynchronous distributed system, even if only one process may fail, no deterministic consensus algorithm can guarantee both **safety** and **liveness** simultaneously [3].
 
-面对这一理论限制，Paxos 选择了**安全性优先**的策略：
+Faced with this theoretical limitation, Paxos adopts a **safety-first** strategy:
 
-- **坚守安全性**：在任何网络延迟、分区或节点故障（非拜占庭）的情况下，算法绝不会破坏一致性。
-- **妥协活性**：算法不保证在所有情况下都能在有限时间内达成共识。特别是在多个 Proposer 持续竞争（活锁）的情况下，系统可能陷入停滞。
+- **Preserve safety**: Under any network delay, partition, or node failure (non-Byzantine), the algorithm never violates agreement.
+- **Compromise on liveness**: The algorithm does not guarantee consensus within finite time under all circumstances. In particular, when multiple Proposers continually compete (livelock), the system may stall.
 
-然而，这并不意味着 Paxos 在实际中不可用。通过引入**部分同步**（Partial Synchrony）假设，即假设系统最终会进入一个相对稳定的状态，Paxos 可以满足**条件活性**。
+However, this does not mean that Paxos is unusable in practice. By introducing a **partial synchrony** assumption, meaning that the system is assumed eventually to enter a relatively stable state, Paxos can satisfy **conditional liveness**.
 
-#### 6.2.2 活性条件与理论保证
+#### 6.2.2 Liveness Conditions and Theoretical Guarantees
 
-**定理 6.3**（条件活性定理）：如果满足以下条件，Basic Paxos 保证最终终止（达成共识）：
+**Theorem 6.3** (Conditional Liveness Theorem): If the following conditions are satisfied, Basic Paxos guarantees eventual termination (consensus):
 
-1. **最终领导者（Eventual Leader）**：存在时刻 $T$，使得在 $t > T$ 之后，系统中有且仅有一个 Proposer 处于活跃状态。
-2. **网络稳定性**：存在时刻 $T$ 和一个多数派集合 $M$，使得在 $t > T$ 之后，$M$ 内部的节点间通信是可靠的且延迟有界的。
-3. **故障检测**：系统配备了最终强故障检测器（Eventually Strong Failure Detector, $\diamond S$），能够最终准确地识别出故障节点。
+1. **Eventual Leader**: There exists a time $T$ such that after $t > T$, exactly one Proposer is active in the system.
+2. **Network stability**: There exist a time $T$ and a majority set $M$ such that after $t > T$, communication among nodes within $M$ is reliable and delays are bounded.
+3. **Failure detection**: The system is equipped with an eventually strong failure detector (Eventually Strong Failure Detector, $\diamond S$), capable of eventually identifying failed nodes accurately.
 
-**证明思路**：
-当系统进入稳定状态后，唯一的 Proposer 将能够完成 Prepare 阶段而不受干扰（满足网络稳定性）。由于没有竞争者，它也能顺利完成 Accept 阶段（满足领导者唯一性）。只要多数派节点存活，共识过程就能推进。
+**Proof sketch**:
+Once the system enters a stable state, the sole Proposer can complete the Prepare phase without interference (satisfying network stability). Because there are no competitors, it can also complete the Accept phase successfully (satisfying leader uniqueness). As long as a majority of nodes remain operational, the consensus process can progress.
 
-#### 6.2.3 活锁问题与工程解决方案
+#### 6.2.3 Livelock and Engineering Solutions
 
-**活锁（Livelock）现象**：
-在纯异步环境下，如果两个或多个 Proposer 轮流发起提案，且都能在对方完成 Accept 阶段前抢占 Prepare 阶段，系统将陷入无限循环。
+**Livelock phenomenon**:
+In a purely asynchronous environment, if two or more Proposers alternately initiate proposals and each manages to preempt the Prepare phase before the other completes the Accept phase, the system becomes trapped in an infinite loop.
 
 ```text
-时间轴示意（竞争导致活锁）：
+Timeline illustration (contention causes livelock):
 Proposer A: Prepare(n)   -> OK
-Proposer B:              Prepare(n+1) -> OK (A 被抢占)
-Proposer A:                          Prepare(n+2) -> OK (B 被抢占)
+Proposer B:              Prepare(n+1) -> OK (A is preempted)
+Proposer A:                          Prepare(n+2) -> OK (B is preempted)
 Proposer B:                                      Prepare(n+3) -> OK ...
 Result:     None chosen  None chosen None chosen
 ```
 
-**工程解决方案**：
+**Engineering solutions**:
 
-1. **随机退避（Randomized Backoff）**：
-   当 Proposer 发现提案被拒绝时，不立即重试，而是随机等待一段时间。这打破了竞争的同步性，使得某个 Proposer 有机会在其他人苏醒前完成共识。
+1. **Randomized Backoff**:
+   When a Proposer discovers that its proposal has been rejected, it waits for a random interval instead of retrying immediately. This breaks the synchronization of contention, allowing one Proposer an opportunity to complete consensus before the others resume.
 
    ```python
    def propose_with_backoff(self, value):
-       backoff = random.uniform(0.1, 0.5)  # 初始随机退避
+       backoff = random.uniform(0.1, 0.5)  # Initial randomized backoff
        while not self.consensus_reached:
            try:
                self.basic_paxos_propose(value)
            except ProposalRejected:
                time.sleep(backoff)
-               # 指数退避，避免拥塞
+               # Exponential backoff to avoid congestion
                backoff = min(backoff * 2, MAX_BACKOFF)
    ```
 
-2. **领导者选举（Leader Election）**：
-   这是最彻底的解决方案（如 Multi-Paxos 和 Raft 采用）。通过选举机制选出一个唯一的 Leader，所有的写请求都由 Leader 统一处理。只要 Leader 稳定，就不会发生竞争。
+2. **Leader Election**:
+   This is the most comprehensive solution (as adopted by Multi-Paxos and Raft). An election mechanism selects a unique Leader, which handles all write requests centrally. As long as the Leader remains stable, contention does not occur.
 
-### 6.3 容错性的量化分析
+### 6.3 Quantitative Analysis of Fault Tolerance
 
-#### 6.3.1 崩溃容错边界（非拜占庭）
+#### 6.3.1 Crash Fault-Tolerance Bounds (Non-Byzantine)
 
-**定理 6.4**（容错上界）：对于 $N$ 个节点的系统，Basic Paxos 最多能容忍 $f = \lfloor (N-1)/2 \rfloor$ 个节点的**崩溃故障（Crash Failures）**。
+**Theorem 6.4** (Upper Bound on Fault Tolerance): For a system of $N$ nodes, Basic Paxos can tolerate at most $f = \lfloor (N-1)/2 \rfloor$ node **crash failures**.
 
-**注意**：此边界适用于非拜占庭环境，即节点只可能停止响应，而不会发送恶意或伪造的消息。
+**Note**: This bound applies to non-Byzantine environments, where nodes may stop responding but do not send malicious or fabricated messages.
 
-**推导过程**：
-为保证一致性，任意两个多数派必须有交集。设多数派大小为 $Q$。
+**Derivation**:
+To ensure agreement, any two majority sets must intersect. Let the majority size be $Q$.
 
-- 交集条件：$2Q > N \Rightarrow Q \ge \lfloor N/2 \rfloor + 1$
-- 可用性条件：系统在 $f$ 个节点故障后仍能工作，需保证剩余节点数至少能组成一个多数派，即 $N - f \ge Q$。
+- Intersection condition: $2Q > N \Rightarrow Q \ge \lfloor N/2 \rfloor + 1$
+- Availability condition: For the system to continue operating after $f$ node failures, the remaining nodes must be sufficient to form at least one majority, namely $N - f \ge Q$.
 
-结合两式：$N - f \ge \lfloor N/2 \rfloor + 1 \Rightarrow f \le N - (\lfloor N/2 \rfloor + 1) = \lceil N/2 \rceil - 1 = \lfloor (N-1)/2 \rfloor$。
+Combining the two expressions: $N - f \ge \lfloor N/2 \rfloor + 1 \Rightarrow f \le N - (\lfloor N/2 \rfloor + 1) = \lceil N/2 \rceil - 1 = \lfloor (N-1)/2 \rfloor$.
 
-**典型配置**：
+**Typical configurations**:
 
-- **3 节点**：容忍 1 个故障。
-- **5 节点**：容忍 2 个故障。
-- **7 节点**：容忍 3 个故障。
+- **3 nodes**: Tolerates 1 failure.
+- **5 nodes**: Tolerates 2 failures.
+- **7 nodes**: Tolerates 3 failures.
 
-#### 6.3.2 网络分区容忍性
+#### 6.3.2 Network Partition Tolerance
 
-**定理 6.5**（分区容忍性）：在发生网络分区（Network Partition）时，Basic Paxos 能够保持安全性，但可能会暂时丧失活性。
+**Theorem 6.5** (Partition Tolerance): When a network partition occurs, Basic Paxos maintains safety but may temporarily lose liveness.
 
-**分析**：
+**Analysis**:
 
-- **安全性（Safety）**：如果分区导致系统被分割成几个互不连通的子网，由于任何一个不包含多数派的子网都无法完成 Proposal 的提交（无法获得多数派响应），因此系统绝不会在两个子网中分别选出不同的值。这保证了系统不会发生脑裂（Split-Brain）。
-- **活性（Liveness）**：只有包含多数派节点的那个子网（如果有的话）能够继续提供服务。如果分区导致没有任何子网拥有多数派（例如 5 节点分裂为 2+2+1），则整个系统将暂停服务，直到分区恢复。
+- **Safety**: If a partition divides the system into several mutually disconnected subnetworks, any subnetwork lacking a majority cannot complete the submission of a Proposal (because it cannot obtain majority responses). Therefore, the system never chooses different values in two separate subnetworks. This ensures that split-brain behavior does not occur.
+- **Liveness**: Only the subnetwork containing a majority of nodes, if one exists, can continue providing service. If a partition leaves no subnetwork with a majority (for example, 5 nodes split into 2+2+1), the entire system suspends service until the partition is resolved.
 
-### 6.4 性能复杂度的理论分析
+### 6.4 Theoretical Analysis of Performance Complexity
 
-#### 6.4.1 消息复杂度
+#### 6.4.1 Message Complexity
 
-**定理 6.6**（消息复杂度）：Basic Paxos 在单次共识实例中的消息量级。
+**Theorem 6.6** (Message Complexity): The order of message volume in a single Basic Paxos consensus instance.
 
-- **最佳情况（无竞争）**：
-  - Prepare 阶段：$N$ 条请求 + $N$ 条响应（广播给所有 Acceptor）
-  - Accept 阶段：$N$ 条请求 + $N$ 条响应
-  - 总计：$4N$ 条消息，即 $O(N)$。
-- **最坏情况（持续竞争）**：
-  - 当 $k$ 个 Proposer 并发竞争且互不相让时，每个 Proposer 可能需要多次重试。
-  - 总消息数可能达到 $O(k \times N \times \text{rounds})$，理论上无上限。
+- **Best case (no contention)**:
+  - Prepare phase: $N$ requests + $N$ responses (broadcast to all Acceptors)
+  - Accept phase: $N$ requests + $N$ responses
+  - Total: $4N$ messages, namely $O(N)$.
+- **Worst case (persistent contention)**:
+  - When $k$ Proposers compete concurrently and none yields, each Proposer may need to retry multiple times.
+  - The total message count may reach $O(k \times N \times \text{rounds})$, with no theoretical upper bound.
 
-**优化建议**：在 Multi-Paxos 中，通过省去 Prepare 阶段，稳态下的消息复杂度可降低到 $2N$（仅 Accept 阶段）。
+**Optimization recommendation**: In Multi-Paxos, omitting the Prepare phase reduces steady-state message complexity to $2N$ (the Accept phase only).
 
-#### 6.4.2 时间复杂度
+#### 6.4.2 Time Complexity
 
-**定理 6.7**（时间复杂度）：指达成共识所需的网络往返次数（RTT）。
+**Theorem 6.7** (Time Complexity): The number of network round trips (RTTs) required to reach consensus.
 
-- **Basic Paxos**：需要 2 个 RTT（Prepare 1 RTT + Accept 1 RTT）。
-- **Multi-Paxos**：在 Leader 稳定后，仅需 1 个 RTT（Accept 阶段）。
+- **Basic Paxos**: Requires 2 RTTs (Prepare 1 RTT + Accept 1 RTT).
+- **Multi-Paxos**: Requires only 1 RTT (the Accept phase) once the Leader is stable.
 
-这使得 Paxos 在广域网（WAN）部署中具有较高的延迟成本，因此通常建议在同城多活或低延迟网络中部署核心共识组。
+This results in relatively high latency costs for Paxos deployments over wide-area networks (WANs). Therefore, core consensus groups are generally recommended for deployment in metropolitan active-active environments or low-latency networks.
 
-#### 6.4.3 空间复杂度
+#### 6.4.3 Space Complexity
 
-**定理 6.8**（空间复杂度）：每个节点的持久化存储需求。
+**Theorem 6.8** (Space Complexity): Persistent storage requirements per node.
 
-每个 Acceptor 仅需持久化存储 3 个变量：
+Each Acceptor needs to persist only 3 variables:
 
-1. `minProposal`：承诺的最小提案号。
-2. `acceptedProposal`：已接受的提案号。
-3. `acceptedValue`：已接受的提案值。
+1. `minProposal: Minimum promised proposal number.
+2. `acceptedProposal: Accepted proposal number.
+3. `acceptedValue: Accepted proposal value.
 
-空间复杂度为 $O(1)$（假设 value 大小固定）或 $O(\text{value\_size})$。这使得 Paxos 非常适合资源受限的环境。
+Space complexity is $O(1)$ (assuming a fixed value size) or $O(\text{value\_size})$. This makes Paxos highly suitable for resource-constrained environments.
 
-### 6.5 与其他共识算法的理论比较
+### 6.5 Theoretical Comparison with Other Consensus Algorithms
 
-为了全面评估 Paxos 的地位，我们将其与 Raft、PBFT 和 EPaxos 进行对比。
+To comprehensively evaluate the position of Paxos, we compare it with Raft, PBFT, and EPaxos.
 
-#### 6.5.1 详细比较分析
+#### 6.5.1 Detailed Comparative Analysis
 
-| 算法            | 消息复杂度 (单实例)               | 时间复杂度 (RTT)                | 容错类型  | 容错边界  | 核心特点                            |
+| Algorithm | Message Complexity (Single Instance) | Time Complexity (RTT) | Fault Type | Fault-Tolerance Bound | Core Characteristics |
 | :-------------- | :-------------------------------- | :------------------------------ | :-------- | :-------- | :---------------------------------- |
-| **Basic Paxos** | $O(N)$ (无竞争) / $O(N^2)$ (竞争) | 2 RTT                           | Crash     | $f < N/2$ | 理论基石，对等结构，活锁风险        |
-| **Multi-Paxos** | $O(N)$                            | 1 RTT (稳态)                    | Crash     | $f < N/2$ | 引入 Leader，性能优化，工业界标准   |
-| **Raft**        | $O(N)$                            | 1 RTT (稳态)                    | Crash     | $f < N/2$ | 强 Leader，易于理解和实现，日志复制 |
-| **PBFT**        | $O(N^2)$                          | 3 RTT                           | Byzantine | $f < N/3$ | 拜占庭容错，适用于许可链，开销大    |
-| **EPaxos**      | $O(N)$                            | 1 RTT (无冲突) / 2 RTT (有冲突) | Crash     | $f < N/2$ | 无 Leader，高并发，依赖依赖图       |
+| **Basic Paxos** | $O(N)$ (no contention) / $O(N^2)$ (contention) | 2 RTT | Crash | $f < N/2$ | Theoretical cornerstone, peer-to-peer structure, livelock risk |
+| **Multi-Paxos** | $O(N)$ | 1 RTT (steady state) | Crash | $f < N/2$ | Introduces a Leader, performance optimization, industry standard |
+| **Raft** | $O(N)$ | 1 RTT (steady state) | Crash | $f < N/2$ | Strong Leader, easy to understand and implement, log replication |
+| **PBFT** | $O(N^2)$ | 3 RTT | Byzantine | $f < N/3$ | Byzantine fault tolerance, suitable for permissioned blockchains, high overhead |
+| **EPaxos** | $O(N)$ | 1 RTT (conflict-free) / 2 RTT (with conflicts) | Crash | $f < N/2$ | Leaderless, high concurrency, relies on dependency graphs |
 
-#### 6.5.2 总结与选型建议
+#### 6.5.2 Summary and Algorithm Selection Recommendations
 
-- **Paxos (Basic/Multi)**：适合需要极高可靠性、且开发团队具备深厚分布式理论功底的场景（如 Google Chubby, Spanner）。
-- **Raft**：适合大多数工程实现，拥有丰富的开源生态（如 etcd, Consul, TiKV），易于调试和维护。
-- **PBFT**：仅在需要防范恶意节点的场景下（如区块链联盟链）使用，因其性能开销较大。
-- **EPaxos**：适合跨地域部署（Geo-Replication）且写冲突较少的场景，能提供更优的延迟表现。
+- **Paxos (Basic/Multi)**: Suitable for scenarios requiring extremely high reliability and development teams with a strong background in distributed systems theory (such as Google Chubby and Spanner).
+- **Raft**: Suitable for most engineering implementations, with a rich open-source ecosystem (such as etcd, Consul, and TiKV), and easy to debug and maintain.
+- **PBFT**: Used only in scenarios requiring protection against malicious nodes (such as consortium blockchains), because of its considerable performance overhead.
+- **EPaxos**: Suitable for geographically distributed deployments (Geo-Replication) with relatively few write conflicts, providing better latency performance.
 
 ## 7. Paxos 算法的理论应用领域
 
