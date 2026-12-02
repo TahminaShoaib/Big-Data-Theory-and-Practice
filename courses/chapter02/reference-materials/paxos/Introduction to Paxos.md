@@ -1,148 +1,148 @@
-# Paxos 算法详解：分布式共识的理论基础
+# Paxos Explained in Detail: The Theoretical Foundations of Distributed Consensus
 
-本文档是 Paxos 算法的系统性教学材料，全面介绍了 Paxos 作为分布式共识基石的设计理念、核心原理和数学证明，从分布式系统的基本挑战出发深入剖析 Basic Paxos、Multi-Paxos 等算法变种，阐述其在分布式计算中的应用，为读者构建完整的理论体系。
+This document provides systematic instructional material on the Paxos algorithm. It comprehensively introduces the design philosophy, core principles, and mathematical proofs of Paxos as a cornerstone of distributed consensus. Starting with the fundamental challenges of distributed systems, it examines algorithmic variants such as Basic Paxos and Multi-Paxos in depth and explains their applications in distributed computing, enabling readers to construct a complete theoretical framework.
 
-通过本文档的学习，读者将能够：
+By studying this document, readers will be able to:
 
-1. **理解核心问题**：掌握分布式共识问题的本质、FLP 不可能性定理以及 Paxos 的理论突破
-2. **掌握算法原理**：深入理解 Basic Paxos 的两阶段协议、角色模型和安全性证明
-3. **精通进阶变种**：熟练掌握 Multi-Paxos、Fast Paxos 等优化算法的设计思想与性能权衡
-4. **理解工程实现**：了解 Chubby、ZooKeeper 等系统对 Paxos 的工程化改进与实践
-5. **建立理论基础**：理解 Quorum 机制、状态机复制（SMR）等分布式理论的核心概念
-6. **培养分析能力**：具备分析分布式算法正确性、活性及容错能力的方法论
-7. **拓展知识边界**：为深入学习 Raft、ZAB 等其他共识算法及分布式数据库内核奠定基础
+1. **Understand the core problem**: Master the nature of distributed consensus, the FLP impossibility theorem, and the theoretical breakthrough represented by Paxos.
+2. **Master algorithmic principles**: Develop an in-depth understanding of the two-phase protocol, role model, and safety proofs of Basic Paxos.
+3. **Master advanced variants**: Understand the design principles and performance trade-offs of optimized algorithms such as Multi-Paxos and Fast Paxos.
+4. **Understand engineering implementations**: Learn about engineering improvements and practical applications of Paxos in systems such as Chubby and ZooKeeper.
+5. **Establish theoretical foundations**: Understand fundamental distributed systems concepts such as quorum mechanisms and state machine replication (SMR).
+6. **Develop analytical skills**: Acquire methodologies for analyzing the correctness, liveness, and fault tolerance of distributed algorithms.
+7. **Extend the boundaries of knowledge**: Establish a foundation for advanced study of other consensus algorithms, such as Raft and ZAB, and distributed database internals.
 
-**版本说明**：
+**Version notes**:
 
-- 理论基线：以 `Lamport` 的经典论文《The Part-Time Parliament》和《Paxos Made Simple》为理论依据。
-- 算法变种：涵盖 `Basic Paxos`、`Multi-Paxos`、`Fast Paxos`、`EPaxos` 等主流变种。
-- 符号规范：
-  - 角色定义：使用 `Proposer`、`Acceptor`、`Learner` 等标准术语。
-  - 阶段描述：统一使用 `Prepare`/`Promise` 和 `Accept`/`Accepted` 两阶段描述。
-- 本文档重点关注理论推导与算法逻辑，工程实现部分将结合具体案例进行说明。
-
----
-
-## 1. 引言
-
-本章将全面介绍分布式共识问题的产生背景、核心挑战以及 Paxos 算法的历史地位。我们将从分布式系统面临的实际问题出发，深入分析共识问题在理论和工程上的重要性，并回顾 Paxos 算法从提出到广泛应用的演进历程。通过本章的学习，读者将建立对分布式共识领域的宏观认知，为后续深入理解 Paxos 算法细节打下基础。
-
-通过本章学习，读者将能够：
-
-1. **理解系统挑战**：深刻认识分布式系统中节点故障、网络分区等核心挑战
-2. **掌握问题本质**：理解共识问题在分布式系统中的基础性地位和理论难点
-3. **了解发展脉络**：熟悉 Paxos 算法的历史起源、理论突破及后续演进
-4. **明确学习路径**：掌握本文档的组织结构，建立系统的学习规划
-
-### 1.1 分布式系统的挑战与机遇
-
-现代计算环境中，**分布式系统**已成为支撑大规模应用的核心基础设施。从云计算平台到区块链网络，从分布式数据库到微服务架构，分布式系统无处不在。然而，分布式环境带来的挑战同样巨大。
-
-首先是**节点故障**的普遍性。在动辄数千台服务器的集群中，硬件故障、软件崩溃、网络中断等问题几乎时刻都在发生。这种不可预测的故障要求系统必须具备极强的容错能力。其次，**网络分区**可能导致集群分裂成互不连通的子集，形成棘手的"脑裂问题"，使得数据一致性难以维护。此外，网络的不可靠性意味着**消息延迟与丢失**是常态，消息传输的不确定性极大地增加了协调的难度。多个节点同时操作共享资源时产生的**并发冲突**，以及由于缺乏全局时钟导致的**时序问题**，都使得在分布式环境下保持数据一致性变得异常困难。
-
-然而，正是这些严峻的挑战催生了巨大的发展机遇。为了解决上述问题，学术界和工业界进行了大量的理论研究和工程实践，推动了容错计算、一致性理论以及分布式算法等领域的快速发展 [16,17,18]。**Paxos 算法**正是在这样的背景下应运而生，它为解决分布式共识这一核心难题提供了完备的理论基础和优雅的实用解决方案 [1,2]，成为分布式系统设计中不可或缺的基石。
-
-### 1.2 共识问题的重要性
-
-共识问题是分布式系统理论中的基础问题，其重要性贯穿了理论研究与工程应用的始终。
-
-从**理论意义**上看，共识是构建可靠分布式系统的基石。无论是简单的状态同步，还是复杂的事务处理，本质上都依赖于节点间达成一致。然而，共识问题极其复杂，著名的 FLP 不可能性定理 揭示了在异步环境下，如果存在节点故障，就不存在一种确定性的算法能保证在有限时间内达成共识。这一理论极限为算法设计设立了难以逾越的障碍，也使得寻找实用的一致性协议成为极具挑战性的课题。
-
-尽管面临理论挑战，共识算法在**实际应用**中却有着不可替代的作用。在**分布式数据库**中，它确保了多副本数据的强一致性，是实现 ACID 事务的关键；在**配置管理**系统中，它保证了所有节点获取到相同的配置信息；在集群管理中，它用于**领导者选举**，选出唯一的协调者以避免决策冲突；在**状态机复制**模型中，它保证了多个状态机按相同的顺序执行操作，从而实现高可用性；而在新兴的**区块链技术**中，共识机制更是核心，用于在去中心化网络中达成对交易顺序和有效性的共识。
-
-因此，共识问题的核心挑战在于如何在异步、不可靠的网络环境中，让分布式节点对某个值达成一致，同时容忍部分节点的故障。这个看似简单的问题实际上涉及深刻的理论权衡，需要在安全性（Safety）和活性（Liveness）之间找到最佳的平衡点 [3,4,16]。
-
-### 1.3 Paxos 算法的历史背景
-
-Paxos 算法的历史充满了传奇色彩。它由图灵奖得主 **Leslie Lamport** 于 1989 年首次构思。为了让这个枯燥的数学算法更易于理解，Lamport 极具创意地以古希腊 **Paxos 岛上的议会制度**为比喻，描述了一个兼职议会如何通过信使传递法令来达成共识的过程。这篇名为《**The Part-Time Parliament**》[1] 的论文虽然在 1998 年才正式发表，但其核心思想——**Basic Paxos**，早已奠定了整个分布式共识领域的理论基础。
-
-随后的几十年间，Paxos 算法族经历了蓬勃的发展。从 1985 年 FLP 不可能性定理 [3] 的提出，到 1989 年 Paxos 的构思，再到 2001 年 Lamport 发表《**Paxos Made Simple**》[2] 以更朴素的语言阐述算法，Paxos 逐渐走下神坛，被广泛理解和接受。为了解决 Basic Paxos 在连续共识效率上的不足，**Multi-Paxos** [5] 应运而生，优化了消息交互流程。随后，**Fast Paxos** 进一步减少了消息轮次，**EPaxos** [10] 则探索了无领导者的并行共识模式。2014 年 **Raft** 算法 [6] 的发表，以其更易于理解和实现的特性，进一步推动了共识算法的普及。
-
-Paxos 算法的提出具有里程碑式的意义。它在 FLP 不可能性定理的阴影下，巧妙地找到了一条实用的路径，**突破了理论瓶颈**。同时，它确立了**两阶段协议**（Prepare/Promise, Accept/Accepted）的经典设计模式，这种模式成为了后世无数共识算法的参照范本。可以说，Paxos 为所有后续的共识算法奠定了坚实的**理论基础**。
-
-在工程实践方面，Paxos 的影响同样深远。Google 的 **Chubby** [8] 系统是 Paxos 首个大规模的工程实现，它证明了 Paxos 在工业级环境中的可行性。Apache **ZooKeeper** [9] 的 ZAB 协议虽然细节不同，但其核心思想深受 Paxos 启发，成为了大数据生态中无处不在的协调服务。如今，从传统的分布式数据库到新兴的区块链系统，Paxos 及其变种算法广泛支撑着现代互联网的基础设施，成为分布式系统领域公认的“圣杯”。
-
-### 1.4 本文档的组织结构
-
-本文档将采用递进式的组织结构，带领读者从理论基础走向实际应用，全面深入地剖析 Paxos 算法族。我们将以 **Basic Paxos** 为核心，详细拆解其实现细节，同时覆盖整个 Paxos 算法族的理论体系。
-
-首先，**第 2 章**将夯实理论基础，介绍共识问题的形式化定义、FLP 不可能性定理以及基本的系统模型假设。接着，**第 3 章**和**第 4 章**将深入 Paxos 的心脏，通过数学模型分析系统角色与提案机制，并详解 Basic Paxos 的两阶段协议流程。在理解了机制之后，**第 5 章**将转向理论性质分析，严格证明算法的安全性，探讨活性与容错性的量化指标。
-
-随后，我们将视野投向应用与扩展。**第 6 章**将探讨 Paxos 在现代分布式系统中的具体应用场景。**第 7 章**则介绍 Paxos 算法族的演进，包括 Multi-Paxos、Fast Paxos 和 EPaxos 等重要变种，分析它们如何针对不同场景进行优化。最后，**第 8 章**将总结全篇，展望分布式共识技术的未来发展方向。
-
-通过本文档的学习，读者将能够透彻理解分布式共识问题的本质，掌握 Paxos 算法族的设计精髓与正确性证明方法，并具备在实际系统中应用这些理论的能力。建议读者在阅读前具备基本的分布式系统概念和数学证明基础，在学习过程中注重理论与实践相结合，并参考文末的文献进行扩展阅读，从而构建起扎实的分布式系统理论大厦。
+- Theoretical baseline: Based on Lamport's classic papers, "The Part-Time Parliament" and "Paxos Made Simple."
+- Algorithm variants: Covers mainstream variants including Basic Paxos, Multi-Paxos, Fast Paxos, and EPaxos.
+- Notation conventions:
+  - Role definitions: Standard terminology such as Proposer, Acceptor, and Learner is used.
+  - Phase descriptions: The two phases are consistently described using Prepare/Promise and Accept/Accepted.
+- This document focuses on theoretical derivation and algorithmic logic; engineering implementations are explained using concrete examples.
 
 ---
 
-## 2. Paxos 算法族的理论基础
+## 1. Introduction
 
-本章将为 Paxos 算法建立严谨的理论框架。我们将从共识问题的形式化定义出发，探讨在异步网络环境下达成共识的理论极限（FLP 不可能性定理），并阐述 Paxos 如何在这些限制中找到突破口。此外，本章还将明确 Paxos 算法所依赖的系统模型假设，并对 Paxos 算法族的演进方向和分类进行系统梳理。
+This chapter comprehensively introduces the background of distributed consensus, its core challenges, and the historical significance of the Paxos algorithm. Beginning with practical problems faced by distributed systems, we analyze the theoretical and engineering importance of consensus and review the evolution of Paxos from its original proposal to widespread adoption. By studying this chapter, readers will gain a broad understanding of distributed consensus and establish a foundation for understanding the details of Paxos.
 
-### 2.1 共识问题的形式化定义
+By studying this chapter, readers will be able to:
 
-在分布式系统的理论研究中，**共识问题**（Consensus Problem）有着精确的数学定义。简单来说，共识算法的目标是让一组分布在不同节点的进程对某个值达成一致。为了保证算法的正确性和实用性，学术界 [3,4,16,17] 定义了共识算法必须同时满足的三个基本性质：
+1. **Understand system challenges**: Gain a thorough understanding of fundamental challenges in distributed systems, including node failures and network partitions.
+2. **Master the nature of the problem**: Understand the foundational role and theoretical difficulties of consensus in distributed systems.
+3. **Understand the historical development**: Become familiar with the historical origins, theoretical breakthroughs, and subsequent evolution of Paxos.
+4. **Establish a clear learning path**: Understand the organizational structure of this document and develop a systematic learning plan.
 
-首先是**一致性**（Agreement），这是共识算法最核心的安全保障。它要求所有正确的进程必须对同一个值达成一致，即不可能出现两个不同的进程决定了不同的值。这一性质保证了分布式系统在面对网络分区或节点故障时，不会产生数据不一致的"脑裂"现象，从而维护了系统的安全性。
+### 1.1 Challenges and Opportunities in Distributed Systems
 
-其次是**有效性**（Validity），它约束了决策值的来源。如果所有正确的进程都提议同一个值 $v$，那么任何正确的进程最终决定的值必须是 $v$。这一性质排除了算法总是决定一个固定值（如永远返回 0）的平凡解，确保了算法的运作是有实际意义的，即体现了非平凡性。
+In modern computing environments, **distributed systems** have become the core infrastructure supporting large-scale applications. From cloud computing platforms to blockchain networks, and from distributed databases to microservice architectures, distributed systems are ubiquitous. However, distributed environments also introduce considerable challenges.
 
-最后是**终止性**（Termination），它关乎系统的活性。该性质要求所有正确的进程最终都能做出决定。这意味着算法不能陷入无限循环或永远等待的状态，必须在有限的时间内给出结果。
+First is the prevalence of **node failures**. In clusters that routinely contain thousands of servers, hardware failures, software crashes, and network interruptions occur almost continuously. Such unpredictable failures require exceptionally strong fault-tolerance capabilities. Second, **network partitions** may divide a cluster into mutually disconnected subsets, creating the difficult "split-brain problem" and making data consistency difficult to maintain. Furthermore, network unreliability means that **message delays and losses** are commonplace, and uncertainty in message transmission greatly increases coordination difficulty. **Concurrency conflicts** arising when multiple nodes operate on shared resources simultaneously, together with **ordering problems** caused by the absence of a global clock, make maintaining data consistency in distributed environments particularly difficult.
 
-**数学化表述**：
-设 $\Pi = \{p_1, p_2, \ldots, p_n\}$ 为进程集合，V 为值域，每个进程 $p_i$ 有初始值 $v_i \in V$。共识算法 A 必须满足：
+Nevertheless, these severe challenges have created substantial opportunities for development. To address these problems, academia and industry have conducted extensive theoretical research and engineering practice, accelerating advances in fault-tolerant computing, consistency theory, and distributed algorithms [16,17,18]. The **Paxos algorithm** emerged in this context, providing a comprehensive theoretical foundation and an elegant practical solution to the fundamental problem of distributed consensus [1,2]. It became an indispensable cornerstone of distributed system design.
 
-- **Agreement（一致性）**：
+### 1.2 The Importance of the Consensus Problem
+
+Consensus is a fundamental problem in distributed systems theory, and its importance extends throughout both theoretical research and engineering applications.
+
+From a **theoretical perspective**, consensus is the cornerstone of reliable distributed systems. Whether performing simple state synchronization or complex transaction processing, systems fundamentally depend on agreement among nodes. However, consensus is an exceptionally complex problem. The famous FLP impossibility theorem demonstrates that in an asynchronous environment where node failures are possible, no deterministic algorithm can guarantee consensus within finite time. This theoretical limitation establishes a formidable barrier to algorithm design and makes finding practical consistency protocols a highly challenging subject.
+
+Despite these theoretical challenges, consensus algorithms play an indispensable role in **practical applications**. In **distributed databases**, they ensure strong consistency across data replicas and are key to implementing ACID transactions. In **configuration management** systems, they ensure that all nodes obtain identical configuration information. In cluster management, they are used for **leader election**, selecting a unique coordinator to avoid conflicting decisions. In the **state machine replication** model, they ensure that multiple state machines execute operations in the same order, thereby achieving high availability. In emerging **blockchain technologies**, consensus mechanisms are central to achieving agreement on transaction order and validity in decentralized networks.
+
+The central challenge of consensus is therefore to enable distributed nodes to agree on a value in an asynchronous, unreliable network environment while tolerating the failure of some nodes. This apparently simple problem involves profound theoretical trade-offs and requires finding an appropriate balance between safety and liveness [3,4,16].
+
+### 1.3 Historical Background of the Paxos Algorithm
+
+The history of Paxos is remarkable. It was first conceived in 1989 by Turing Award recipient **Leslie Lamport**. To make this otherwise dry mathematical algorithm easier to understand, Lamport creatively used the **parliamentary system of the ancient Greek island of Paxos** as a metaphor, describing how a part-time parliament reached consensus on decrees transmitted by messengers. Although the paper entitled "**The Part-Time Parliament**" [1] was not formally published until 1998, its core idea—**Basic Paxos**—had already established the theoretical foundations of distributed consensus.
+
+Over the subsequent decades, the Paxos family developed extensively. From the formulation of the FLP impossibility theorem in 1985 [3], to the conception of Paxos in 1989, and then Lamport's publication of "**Paxos Made Simple**" in 2001 [2], explaining the algorithm in simpler language, Paxos gradually became accessible and widely understood and accepted. To address the limited efficiency of Basic Paxos for repeated consensus, **Multi-Paxos** [5] emerged, optimizing message exchanges. Subsequently, **Fast Paxos** further reduced communication rounds, while **EPaxos** [10] explored leaderless parallel consensus. The publication of the **Raft** algorithm in 2014 [6], with its greater ease of understanding and implementation, further promoted the adoption of consensus algorithms.
+
+The introduction of Paxos was a milestone. Under the constraints of the FLP impossibility theorem, it ingeniously identified a practical path forward, **overcoming a theoretical bottleneck**. It also established the classic design pattern of a **two-phase protocol** (Prepare/Promise, Accept/Accepted), which became a reference model for numerous subsequent consensus algorithms. Paxos can thus be regarded as establishing a solid **theoretical foundation** for all subsequent consensus algorithms.
+
+Paxos has also had a profound impact on engineering practice. Google's **Chubby** [8] system was the first large-scale engineering implementation of Paxos and demonstrated its feasibility in industrial environments. Although the ZAB protocol used by Apache **ZooKeeper** [9] differs in its details, its fundamental ideas were strongly influenced by Paxos, and ZooKeeper became a ubiquitous coordination service in the big data ecosystem. Today, from traditional distributed databases to emerging blockchain systems, Paxos and its variants extensively support modern Internet infrastructure and are recognized as the "holy grail" of distributed systems.
+
+### 1.4 Organization of This Document
+
+This document adopts a progressive organizational structure, guiding readers from theoretical foundations to practical applications and providing a comprehensive, in-depth examination of the Paxos algorithm family. We focus on **Basic Paxos**, explain its implementation details thoroughly, and cover the theoretical framework of the entire Paxos family.
+
+First, **Chapter 2** establishes the theoretical foundations, introducing the formal definition of consensus, the FLP impossibility theorem, and fundamental system model assumptions. Next, **Chapters 3 and 4** examine the heart of Paxos, analyzing system roles and proposal mechanisms through mathematical models and explaining the two-phase protocol of Basic Paxos. After establishing an understanding of these mechanisms, **Chapter 5** turns to theoretical properties, rigorously proving algorithmic safety and exploring quantitative measures of liveness and fault tolerance.
+
+We then turn to applications and extensions. **Chapter 6** explores concrete applications of Paxos in modern distributed systems. **Chapter 7** introduces the evolution of the Paxos family, including important variants such as Multi-Paxos, Fast Paxos, and EPaxos, and analyzes how they are optimized for different scenarios. Finally, **Chapter 8** summarizes the document and considers future directions in distributed consensus technology.
+
+By studying this document, readers will develop a thorough understanding of distributed consensus, master the design principles and correctness-proof techniques of the Paxos family, and acquire the ability to apply these theories in practical systems. Readers are advised to possess basic knowledge of distributed systems and mathematical proofs before beginning, to combine theory with practice during study, and to consult the references at the end for further reading, thereby constructing a solid theoretical foundation in distributed systems.
+
+---
+
+## 2. Theoretical Foundations of the Paxos Algorithm Family
+
+This chapter establishes a rigorous theoretical framework for Paxos. Beginning with the formal definition of consensus, we examine the theoretical limits of consensus in asynchronous network environments (the FLP impossibility theorem) and explain how Paxos finds a practical path within those limitations. This chapter also specifies the system model assumptions on which Paxos relies and systematically reviews the evolution and classification of the Paxos algorithm family.
+
+### 2.1 Formal Definition of the Consensus Problem
+
+In theoretical research on distributed systems, the **consensus problem** has a precise mathematical definition. Simply stated, the objective of a consensus algorithm is to enable a group of processes distributed across different nodes to agree on a value. To ensure algorithmic correctness and practicality, the research community [3,4,16,17] has defined three fundamental properties that consensus algorithms must satisfy simultaneously.
+
+The first is **agreement**, the most fundamental safety guarantee of consensus algorithms. It requires all correct processes to agree on the same value: two distinct processes cannot decide different values. This property ensures that distributed systems do not experience data inconsistency through split-brain behavior when facing network partitions or node failures, thereby preserving system safety.
+
+The second is **validity**, which constrains the origin of the decision value. If all correct processes propose the same value $v$, the value ultimately decided by any correct process must be $v$. This property excludes trivial solutions in which the algorithm always decides a fixed value (for example, always returning 0), ensuring that the algorithm has meaningful operation and exhibits nontriviality.
+
+The third is **termination**, which concerns system liveness. This property requires all correct processes eventually to make a decision. The algorithm must not enter an infinite loop or wait indefinitely; it must produce a result within finite time.
+
+**Mathematical formulation**:
+Let $\Pi = \{p_1, p_2, \ldots, p_n\}$ be the set of processes, V the value domain, and each process $p_i$ have an initial value $v_i \in V$. Consensus algorithm A must satisfy:
+
+- **Agreement**:
   $$\forall p_i, p_j \in \Pi \left(\text{correct}(p_i) \land \text{correct}(p_j) \land \text{decided}(p_i, x) \land \text{decided}(p_j, y)\right) \Rightarrow x = y$$
 
-- **Validity（有效性）**：
+- **Validity**:
   $$\forall x \left(\text{decided}(p_i, x) \Rightarrow \exists p_j \in \Pi : \text{proposed}(p_j, x)\right)$$
 
-- **Termination（终止性）**：
+- **Termination**:
   $$\forall p_i \in \Pi \left(\text{correct}(p_i) \Rightarrow \Diamond \text{decided}(p_i, x)\right)$$
 
-> **学术出处**：这一形式化定义最早由 Fischer, Lynch, 和 Paterson 在其经典论文 "Impossibility of Distributed Consensus with One Faulty Process" (1985) [3] 中提出，后被 Chandra 等人完善。
+> **Academic source**: This formal definition was first introduced by Fischer, Lynch, and Paterson in their classic paper "Impossibility of Distributed Consensus with One Faulty Process" (1985) [3] and was subsequently refined by Chandra and others.
 
-### 2.2 异步网络中的不可能性结果
+### 2.2 Impossibility Results in Asynchronous Networks
 
-在深入 Paxos 细节之前，必须理解悬在所有分布式共识算法头顶的达摩克利斯之剑——**FLP 不可能性定理** [3]。1985 年，Fischer、Lynch 和 Paterson 证明了一个令人沮丧的结论：在异步网络模型中，即使只有一个进程可能发生故障，也不存在任何确定性的共识算法能够同时保证上述的一致性、有效性和终止性。
+Before examining Paxos in detail, it is necessary to understand the sword of Damocles hanging over all distributed consensus algorithms: the **FLP impossibility theorem** [3]. In 1985, Fischer, Lynch, and Paterson proved a discouraging result: in an asynchronous network model, even if only one process may fail, no deterministic consensus algorithm can simultaneously guarantee the agreement, validity, and termination properties described above.
 
-这个定理揭示了分布式系统设计的根本矛盾。在完全异步的环境中，消息传递的时间是无界的，进程的执行速度也是相对的，这使得系统无法区分一个进程是彻底崩溃了，还是仅仅运行缓慢或消息延迟。在这种**故障不确定性**（Failure Uncertainty）下，为了保持**安全性**（一致性），算法可能不得不无限期地等待下去，从而牺牲了**活性**（终止性）。
+This theorem reveals a fundamental tension in distributed system design. In a fully asynchronous environment, message delivery times are unbounded and process execution speeds are relative. Consequently, the system cannot distinguish a process that has completely crashed from one that is merely slow or experiencing delayed messages. Under such **failure uncertainty**, maintaining **safety** (agreement) may require the algorithm to wait indefinitely, sacrificing **liveness** (termination).
 
-面对 FLP 定理的限制，Paxos 算法选择了一条务实的道路：**始终优先保证安全性，而仅在特定条件下保证活性**。
+Faced with the limitations of the FLP theorem, Paxos takes a pragmatic approach: **always prioritize safety, and guarantee liveness only under specific conditions**.
 
-具体而言，Paxos 算法的设计哲学是安全性优先。无论发生何种网络分区、消息延迟或节点故障，Paxos 都能保证不会出现数据不一致的灾难性后果。如果网络状况极其恶劣，算法可能会暂时无法达成共识（牺牲活性），但绝不会给出错误的结果。
+Specifically, Paxos adopts a safety-first design philosophy. Regardless of network partitions, message delays, or node failures, Paxos guarantees that catastrophic data inconsistency will not occur. If network conditions are exceptionally poor, the algorithm may temporarily fail to reach consensus (sacrificing liveness), but it will never produce an incorrect result.
 
-为了解决活性问题，Paxos 引入了故障检测器或依赖部分同步假设 [4]。这意味着只要系统在足够长的时间内保持相对稳定（例如消息延迟在某个范围内），Paxos 就能最终达成共识。在工程实践中，通过随机化超时和指数退避等机制，Paxos 能够以极高的概率在有限时间内终止。这种在 CAP 定理中选择 CP（一致性和分区容错性）的坚定立场，使得 Paxos 成为构建强一致性系统的基石。
+To address liveness, Paxos introduces failure detectors or relies on partial synchrony assumptions [4]. This means that as long as the system remains relatively stable for a sufficiently long period (for example, message delays remain within a certain bound), Paxos can eventually reach consensus. In engineering practice, randomized timeouts and exponential backoff mechanisms enable Paxos to terminate within finite time with very high probability. This firm choice of CP (consistency and partition tolerance) in the CAP theorem makes Paxos a cornerstone of strongly consistent systems.
 
-### 2.3 问题模型与假设
+### 2.3 Problem Model and Assumptions
 
-为了保证 Paxos 算法的正确运行，我们需要对其运行环境建立精确的系统模型。
+To ensure the correct operation of Paxos, we must establish a precise system model for its operating environment.
 
-Paxos 运行在**异步消息传递**环境中。在这个模型下，进程之间通过网络发送消息进行通信。网络是不可靠的：消息可能会丢失、重复、乱序，甚至经历任意时长的延迟。然而，模型假设消息内容是完整的，即不会发生被篡改的拜占庭故障。
+Paxos operates in an **asynchronous message-passing** environment. In this model, processes communicate by sending messages over a network. The network is unreliable: messages may be lost, duplicated, reordered, or delayed for arbitrary durations. However, the model assumes that message contents remain intact, meaning that Byzantine failures involving message tampering do not occur.
 
-对于节点故障，Paxos 采用**崩溃恢复模型**（Crash-Recovery）。这意味着进程可能会随时停止运行（崩溃），并可能在未来的某个时间点重启恢复。为了确保算法能够持续运行，系统必须满足**多数派**（Majority Quorum）假设：在 $n$ 个进程的系统中，最多允许 $f < n/2$ 个进程同时发生故障。换言之，只要有超过半数（$f+1$ 个）的进程保持活跃及相互连通，系统就能正常工作。
+For node failures, Paxos adopts the **crash-recovery model**. Processes may stop operating (crash) at any time and may restart and recover at some future point. To ensure continued operation, the system must satisfy the **majority quorum** assumption: in a system of $n$ processes, at most $f < n/2$ processes may fail simultaneously. In other words, as long as more than half ($f+1$) of the processes remain active and mutually connected, the system can operate normally.
 
-设系统进程总数为 $n = 2f + 1$。Paxos 依赖于多数派集合 $Q$ 的性质：任意两个多数派集合 $Q_1, Q_2$ 必然存在交集，即 $|Q_1 \cap Q_2| \geq 1$。这个简单的数学性质是保证系统一致性的关键。
+Let the total number of system processes be $n = 2f + 1$. Paxos relies on the property of majority quorum sets $Q$: any two majority sets $Q_1, Q_2$ necessarily intersect, namely $|Q_1 \cap Q_2| \geq 1$. This simple mathematical property is crucial to ensuring system consistency.
 
-在这样的模型下，系统的理论可用性可以通过二项分布来量化。假设单节点的故障概率为 $p$，且故障相互独立，则系统可用的概率为：
+Under this model, theoretical system availability can be quantified using the binomial distribution. Assuming that the failure probability of an individual node is $p$ and that failures are mutually independent, the probability of system availability is:
 
-$$\text{系统可用性} = P(\text{故障节点数} \leq f) = \sum_{i=0}^{f} \binom{n}{i} \times p^i \times (1-p)^{n-i}$$
+$$\text{System availability} = P(\text{Number of failed nodes} \leq f) = \sum_{i=0}^{f} \binom{n}{i} \times p^i \times (1-p)^{n-i}$$
 
-在上述模型中，Paxos 必须解决一系列棘手问题：多个提议者可能并发提出冲突的提案（并发冲突）；部分接受者可能在协议中途崩溃（部分故障）；网络分区可能导致集群分裂，产生所谓的"脑裂"风险。Basic Paxos 正是通过巧妙的两阶段协议，在这些不确定性中构建起了确定性的一致性。
+Within this model, Paxos must address several difficult problems: multiple proposers may concurrently submit conflicting proposals (concurrency conflicts); some acceptors may crash midway through the protocol (partial failures); and network partitions may divide the cluster, introducing the so-called split-brain risk. Basic Paxos uses an ingenious two-phase protocol to establish deterministic consistency amid these uncertainties.
 
-### 2.4 Paxos 算法族的分类与演进
+### 2.4 Classification and Evolution of the Paxos Algorithm Family
 
-随着分布式系统应用场景的不断扩展，Paxos 算法也演化出了一个庞大的家族，以适应不同的性能需求。
+As distributed system application scenarios have continued to expand, Paxos has evolved into a large family of algorithms to accommodate differing performance requirements.
 
-针对**性能优化**，最著名的变种是 **Multi-Paxos** [5]。它针对 Basic Paxos 需要两轮消息才能达成共识的性能瓶颈，引入了稳定的 Leader 角色，将连续提案的提交优化至一轮消息，大大提升了吞吐量。**Fast Paxos** [13] 则更进一步，试图在无冲突的理想情况下减少消息延迟。
+For **performance optimization**, the best-known variant is **Multi-Paxos** [5]. To address the performance bottleneck of Basic Paxos requiring two rounds of messages to reach consensus, it introduces a stable Leader role and reduces the commitment of consecutive proposals to one message round, substantially increasing throughput. **Fast Paxos** [13] goes further, attempting to reduce message latency under ideal conflict-free conditions.
 
-针对**并发优化**，**Generalized Paxos** [12] 允许互不依赖的操作并发执行，避免了全局全序带来的不必要等待。**EPaxos** (Egalitarian Paxos) [10] 则提出了一种无 Leader 的并行共识机制，通过依赖图来解决冲突，特别适合跨地域部署的低延迟场景。
+For **concurrency optimization**, **Generalized Paxos** [12] allows independent operations to execute concurrently, avoiding unnecessary waiting caused by global total ordering. **EPaxos** (Egalitarian Paxos) [10] proposes a leaderless parallel consensus mechanism that resolves conflicts through dependency graphs and is particularly suitable for low-latency, geographically distributed deployments.
 
-针对**灵活性**，**Flexible Paxos** [11] 重新审视了多数派假设，指出 Prepare 阶段和 Accept 阶段的 Quorum 并不需要完全重叠，从而为构建非对称的 Quorum 系统提供了理论支持。
+For **flexibility**, **Flexible Paxos** [11] re-examines the majority quorum assumption, observing that the quorums of the Prepare and Accept phases need not completely overlap, thereby providing theoretical support for constructing asymmetric quorum systems.
 
-从应用维度来看，**Basic Paxos** 专注于解决**单值共识**问题，是理解算法的起点。而在实际工程中，无论是分布式数据库的事务日志，还是状态机的指令序列，都需要解决**连续共识**问题，这正是 Multi-Paxos 及其变种大显身手的领域。通过**状态机复制**（SMR）技术，这些算法将共识理论转化为高可用的实际系统。
+From the application perspective, **Basic Paxos** focuses on **single-value consensus** and is the starting point for understanding the algorithm. In engineering practice, however, both distributed database transaction logs and state machine command sequences require **repeated consensus**, which is where Multi-Paxos and its variants excel. Through **state machine replication** (SMR), these algorithms transform consensus theory into practical, highly available systems.
 
-纵观 Paxos 算法族的发展，我们可以看到一个清晰的**渐进式优化**脉络。所有的变种都在坚守 Paxos 核心**安全性**的前提下，通过不同的**权衡取舍**（Trade-off），在延迟、吞吐量、可用性或复杂性之间寻找适合特定场景的最佳平衡点。
+Reviewing the development of the Paxos family reveals a clear progression of **incremental optimization**. While preserving the core **safety** property of Paxos, all variants employ different **trade-offs** to find the optimal balance among latency, throughput, availability, and complexity for particular application scenarios.
 
 ---
 
