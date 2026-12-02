@@ -7,25 +7,25 @@
 | 年份 | 技术/系统 | 论文标题 | 技术领域 |
 |------|-----------|----------|----------|
 | 2003 | **GFS** | `The Google File System` | [分布式文件系统](./gfs-sosp2003.pdf) |
-| 2004 | **MapReduce** | `MapReduce: Simplified Data Processing on Large Clusters` | [分布式计算框架](./Dean%20和%20Ghemawat%20-%202008%20-%20MapReduce%20simplified%20data%20processing%20on%20large%20clu.pdf) |
-| 2006 | **Bigtable** | `Bigtable: A Distributed Storage System for Structured Data` | [分布式数据库](./Chang%20等%20-%202008%20-%20Bigtable%20A%20Distributed%20Storage%20System%20for%20Structu.pdf) |
+| 2004 | **MapReduce** | `MapReduce: Simplified Data Processing on Large Clusters` | [分布式计算框架](./Dean%20and%20Ghemawat%20-%202008%20-%20MapReduce%20simplified%20data%20processing%20on%20large%20clu.pdf) |
+| 2006 | **Bigtable** | `Bigtable: A Distributed Storage System for Structured Data` | [分布式数据库](./Chang%20et%20al.%20-%202008%20-%20Bigtable%20A%20Distributed%20Storage%20System%20for%20Structu.pdf) |
 | 2006 | **Chubby** | `The Chubby lock service for loosely-coupled distributed systems` | [分布式锁服务](./Burrows%20-%202006%20-%20The%20Chubby%20lock%20service%20for%20loosely-coupled%20distributed%20systems.pdf) |
-| 2007 | **Thrift** | `Thrift: Scalable cross-language services implementation` | [RPC 框架](./Slee%20等%20-%20Thrift%20Scalable%20Cross-Language%20Services%20Implementation.pdf) |
-| 2008 | **Hive** | `Hive: A warehousing solution over a map-reduce framework` | [数据仓库](./Thusoo%20等%20-%202009%20-%20Hive%20a%20warehousing%20solution%20over%20a%20map-reduce%20framework.pdf) |
-| 2010 | **Dremel** | `Dremel: Interactive analysis of web-scale datasets` | [交互式查询引擎](./Melnik%20等%20-%20Dremel%20Interactive%20Analysis%20of%20Web-Scale%20Datasets.pdf) |
-| 2010 | **Spark** | `Spark: Cluster computing with working sets` | [内存计算框架](./Zaharia%20等%20-%20Spark%20Cluster%20Computing%20with%20Working%20Sets.pdf) |
-| 2010 | **S4** | `S4: Distributed stream computing platform` | [流计算平台](./Neumeyer%20等%20-%202010%20-%20S4%20Distributed%20Stream%20Computing%20Platform.pdf) |
-| 2011 | **Megastore** | `Megastore: Providing scalable, highly available storage for interactive services` | [分布式存储](./Baker%20等%20-%20Megastore%20Providing%20Scalable,%20Highly%20Available%20Storage%20for%20Interactive%20Services.pdf) |
-| 2011 | **Kafka** | `Kafka: A distributed messaging system for log processing` | [消息队列系统](./Kreps%20等%20-%20Kafka%20a%20Distributed%20Messaging%20System%20for%20Log%20Processing.pdf) |
-| 2012 | **Spanner** | `Spanner: Google's globally distributed database` | [全球分布式数据库](./Corbett%20等%20-%20Spanner%20Google’s%20Globally-Distributed%20Database.pdf) |
-| 2014 | **Storm** | `Storm@Twitter` | [实时流处理](./Toshniwal%20等%20-%202014%20-%20Storm@twitter.pdf) |
-| 2014 | **Raft** | `In search of an understandable consensus algorithm` | [分布式一致性算法](./Ongaro和Ousterhout%20-%20In%20Search%20of%20an%20Understandable%20Consensus%20Algorithm.pdf) |
-| 2015 | **Dataflow** | `The dataflow model: A practical approach to balancing correctness, latency, and cost in massive-scale, unbounded, out-of-order data processing` | [流处理模型](./Akidau%20等%20-%202015%20-%20The%20dataflow%20model%20a%20practical%20approach%20to%20balancing%20correctness,%20latency,%20and%20cost%20in%20massive-scal.pdf) |
-| 2018 | **PolarFS** | `PolarFS: an ultra-low latency and failure resilient distributed file system for shared storage cloud database` | [云原生文件系统](./Cao%20等%20-%202018%20-%20PolarFS%20an%20ultra-low%20latency%20and%20failure%20resilien.pdf) |
-| 2020 | **Delta Lake** | `Delta lake: high-performance ACID table storage over cloud object stores` | [数据湖存储](./Armbrust%20等%20-%202020%20-%20Delta%20lake%20high-performance%20ACID%20table%20storage%20ov.pdf) |
-| 2021 | **Lakehouse** | `Lakehouse: A New Generation of Open Platforms for AI and Data Analytics` | [湖仓一体架构](./Armbrust%20等%20-%202021%20-%20Lakehouse%20A%20New%20Generation%20of%20Open%20Platforms%20that.pdf) |
-| 2023 | **HTAP 综述** | `HTAP 数据库关键技术综述` | [混合事务分析处理](./张超，李国良，冯建华，张金涛%20和%20ZHANG%20Chao%20-%202022%20-%20HTAP数据库关键技术综述.pdf) |
-| 2024 | **云原生数据库综述** | `云原生数据库综述` | [云原生数据库](./云原生数据库综述.pdf) |
+| 2007 | **Thrift** | `Thrift: Scalable cross-language services implementation` | [RPC 框架](./Slee%20et%20al.%20-%20Thrift%20Scalable%20Cross-Language%20Services%20Implementation.pdf) |
+| 2008 | **Hive** | `Hive: A warehousing solution over a map-reduce framework` | [数据仓库](./Thusoo%20et%20al.%20-%202009%20-%20Hive%20a%20warehousing%20solution%20over%20a%20map-reduce%20framework.pdf) |
+| 2010 | **Dremel** | `Dremel: Interactive analysis of web-scale datasets` | [交互式查询引擎](./Melnik%20et%20al.%20-%20Dremel%20Interactive%20Analysis%20of%20Web-Scale%20Datasets.pdf) |
+| 2010 | **Spark** | `Spark: Cluster computing with working sets` | [内存计算框架](./Zaharia%20et%20al.%20-%20Spark%20Cluster%20Computing%20with%20Working%20Sets.pdf) |
+| 2010 | **S4** | `S4: Distributed stream computing platform` | [流计算平台](./Neumeyer%20et%20al.%20-%202010%20-%20S4%20Distributed%20Stream%20Computing%20Platform.pdf) |
+| 2011 | **Megastore** | `Megastore: Providing scalable, highly available storage for interactive services` | [分布式存储](./Baker%20et%20al.%20-%20Megastore%20Providing%20Scalable%2C%20Highly%20Available%20Storage%20for%20Interactive%20Services.pdf) |
+| 2011 | **Kafka** | `Kafka: A distributed messaging system for log processing` | [消息队列系统](./Kreps%20et%20al.%20-%20Kafka%20a%20Distributed%20Messaging%20System%20for%20Log%20Processing.pdf) |
+| 2012 | **Spanner** | `Spanner: Google's globally distributed database` | [全球分布式数据库](./Corbett%20et%20al.%20-%20Spanner%20Google%E2%80%99s%20Globally-Distributed%20Database.pdf) |
+| 2014 | **Storm** | `Storm@Twitter` | [实时流处理](./Toshniwal%20et%20al.%20-%202014%20-%20Storm%40twitter.pdf) |
+| 2014 | **Raft** | `In search of an understandable consensus algorithm` | [分布式一致性算法](./Ongaro%20and%20Ousterhout%20-%20In%20Search%20of%20an%20Understandable%20Consensus%20Algorithm.pdf) |
+| 2015 | **Dataflow** | `The dataflow model: A practical approach to balancing correctness, latency, and cost in massive-scale, unbounded, out-of-order data processing` | [流处理模型](./Akidau%20et%20al.%20-%202015%20-%20The%20dataflow%20model%20a%20practical%20approach%20to%20balancing%20correctness%2C%20latency%2C%20and%20cost%20in%20massive-scal.pdf) |
+| 2018 | **PolarFS** | `PolarFS: an ultra-low latency and failure resilient distributed file system for shared storage cloud database` | [云原生文件系统](./Cao%20et%20al.%20-%202018%20-%20PolarFS%20an%20ultra-low%20latency%20and%20failure%20resilien.pdf) |
+| 2020 | **Delta Lake** | `Delta lake: high-performance ACID table storage over cloud object stores` | [数据湖存储](./Armbrust%20et%20al.%20-%202020%20-%20Delta%20lake%20high-performance%20ACID%20table%20storage%20ov.pdf) |
+| 2021 | **Lakehouse** | `Lakehouse: A New Generation of Open Platforms for AI and Data Analytics` | [湖仓一体架构](./Armbrust%20et%20al.%20-%202021%20-%20Lakehouse%20A%20New%20Generation%20of%20Open%20Platforms%20that.pdf) |
+| 2023 | **HTAP 综述** | `HTAP 数据库关键技术综述` | [混合事务分析处理](./Zhang%20Chao%2C%20Li%20Guoliang%2C%20Feng%20Jianhua%2C%20Zhang%20Jintao%20and%20ZHANG%20Chao%20-%202022%20-%20A%20Survey%20of%20Key%20HTAP%20Database%20Technologies.pdf) |
+| 2024 | **云原生数据库综述** | `云原生数据库综述` | [云原生数据库](./A%20Survey%20of%20Cloud-Native%20Databases.pdf) |
 | 2024 | **Iceberg** | `Apache Iceberg: The Definitive Guide` | [表格式标准](./apache-iceberg-TDG_ER1.pdf) |
 
 ## 2. 按技术领域分类
@@ -51,7 +51,7 @@
 
 - **Spark (2010)**: `Spark: Cluster computing with working sets`  
   UC Berkeley 开发的内存计算框架，通过弹性分布式数据集（RDD）实现高效的迭代计算。相比 MapReduce 提供了更好的性能和更丰富的 API，成为大数据处理的主流框架。
-  - [Resilient Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing](./Zaharia%20等%20-%20Resilient%20Distributed%20Datasets%20A%20Fault-Tolerant%20Abstraction%20for%20In-Memory%20Cluster%20Computing.pdf), NSDI 2012
+  - [Resilient Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing](./Zaharia%20et%20al.%20-%20Resilient%20Distributed%20Datasets%20A%20Fault-Tolerant%20Abstraction%20for%20In-Memory%20Cluster%20Computing.pdf), NSDI 2012
     - 定位：Spark 的奠基论文（被广泛认为是“开山鼻祖”）。
     - 核心思想：
       - 正式提出 RDD 抽象，定义其不可变、分区、血统（lineage）容错机制。

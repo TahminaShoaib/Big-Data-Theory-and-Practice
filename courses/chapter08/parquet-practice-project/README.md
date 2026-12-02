@@ -76,7 +76,7 @@ python main.py --exercise all --records 50000
 
 ## 4. 学习路径与指南
 
-本项目与 [Parquet 实践练习](../Parquet实践练习.md) 文档完全配套，提供渐进式的 Parquet 学习体验。
+本项目与 [Parquet 实践练习](Parquet%20Practical%20Exercises.md) 文档完全配套，提供渐进式的 Parquet 学习体验。
 
 ### 4.1 文档与项目对应关系
 
