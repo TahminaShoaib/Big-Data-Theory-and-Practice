@@ -1751,121 +1751,121 @@ where $c_j$ represents the logical time known to node $i$ for node $j$.
 
 ---
 
-## 6. 分布式系统核心机制
+## 6. Core Mechanisms of Distributed Systems
 
-### 6.1 共识算法
+### 6.1 Consensus Algorithms
 
-共识算法是分布式系统中最重要的机制之一，用于在多个节点之间就某个值达成一致。
+Consensus algorithms are among the most important mechanisms in distributed systems. They are used to reach agreement on a particular value among multiple nodes.
 
-#### 6.1.1 共识问题概述
+#### 6.1.1 Overview of the Consensus Problem
 
-**问题定义**：
+**Problem definition**:
 
-在有 $n$ 个节点的分布式系统中，每个节点 $i$ 有初始值 $v_i$，共识算法必须满足：
+In a distributed system with $n$ nodes, each node $i$ has an initial value $v_i$. A consensus algorithm must satisfy:
 
-1. **终止性**：所有正确节点最终都会决定一个值
-2. **一致性**：所有正确节点决定相同的值  
-3. **有效性**：决定的值必须是某个节点的初始值
+1. **Termination**: All correct nodes eventually decide on a value.
+2. **Agreement**: All correct nodes decide on the same value.  
+3. **Validity**: The decided value must be the initial value of some node.
 
-**算法分类**：
+**Classification of algorithms**:
 
-| 算法类型 | 容错模型 | 代表算法 | 适用场景 |
+| Algorithm Type | Fault Model | Representative Algorithms | Application Scenarios |
 |----------|----------|----------|----------|
-| **崩溃故障容错** | 节点停止工作但不发送错误信息 | Raft、Paxos | 大多数分布式系统 |
-| **拜占庭故障容错** | 节点可能发送任意错误信息 | PBFT、Tendermint | 区块链、金融系统 |
+| **Crash fault tolerance** | Nodes stop operating but do not send erroneous information | Raft, Paxos | Most distributed systems |
+| **Byzantine fault tolerance** | Nodes may send arbitrary erroneous information | PBFT, Tendermint | Blockchain, financial systems |
 
-#### 6.1.2 Raft 算法
+#### 6.1.2 Raft Algorithm
 
-**算法概述**：
+**Algorithm overview**:
 
-**Raft** 算法是一种易于理解的崩溃故障容错共识算法，由 Diego Ongaro 和 John Ousterhout 在 2014 年提出[5]。其核心思想是通过"强领导者"模式简化共识过程：先选出唯一领导者，再由领导者负责日志复制。
+**Raft** is an understandable crash fault-tolerant consensus algorithm proposed by Diego Ongaro and John Ousterhout in 2014[5]. Its central idea is to simplify the consensus process through a "strong leader" model: first elect a unique leader, and then assign responsibility for log replication to that leader.
 
-**Raft 算法的三个子问题**：
+**Three subproblems of the Raft algorithm**:
 
-| 子问题 | 目标 | 解决方案 |
+| Subproblem | Objective | Solution |
 |--------|------|----------|
-| **领导者选举** | 选出一个领导者节点 | 随机超时、投票机制 |
-| **日志复制** | 领导者将日志复制到所有节点 | 心跳机制、多数派确认 |
-| **安全性** | 保证系统的安全性质 | 任期机制、日志匹配 |
+| **Leader election** | Elect a leader node | Randomized timeouts, voting mechanism |
+| **Log replication** | The leader replicates the log to all nodes | Heartbeat mechanism, majority acknowledgment |
+| **Safety** | Guarantee the safety properties of the system | Term mechanism, log matching |
 
-**核心机制**：
+**Core mechanisms**:
 
-| 组件 | 功能 | 实现方式 |
+| Component | Function | Implementation Method |
 |------|------|----------|
-| **节点状态** | 管理节点角色转换 | 跟随者 → 候选者 → 领导者 |
-| **领导者选举** | 选出唯一决策者 | 随机超时 + 多数投票 |
-| **日志复制** | 保证数据一致性 | 领导者复制 + 多数确认 |
-| **安全性** | 防止数据冲突 | 任期机制 + 日志匹配 |
+| **Node state** | Manage transitions between node roles | Follower → Candidate → Leader |
+| **Leader election** | Elect a unique decision-maker | Randomized timeouts + majority voting |
+| **Log replication** | Ensure data consistency | Leader-driven replication + majority acknowledgment |
+| **Safety** | Prevent data conflicts | Term mechanism + log matching |
 
-**工作流程**：
+**Workflow**:
 
-1. **选举阶段**：节点超时后发起选举，获得多数票者成为领导者
-2. **复制阶段**：领导者接收客户端请求，复制到多数节点后提交
-3. **故障恢复**：领导者失效时，重新选举新的领导者
+1. **Election phase**: A node initiates an election after a timeout, and the node that receives a majority of votes becomes the leader.
+2. **Replication phase**: The leader receives client requests and commits them after replication to a majority of nodes.
+3. **Failure recovery**: When the leader fails, a new leader is elected.
 
-**Raft 算法的关键特性**：
+**Key characteristics of the Raft algorithm**:
 
-| 特性 | 说明 | 优势 |
+| Characteristic | Description | Advantage |
 |------|------|------|
-| **强领导者** | 所有日志条目都从领导者流向跟随者 | 简化了日志复制的逻辑 |
-| **领导者选举** | 使用随机超时时间避免选举冲突 | 快速选出新领导者 |
-| **成员变更** | 支持集群成员的动态增减 | 提高系统的可维护性 |
-| **日志匹配** | 保证不同节点上相同索引的日志条目相同 | 确保强一致性 |
+| **Strong leader** | All log entries flow from the leader to followers | Simplifies the logic of log replication |
+| **Leader election** | Uses randomized timeout intervals to avoid election conflicts | Enables rapid election of a new leader |
+| **Membership changes** | Supports dynamic addition and removal of cluster members | Improves system maintainability |
+| **Log matching** | Ensures that log entries at the same index on different nodes are identical | Ensures strong consistency |
 
-**Raft vs 其他一致性算法**：
+**Raft versus other consistency algorithms**:
 
-| 算法 | 复杂度 | 理解难度 | 性能 | 容错能力 | 适用场景 |
+| Algorithm | Complexity | Difficulty of Understanding | Performance | Fault Tolerance | Application Scenarios |
 |------|--------|----------|------|----------|----------|
-| **Raft** | 中等 | 低 | 高 | 崩溃故障 | 大多数分布式系统 |
-| **Paxos**[6] | 高 | 高 | 高 | 崩溃故障 | 对正确性要求极高的系统 |
-| **PBFT** | 很高 | 很高 | 中等 | 拜占庭故障 | 区块链、金融系统 |
-| **Gossip** | 低 | 低 | 中等 | 网络分区 | 最终一致性系统 |
+| **Raft** | Moderate | Low | High | Crash faults | Most distributed systems |
+| **Paxos**[6] | High | High | High | Crash faults | Systems with extremely stringent correctness requirements |
+| **PBFT** | Very high | Very high | Moderate | Byzantine faults | Blockchain, financial systems |
+| **Gossip** | Low | Low | Moderate | Network partitions | Eventually consistent systems |
 
-**Raft 算法的实际应用**：
+**Practical applications of the Raft algorithm**:
 
-| 系统 | 应用场景 | 作用 |
+| System | Application Scenario | Purpose |
 |------|----------|------|
-| **etcd** | Kubernetes 配置存储 | 保证配置数据的强一致性 |
-| **Consul** | 服务发现和配置管理 | 维护服务注册信息的一致性 |
-| **TiKV** | 分布式数据库存储引擎 | 保证数据副本的一致性 |
-| **LogCabin** | 分布式日志系统 | 确保日志条目的顺序和一致性 |
+| **etcd** | Kubernetes configuration storage | Guarantees strong consistency of configuration data |
+| **Consul** | Service discovery and configuration management | Maintains consistency of service registration information |
+| **TiKV** | Distributed database storage engine | Guarantees consistency among data replicas |
+| **LogCabin** | Distributed logging system | Ensures the ordering and consistency of log entries |
 
-#### 6.1.3 Raft 算法的数学性质
+#### 6.1.3 Mathematical Properties of the Raft Algorithm
 
-**安全性保证**：
+**Safety guarantees**:
 
-1. **选举安全性**：在给定任期内最多只有一个领导者
+1. **Election safety**: There is at most one leader in a given term.
    $$\forall \text{term}, \forall i, j: \mathrm{leader}(i, \text{term}) \land \mathrm{leader}(j, \text{term}) \Rightarrow i = j$$
 
-2. **日志匹配性**：相同索引和任期的日志条目内容相同
+2. **Log matching**: Log entries with the same index and term have identical contents.
    $$\log_i[k].term = \log_j[k].term \Rightarrow \log_i[k] = \log_j[k]$$
 
-3. **领导者完整性**：已提交的日志条目在后续任期中保持不变
+3. **Leader completeness**: Committed log entries remain unchanged in subsequent terms.
    $$\mathrm{committed}(entry, term_1) \Rightarrow \forall term_2 > term_1: entry \in \mathrm{leader_log}(term_2)$$
 
-#### 6.1.4 拜占庭容错算法
+#### 6.1.4 Byzantine Fault-Tolerant Algorithms
 
-**问题背景**：
+**Problem background**:
 
-在存在恶意节点（可能发送任意错误信息）的环境中，需要使用拜占庭容错算法。
+In environments containing malicious nodes (which may send arbitrary erroneous information), Byzantine fault-tolerant algorithms are required.
 
-**PBFT 算法**[7]：
+**PBFT algorithm**[7]:
 
-| 特性 | 说明 | 要求 |
+| Characteristic | Description | Requirement |
 |------|------|------|
-| **容错能力** | 可容忍 $f$ 个拜占庭故障 | 需要 $3f + 1$ 个节点 |
-| **协议阶段** | 三阶段：预准备、准备、提交 | 每阶段需要 $2f + 1$ 个确认 |
-| **视图变更** | 处理主节点故障 | 超时机制 + 新主节点选举 |
-| **消息复杂度** | $O(n^2)$ | 适用于小规模网络 |
+| **Fault tolerance** | Can tolerate $f$ Byzantine faults | Requires $3f + 1$ nodes |
+| **Protocol phases** | Three phases: pre-prepare, prepare, commit | Each phase requires $2f + 1$ acknowledgments |
+| **View change** | Handles primary node failures | Timeout mechanism + election of a new primary node |
+| **Message complexity** | $O(n^2)$ | Suitable for small-scale networks |
 
-**与 Raft 的对比**：
+**Comparison with Raft**:
 
-| 维度 | Raft | PBFT |
+| Dimension | Raft | PBFT |
 |------|------|------|
-| **故障模型** | 崩溃故障 | 拜占庭故障 |
-| **节点要求** | $2f + 1$ | $3f + 1$ |
-| **消息复杂度** | $O(n)$ | $O(n^2)$ |
-| **适用场景** | 内部系统 | 开放网络、区块链 |
+| **Fault model** | Crash faults | Byzantine faults |
+| **Node requirement** | $2f + 1$ | $3f + 1$ |
+| **Message complexity** | $O(n)$ | $O(n^2)$ |
+| **Application scenarios** | Internal systems | Open networks, blockchain |
 
 ### 6.2 数据分片与复制
 
