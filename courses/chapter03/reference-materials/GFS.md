@@ -1500,112 +1500,112 @@ This chapter examines the profound influence and inherent limitations of GFS fro
 
 ---
 
-## 10. 总结
+## 10. Summary
 
-通过前面九章的深入学习，我们已经全面了解了 GFS 从诞生背景到技术实现的完整图景。本章将对整个 GFS 体系进行全面总结，从技术突破、设计哲学和历史意义三个层面提炼 GFS 的核心价值。我们将回顾 GFS 如何解决传统文件系统的局限性，总结其架构设计、操作流程、一致性模型等关键技术的精髓，并深入分析其设计思想对现代分布式系统的深远影响。通过本章的学习，读者将获得对分布式存储系统设计的深刻洞察，并能够将 GFS 的设计智慧应用到实际的系统架构和技术决策中。
+Through the in-depth study of the preceding nine chapters, we have gained a comprehensive understanding of GFS, from its origins to its technical implementation. This chapter summarizes the entire GFS system, distilling its core value from three perspectives: technical breakthroughs, design philosophy, and historical significance. We review how GFS addresses the limitations of traditional file systems, summarize the essential aspects of key technologies such as architectural design, operation workflows, and the consistency model, and examine the profound influence of its design principles on modern distributed systems. By studying this chapter, readers will gain deep insights into distributed storage system design and be able to apply the design wisdom of GFS to practical system architectures and technical decisions.
 
-### 10.1 核心贡献与技术突破
+### 10.1 Core Contributions and Technical Breakthroughs
 
-GFS 作为分布式文件系统的开创性工作，其主要贡献包括：
+As a pioneering work in distributed file systems, GFS has made the following major contributions:
 
-1. **证明了大规模分布式存储的可行性**：
+1. **Demonstrated the feasibility of large-scale distributed storage**:
 
-   - 在商用硬件上构建 PB 级可靠存储系统
-   - 展示了通过软件容错替代硬件可靠性的可行路径
-   - 为云计算时代的存储基础设施奠定了理论基础
+   - Constructed reliable PB-scale storage systems using commodity hardware.
+   - Demonstrated a viable approach to replacing reliance on hardware reliability with software-based fault tolerance.
+   - Established a theoretical foundation for storage infrastructure in the cloud computing era.
 
-2. **建立了分布式存储系统的设计范式**：
+2. **Established a design paradigm for distributed storage systems**:
 
-   - 确立了 Master-Slave 架构的经典模式
-   - 提出了大块存储、多副本、弱一致性的设计组合
-   - 创新了数据流与控制流分离的架构思想
+   - Established the classic Master-Slave architectural pattern.
+   - Proposed a design combining large-block storage, multiple replicas, and weak consistency.
+   - Introduced the innovative architectural principle of separating data and control flows.
 
-3. **影响了整个分布式系统领域**：
-   - 启发了 Hadoop、Ceph [9]、GlusterFS 等开源系统
-   - 推动了分布式存储从学术研究走向工业实践
-   - 为大数据生态系统的发展提供了存储基础
+3. **Influenced the entire field of distributed systems**:
+   - Inspired open-source systems such as Hadoop, Ceph [9], and GlusterFS.
+   - Advanced distributed storage from academic research to industrial practice.
+   - Provided a storage foundation for the development of the big data ecosystem.
 
-### 10.2 分布式系统设计原则总结
+### 10.2 Summary of Distributed System Design Principles
 
-#### 10.2.1 核心设计哲学
+#### 10.2.1 Core Design Philosophy
 
-**1. 故障导向设计 (Failure-Oriented Design)**：
+**1. Failure-Oriented Design**:
 
-- **原则**：假设故障是系统的常态，而非异常
-- **实践**：通过冗余、检测、恢复机制应对各类故障
-- **启示**：大规模系统必须将故障处理作为一等公民
+- **Principle**: Assume failures are the norm in a system rather than the exception.
+- **Practice**: Address various failures through redundancy, detection, and recovery mechanisms.
+- **Lesson**: Large-scale systems must treat failure handling as a first-class concern.
 
-**2. 简单性优先原则 (Simplicity First)**：
+**2. Simplicity First**:
 
-- **原则**：简单的设计比复杂的完美设计更有价值
-- **实践**：单 Master 架构虽有局限，但大大简化了系统复杂度
-- **启示**：在工程实践中，可维护性往往比理论完美性更重要
+- **Principle**: A simple design is more valuable than a complex, theoretically perfect design.
+- **Practice**: Although the single-Master architecture has limitations, it greatly reduces system complexity.
+- **Lesson**: In engineering practice, maintainability is often more important than theoretical perfection.
 
-**3. 应用导向优化 (Application-Specific Optimization)**：
+**3. Application-Specific Optimization**:
 
-- **原则**：针对特定工作负载进行深度优化
-- **实践**：为大文件、顺序访问、append 操作专门设计
-- **启示**：通用性与性能之间需要明智的权衡
+- **Principle**: Optimize extensively for particular workloads.
+- **Practice**: Design specifically for large files, sequential access, and append operations.
+- **Lesson**: Make judicious trade-offs between generality and performance.
 
-#### 10.2.2 工程实践指导原则
+#### 10.2.2 Engineering Practice Guidelines
 
-**1. 分层抽象与职责分离**：
+**1. Layered abstraction and separation of responsibilities**:
 
-- **数据平面与控制平面分离**：减少 Master 负载，提高系统可扩展性
-- **元数据与数据分离管理**：不同类型数据采用不同的存储和一致性策略
-- **客户端智能化**：将部分逻辑下沉到客户端，减少中心节点压力
+- **Separation of data and control planes**: Reduce Master workload and improve system scalability.
+- **Separate management of metadata and data**: Adopt different storage and consistency strategies for different types of data.
+- **Client-side intelligence**: Move some logic to clients to reduce pressure on the central node.
 
-**2. 性能与一致性的权衡艺术**：
+**2. The art of balancing performance and consistency**:
 
-- **弱一致性换取高性能**：接受短暂的不一致以获得更好的并发性能 [10]
-- **最终一致性保证**：通过异步机制确保系统最终达到一致状态 [10]
-- **应用层适配**：将一致性保证的部分责任转移给应用层
+- **Trade weak consistency for high performance**: Accept temporary inconsistencies to achieve better concurrent performance [10].
+- **Eventual consistency guarantees**: Use asynchronous mechanisms to ensure that the system eventually reaches a consistent state [10].
+- **Application-layer adaptation**: Transfer part of the responsibility for consistency guarantees to the application layer.
 
-**3. 可扩展性设计模式**：
+**3. Scalability design patterns**:
 
-- **水平扩展优先**：通过增加节点而非升级硬件来扩展系统
-- **无状态设计**：尽可能设计无状态组件以简化扩展
-- **负载均衡策略**：通过智能的数据分布和访问调度实现负载均衡
+- **Prioritize horizontal scaling**: Scale the system by adding nodes rather than upgrading hardware.
+- **Stateless design**: Design stateless components wherever possible to simplify scaling.
+- **Load balancing strategies**: Achieve load balancing through intelligent data distribution and access scheduling.
 
-### 10.3 学习价值与现代意义
+### 10.3 Learning Value and Modern Significance
 
-#### 10.3.1 核心学习价值
+#### 10.3.1 Core Learning Value
 
-**系统设计思维**：培养从业务需求出发的架构设计能力和多目标权衡分析思维，理解理论与工程实践的差距。
+**System design thinking**: Develop the ability to design architectures based on business requirements and analyze multi-objective trade-offs, while understanding the gap between theory and engineering practice.
 
-**分布式系统精髓**：掌握一致性模型、容错机制、性能优化等核心概念，理解分布式存储技术发展脉络和演进规律。
+**Essence of distributed systems**: Master core concepts such as consistency models, fault-tolerance mechanisms, and performance optimization, and understand the development trajectory and evolutionary patterns of distributed storage technologies.
 
-#### 10.3.2 现代指导意义
+#### 10.3.2 Modern Relevance
 
-**持续适用的设计原则**：故障导向设计在微服务架构中发扬光大，简单性优先在云原生、边缘计算等新场景中仍然适用。
+**Enduring design principles**: Failure-oriented design has been further developed in microservices architectures, while the principle of simplicity first remains applicable to emerging scenarios such as cloud-native systems and edge computing.
 
-**技术债务警示**：单点故障推动高可用设计发展，一致性局限启发新协议研究，小文件问题促进存储优化。
+**Technical debt lessons**: Single points of failure have driven advances in high-availability design, consistency limitations have inspired research into new protocols, and the small-file problem has encouraged storage optimization.
 
-> **核心启示**：GFS 展示了在特定约束下做出最合适权衡的系统设计智慧，为大数据、云计算、人工智能等领域的研究和实践奠定基础。
+> **Key lesson**: GFS demonstrates the wisdom of making the most appropriate system design trade-offs under specific constraints, laying a foundation for research and practice in fields such as big data, cloud computing, and artificial intelligence.
 
-### 10.4 核心要点与学习指导
+### 10.4 Key Takeaways and Learning Guidance
 
-#### 10.4.1 技术精要
+#### 10.4.1 Technical Essentials
 
-- **架构模式**：Master-ChunkServer 分离，数据流控制流分离
-- **存储策略**：64MB 大块 + 三副本 + 宽松一致性
-- **容错设计**：心跳检测 + 租约机制 + 自动恢复
+- **Architectural pattern**: Separation of Master and ChunkServer responsibilities, and separation of data and control flows.
+- **Storage strategy**: 64MB large blocks + three replicas + relaxed consistency.
+- **Fault-tolerant design**: Heartbeat detection + lease mechanism + automatic recovery.
 
-#### 10.4.2 设计权衡实例
+#### 10.4.2 Examples of Design Trade-offs
 
-- **简单性权衡**：单 Master 架构（简化管理）vs 可扩展性（缓存优化补偿）
-- **性能权衡**：宽松一致性（高并发）vs 数据一致性（应用层补偿）
-- **成本权衡**：三副本冗余（99.9% 可靠性）vs 存储开销（3 倍成本）
+- **Simplicity trade-off**: Single-Master architecture (simplified management) vs scalability (compensated for through caching optimizations).
+- **Performance trade-off**: Relaxed consistency (high concurrency) vs data consistency (application-layer compensation).
+- **Cost trade-off**: Three-replica redundancy (99.9% reliability) vs storage overhead (3-fold cost).
 
-#### 10.4.3 学习路径建议
+#### 10.4.3 Recommended Learning Path
 
-1. **理论基础**：分布式系统原理 → 一致性理论 → 容错机制
-2. **实践对比**：GFS → HDFS → 现代云存储（S3、GCS）
-3. **深入研究**：源码分析 → 性能测试 → 架构演进
+1. **Theoretical foundations**: Distributed system principles → Consistency theory → Fault-tolerance mechanisms.
+2. **Practical comparison**: GFS → HDFS → Modern cloud storage (S3, GCS).
+3. **In-depth research**: Source code analysis → Performance testing → Architectural evolution.
 
 ---
 
-## 参考文献
+## References
 
 1. Ghemawat, S., Gobioff, H., & Leung, S. T. (2003). The Google file system. _ACM SIGOPS operating systems review_, 37(5), 29-43.
 2. Dean, J., & Ghemawat, S. (2008). MapReduce: simplified data processing on large clusters. _Communications of the ACM_, 51(1), 107-113.
