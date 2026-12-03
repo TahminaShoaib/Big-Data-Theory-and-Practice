@@ -865,109 +865,109 @@ $$\forall a, b: a \rightarrow b \Rightarrow C(a) < C(b)$$
 
 Network unreliability and clock synchronization problems constitute the infrastructure-level challenges of distributed systems. They are inherent and unavoidable problems in distributed environments. Beyond these fundamental challenges, distributed systems face increasingly complex and diverse challenges at the application layer.
 
-### 4.3 应用层核心挑战
+### 4.3 Core Application-Layer Challenges
 
-在网络不可靠性和时钟同步等基础挑战之上，分布式系统在应用层面临着更复杂的挑战。本节将介绍四个核心挑战：分布式事务的一致性挑战、分布式锁的并发控制挑战、负载分布的均衡挑战，以及故障处理的可靠性挑战。这些挑战相互关联，共同构成了分布式系统设计必须解决的核心问题。
+Beyond fundamental challenges such as network unreliability and clock synchronization, distributed systems face more complex challenges at the application layer. This section introduces four core challenges: consistency in distributed transactions, concurrency control using distributed locks, balanced load distribution, and reliability in failure handling. These interconnected challenges collectively constitute the fundamental problems that distributed system design must address.
 
-#### 4.3.1 分布式事务
+#### 4.3.1 Distributed Transactions
 
-分布式事务是分布式系统中最复杂的问题之一，它要求在多个节点上执行的操作必须满足 ACID 特性。
+Distributed transactions are among the most complex problems in distributed systems. They require operations executed across multiple nodes to satisfy the ACID properties.
 
-##### 4.3.1.1 问题描述与挑战
+##### 4.3.1.1 Problem Description and Challenges
 
-**核心问题**：在分布式环境中，如何保证跨多个节点的操作要么全部成功，要么全部失败。
+**Core problem**: In a distributed environment, how can operations spanning multiple nodes be guaranteed to either all succeed or all fail?
 
-**主要挑战**：
+**Principal challenges**:
 
-| 挑战 | 单机环境 | 分布式环境 | 影响 |
+| Challenge | Single-Machine Environment | Distributed Environment | Impact |
 |------|----------|------------|------|
-| **网络故障** | 不存在 | 节点间通信可能失败 | 无法确定操作是否成功 |
-| **节点故障** | 系统整体故障 | 部分节点故障 | 需要处理部分失败情况 |
-| **并发控制** | 本地锁机制 | 跨节点锁协调 | 死锁检测复杂化 |
-| **数据一致性** | 本地约束检查 | 跨节点约束验证 | 一致性维护困难 |
+| **Network failures** | Absent | Communication between nodes may fail | Impossible to determine whether an operation succeeded |
+| **Node failures** | Failure of the entire system | Failure of some nodes | Partial failures must be handled |
+| **Concurrency control** | Local locking mechanisms | Cross-node lock coordination | Increased complexity of deadlock detection |
+| **Data consistency** | Local constraint checking | Cross-node constraint validation | Difficulty maintaining consistency |
 
-##### 4.3.1.2 ACID 特性的数学定义
+##### 4.3.1.2 Mathematical Definitions of ACID Properties
 
-**定义 3（分布式事务 Distributed Transaction）**：
-设分布式事务 $T$ 包含在节点集合 $N = \{n_1, n_2, \ldots, n_k\}$ 上的操作集合 $O = \{o_1, o_2, \ldots, o_m\}$，则：
+**Definition 3 (Distributed Transaction)**:
+Let a distributed transaction $T$ contain operations on a set of nodes $N = \{n_1, n_2, \ldots, n_k\}$, with the set of operations denoted by $O = \{o_1, o_2, \ldots, o_m\}$. Then:
 
-**原子性（Atomicity）**：
+**Atomicity**:
 $$\mathrm{commit}(T) \Rightarrow \forall o_i \in O: \mathrm{executed}(o_i) = \text{true}$$
 $$\mathrm{abort}(T) \Rightarrow \forall o_i \in O: \mathrm{executed}(o_i) = \text{false}$$
 
-*实例说明*：银行转账时，从账户 A 扣款和向账户 B 存款必须同时成功或同时失败，不能出现钱从 A 扣了但 B 没收到的情况。
+*Illustrative example*: During a bank transfer, debiting account A and crediting account B must both succeed or both fail. Money must not be deducted from A without being received by B.
 
-**一致性（Consistency）**：
+**Consistency**:
 $$\forall T: \mathrm{valid_state}(\mathrm{before}(T)) \land \mathrm{commit}(T) \Rightarrow \mathrm{valid_state}(\mathrm{after}(T))$$
 
-*实例说明*：转账前后，所有账户余额总和保持不变，且任何账户余额都不能为负数。
+*Illustrative example*: The sum of all account balances remains unchanged before and after a transfer, and no account balance may be negative.
 
-**隔离性（Isolation）**：
-对于并发事务 $T_i$ 和 $T_j$：
+**Isolation**:
+For concurrent transactions $T_i$ and $T_j$:
 $$\mathrm{effect}(T_i \parallel T_j) = \mathrm{effect}(\mathrm{serial}(T_i, T_j)) \lor \mathrm{effect}(\mathrm{serial}(T_j, T_i))$$
 
-*实例说明*：两个人同时向同一账户转账时，最终结果应该等同于按某种顺序依次执行这两笔转账。
+*Illustrative example*: When two people simultaneously transfer money into the same account, the final result should be equivalent to executing the two transfers sequentially in some order.
 
-**持久性（Durability）**：
+**Durability**:
 $$\mathrm{commit}(T) \Rightarrow \forall \text{failure} \in \mathrm{tolerable_failures}: \mathrm{persistent}(\mathrm{effects}(T))$$
 
-*实例说明*：转账成功后，即使银行系统重启或发生故障，转账记录也不会丢失。
+*Illustrative example*: After a successful transfer, the transaction record must not be lost even if the banking system restarts or experiences a failure.
 
-##### 4.3.1.3 ACID 特性在分布式环境中的实现挑战
+##### 4.3.1.3 Challenges of Implementing ACID Properties in Distributed Environments
 
-| ACID 特性 | 单机实现 | 分布式挑战 | 解决方案 |
+| ACID Property | Single-Machine Implementation | Distributed Challenge | Solution |
 |-----------|----------|------------|----------|
-| **原子性（Atomicity）** | 数据库事务日志 | 跨节点操作协调 | 两阶段提交（2PC） |
-| **一致性（Consistency）** | 约束检查 | 分布式约束验证 | 分布式锁、共识算法 |
-| **隔离性（Isolation）** | 锁机制 | 分布式并发控制 | 分布式锁、时间戳排序 |
-| **持久性（Durability）** | 持久化存储 | 跨节点数据持久化 | 分布式复制 |
+| **Atomicity** | Database transaction logs | Coordination of cross-node operations | Two-phase commit (2PC) |
+| **Consistency** | Constraint checking | Distributed constraint validation | Distributed locks, consensus algorithms |
+| **Isolation** | Locking mechanisms | Distributed concurrency control | Distributed locks, timestamp ordering |
+| **Durability** | Persistent storage | Cross-node data persistence | Distributed replication |
 
-##### 4.3.1.4 两阶段提交协议
+##### 4.3.1.4 Two-Phase Commit Protocol
 
-**定义 4（两阶段提交 2PC）**：
-设协调者为 $C$，参与者集合为 $P = \{p_1, p_2, \ldots, p_n\}$，事务为 $T$：
+**Definition 4 (Two-Phase Commit, 2PC)**:
+Let the coordinator be $C$, the set of participants be $P = \{p_1, p_2, \ldots, p_n\}$, and the transaction be $T$:
 
-**阶段一（准备阶段）**：
+**Phase One (Prepare Phase)**:
 $$\forall p_i \in P: C \rightarrow p_i: \mathrm{PREPARE}(T)$$
 $$\forall p_i \in P: p_i \rightarrow C: \text{vote}_i \in \{\text{YES}, \text{NO}\}$$
 
-**决策规则**：
+**Decision rule**:
 $$\mathrm{decision} = \begin{cases}
 \mathrm{COMMIT} & \text{if } \forall i: \mathrm{vote}_i = \mathrm{YES} \\
 \mathrm{ABORT} & \text{if } \exists i: \mathrm{vote}_i = \mathrm{NO}
 \end{cases}$$
 
-**阶段二（提交阶段）**：
+**Phase Two (Commit Phase)**:
 $$\forall p_i \in P: C \rightarrow p_i: \mathrm{decision}$$
 
-**2PC 正确性条件**：
+**2PC correctness conditions**:
 
-1. **一致性**：$\forall p_i, p_j \in P: \mathrm{final_state}(p_i) = \mathrm{final_state}(p_j)$
-2. **有效性**：$\mathrm{decision} = \mathrm{COMMIT} \Rightarrow \forall p_i: \mathrm{vote}_i = \mathrm{YES}$
+1. **Agreement**: $\forall p_i, p_j \in P: \mathrm{final_state}(p_i) = \mathrm{final_state}(p_j)$
+2. **Validity**: $\mathrm{decision} = \mathrm{COMMIT} \Rightarrow \forall p_i: \mathrm{vote}_i = \mathrm{YES}$
 
-##### 4.3.1.5 两阶段提交协议流程
+##### 4.3.1.5 Two-Phase Commit Protocol Workflow
 
-**两阶段提交协议（2PC）流程图：**
+**Two-phase commit (2PC) flowchart:**
 
 ```text
 
-                    协调者 (Coordinator)
+                    Coordinator
                            │
                     ┌─────────────┐
-                    │  开始事务    │
+                    │  Begin transaction│
                     └─────────────┘
                            │
                     ┌─────────────┐
-                    │ 阶段一：准备  │
+                    │ Phase 1: Prepare│
                     └─────────────┘
                            │
         ┌──────────────────┼──────────────────┐
         │                  │                  │
         ▼                  ▼                  ▼
-   参与者 A            参与者 B            参与者 C
+   Participant A            Participant B            Participant C
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
 │ PREPARE(T)  │    │ PREPARE(T)  │    │ PREPARE(T)  │
-│ 执行但不提交  │    │ 执行但不提交  │    │ 执行但不提交  │
+│ Execute, no commit│    │ Execute, no commit│    │ Execute, no commit│
 └─────────────┘    └─────────────┘    └─────────────┘
         │                  │                  │
         ▼                  ▼                  ▼
@@ -978,12 +978,12 @@ $$\forall p_i \in P: C \rightarrow p_i: \mathrm{decision}$$
         └──────────────────┼──────────────────┘
                            │
                     ┌─────────────┐
-                    │ 收集所有投票  │
-                    │ 决策：COMMIT │
+                    │ Collect all votes│
+                    │ Decision: COMMIT│
                     └─────────────┘
                            │
                     ┌─────────────┐
-                    │ 阶段二：提交  │
+                    │ Phase 2: Commit│
                     └─────────────┘
                            │
         ┌──────────────────┼──────────────────┐
@@ -1001,18 +1001,18 @@ $$\forall p_i \in P: C \rightarrow p_i: \mathrm{decision}$$
         └──────────────────┼──────────────────┘
                            │
                     ┌─────────────┐
-                    │  事务完成    │
+                    │  Transaction done│
                     └─────────────┘
 ```
-**异常情况：参与者投票 NO:**
+**Exceptional case: A participant votes NO:**
 
 ```text
-                    协调者 (Coordinator)
+                    Coordinator
                            │
         ┌──────────────────┼──────────────────┐
         │                  │                  │
         ▼                  ▼                  ▼
-   参与者 A            参与者 B            参与者 C
+   Participant A            Participant B            Participant C
    ┌─────────┐        ┌─────────┐        ┌─────────┐
    │   YES   │        │   NO    │        │   YES   │
    └─────────┘        └─────────┘        └─────────┘
@@ -1020,7 +1020,7 @@ $$\forall p_i \in P: C \rightarrow p_i: \mathrm{decision}$$
         └──────────────────┼──────────────────┘
                            │
                     ┌─────────────┐
-                    │ 决策：ABORT  │
+                    │ Decision: ABORT│
                     └─────────────┘
                            │
         ┌──────────────────┼──────────────────┐
@@ -1030,61 +1030,61 @@ $$\forall p_i \in P: C \rightarrow p_i: \mathrm{decision}$$
    │  ABORT  │        │  ABORT  │        │  ABORT  │
    └─────────┘        └─────────┘        └─────────┘
 ```
-**2PC 状态转换图：**
+**2PC state transition diagram:**
 
 ```text
-参与者状态：
+Participant states:
 INIT → PREPARED → COMMITTED
   │        │         ↑
   └────────┴─→ ABORTED
 
-协调者状态：
+Coordinator states:
 INIT → WAIT → COMMIT/ABORT → END
 ```
 
-**2PC 的问题场景：**
+**2PC failure scenarios:**
 
 ```text
-场景1：协调者故障
-协调者 ──X──  (故障)
-参与者们处于 PREPARED 状态，无法决定提交还是回滚
-→ 阻塞问题
+Scenario 1: Coordinator failure
+Coordinator ──X──  (failed)
+Participants remain PREPARED and cannot decide whether to commit or roll back
+→ Blocking problem
 
-场景2：网络分区
-协调者 ────┐    ┌──── 参与者A (收到COMMIT)
+Scenario 2: Network partition
+Coordinator ────┐    ┌──── Participant A (received COMMIT)
           │    │
-          X    X     网络分区
+          X    X     Network partition
           │    │
-参与者B ───┘    └──── 参与者C (未收到消息)
-→ 数据不一致
+Participant B ───┘    └──── Participant C (message not received)
+→ Data inconsistency
 ```
 
-**银行转账示例：**
+**Bank transfer example:**
 ```text
-事务：从账户 A 转 100 元到账户 B
+Transaction: Transfer 100 yuan from account A to account B
 
-阶段一：
-- 银行 A：检查账户 A 余额≥100，锁定 100 元 → YES
-- 银行 B：检查账户 B 可接收转账 → YES
+Phase 1:
+- Bank A: Check that account A balance ≥100 and lock 100 yuan → YES
+- Bank B: Check that account B can receive the transfer → YES
 
-阶段二：
-- 协调者：收到所有 YES，决定 COMMIT
-- 银行 A：从账户 A 扣除 100 元
-- 银行 B：向账户 B 增加 100 元
+Phase 2:
+- Coordinator: Receive all YES votes and decide COMMIT
+- Bank A: Deduct 100 yuan from account A
+- Bank B: Credit 100 yuan to account B
 
-如果银行 A 返回 NO（余额不足）：
-- 协调者：决定 ABORT
-- 银行 A：释放锁定
-- 银行 B：取消准备状态
+If Bank A returns NO (insufficient balance):
+- Coordinator: Decide ABORT
+- Bank A: Release the lock
+- Bank B: Cancel the prepared state
 ```
 
-**2PC 的局限性**：
+**Limitations of 2PC**:
 
-| 问题 | 描述 | 影响 |
+| Problem | Description | Impact |
 |------|------|------|
-| **阻塞问题** | 协调者故障时参与者无法决定 | 系统可用性降低 |
-| **单点故障** | 协调者是系统瓶颈 | 容错性差 |
-| **性能问题** | 需要两轮网络通信 | 延迟较高 |
+| **Blocking problem** | Participants cannot decide when the coordinator fails | Reduced system availability |
+| **Single point of failure** | The coordinator is a system bottleneck | Poor fault tolerance |
+| **Performance problem** | Requires two rounds of network communication | Higher latency |
 
 #### 4.3.2 分布式锁
 
