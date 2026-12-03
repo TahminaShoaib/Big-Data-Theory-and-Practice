@@ -1,222 +1,222 @@
-# 分布式系统概述
+# Overview of Distributed Systems
 
-## 1. 引言
+## 1. Introduction
 
-分布式系统是现代计算机科学的重要组成部分，随着互联网的快速发展和大数据时代的到来，分布式系统已经成为构建大规模应用程序的基础架构 [1]。从我们日常使用的搜索引擎、社交网络到电子商务平台，几乎所有的大型互联网服务都建立在分布式系统之上。
+Distributed systems are an important component of modern computer science. With the rapid development of the Internet and the advent of the big data era, distributed systems have become the fundamental infrastructure for building large-scale applications [1]. From the search engines and social networks we use every day to e-commerce platforms, virtually all large-scale Internet services are built on distributed systems.
 
-理解分布式系统的基本概念、核心理论和设计原则是掌握现代软件架构的关键。本文将按照以下逻辑结构提供系统化的知识框架：
+Understanding the fundamental concepts, core theories, and design principles of distributed systems is essential to mastering modern software architecture. This document provides a systematic knowledge framework organized according to the following logical structure.
 
-### 1.1 学习路径设计
+### 1.1 Learning Path Design
 
-1. **基础认知**：从分布式系统的基本定义和发展历程开始
-2. **问题识别**：深入了解分布式系统面临的核心挑战
-3. **理论基础**：掌握 CAP 定理、BASE 理论等核心理论
-4. **技术机制**：学习共识算法、数据分片等关键技术
-5. **实践应用**：通过典型系统案例理解理论在实践中的应用
-6. **知识整合**：总结核心知识点，形成完整的知识体系
+1. **Foundational understanding**: Begin with the fundamental definitions and historical development of distributed systems.
+2. **Problem identification**: Develop an in-depth understanding of the core challenges facing distributed systems.
+3. **Theoretical foundations**: Master core theories such as the CAP theorem and BASE theory.
+4. **Technical mechanisms**: Learn key technologies such as consensus algorithms and data sharding.
+5. **Practical applications**: Understand how theory is applied in practice through representative system case studies.
+6. **Knowledge integration**: Summarize the core concepts and develop a comprehensive body of knowledge.
 
-### 1.2 文档结构导航
+### 1.2 Document Structure and Navigation
 
-本文档按照循序渐进的学习逻辑组织，各章节内容及其关系如下：
+This document is organized according to a progressive learning sequence. The content of each chapter and its relationship to other chapters are as follows:
 
-| 章节 | 主要内容 | 学习目标 | 与其他章节的关系 |
+| Chapter | Main Content | Learning Objectives | Relationship to Other Chapters |
 |------|----------|----------|------------------|
-| **第 1 章：引言** | 学习路径设计、文档结构导航、阅读建议 | 建立学习框架和导航 | 为整个学习过程提供指导和方向 |
-| **第 2 章：发展历史** | 发展历史、技术演进、关键里程碑、应用场景演进 | 建立历史视角和全局认知 | 为后续技术学习提供背景和动机 |
-| **第 3 章：基本概念与特征** | 系统定义、分类方法、核心概念、透明性、可扩展性 | 建立扎实的概念基础 | 为后续章节提供概念基础和分析框架 |
-| **第 4 章：核心挑战** | 网络不可靠性、时钟同步、典型问题 | 理解问题本质 | 为第 5 章理论学习提供问题背景 |
-| **第 5 章：核心理论** | CAP 定理、BASE 理论、一致性模型 | 掌握理论基础 | 指导第 6 章技术机制的理解 |
-| **第 6 章：核心机制** | 共识算法、数据分片、故障检测等 | 学习解决方案 | 应用第 5 章理论，为第 7 章实践做准备 |
-| **第 7 章：分布式系统技术实践** | 存储、计算、一致性、通信、设计模式 | 理解技术实践 | 综合运用前面章节的理论和技术 |
-| **第 8 章：知识总结** | 核心知识点梳理、学习路径建议 | 知识体系化 | 整合全文内容，形成完整认知 |
+| **Chapter 1: Introduction** | Learning path design, document navigation, reading recommendations | Establish a learning framework and navigation guide | Provides guidance and direction for the entire learning process |
+| **Chapter 2: Development History** | Historical development, technological evolution, key milestones, evolution of application scenarios | Establish a historical perspective and comprehensive understanding | Provides background and motivation for subsequent technical study |
+| **Chapter 3: Fundamental Concepts and Characteristics** | System definitions, classification methods, core concepts, transparency, scalability | Establish a solid conceptual foundation | Provides a conceptual foundation and analytical framework for subsequent chapters |
+| **Chapter 4: Core Challenges** | Network unreliability, clock synchronization, representative problems | Understand the nature of the problems | Provides the problem context for theoretical study in Chapter 5 |
+| **Chapter 5: Core Theories** | CAP theorem, BASE theory, consistency models | Master the theoretical foundations | Guides understanding of the technical mechanisms in Chapter 6 |
+| **Chapter 6: Core Mechanisms** | Consensus algorithms, data sharding, failure detection, and others | Learn the solutions | Applies the theories of Chapter 5 and prepares readers for the practical work in Chapter 7 |
+| **Chapter 7: Distributed Systems Technology in Practice** | Storage, computing, consistency, communication, design patterns | Understand practical technologies | Integrates the theories and technologies of the preceding chapters |
+| **Chapter 8: Knowledge Summary** | Review of core concepts, recommended learning paths | Systematize knowledge | Integrates the entire document into a comprehensive understanding |
 
-### 1.3 阅读建议
+### 1.3 Reading Recommendations
 
-- **初学者**：按章节顺序阅读，重点关注概念理解和生活化类比
-- **有基础读者**：可重点阅读第 5-6 章的理论和技术部分
-- **实践导向读者**：建议重点学习第 7 章的系统案例，理解理论在实际系统中的应用
+- **Beginners**: Read the chapters in sequence, focusing on conceptual understanding and everyday analogies.
+- **Readers with prior knowledge**: Focus on the theoretical and technical material in Chapters 5-6.
+- **Practice-oriented readers**: Focus on the system case studies in Chapter 7 to understand how theory is applied in real systems.
 
 ---
 
-## 2. 分布式系统发展历史
+## 2. History of Distributed Systems Development
 
-**章节导言**：
+**Chapter introduction**:
 
-本章将带您回顾分布式系统的发展历程，从早期的集中式系统到现代的云原生分布式架构。通过了解技术演进的历史脉络，我们能够更好地理解当前分布式系统设计的理念和原则。
+This chapter reviews the historical development of distributed systems, from early centralized systems to modern cloud-native distributed architectures. Understanding the historical trajectory of technological evolution enables us to better appreciate the principles and design philosophy of contemporary distributed systems.
 
-**学习目标**：
+**Learning objectives**:
 
-- 了解分布式系统的发展阶段和技术演进
-- 掌握关键历史里程碑及其技术意义
-- 理解技术演进背后的驱动力
-- 建立对分布式系统发展趋势的认知
+- Understand the developmental stages and technological evolution of distributed systems.
+- Master the key historical milestones and their technological significance.
+- Understand the driving forces behind technological evolution.
+- Develop an understanding of trends in distributed systems development.
 
-分布式系统的发展经历了从**集中式**到**云原生分布式**的演进过程，每个阶段都有其特定的技术特征和应用场景：
+Distributed systems have evolved from **centralized systems** to **cloud-native distributed systems**, with each stage exhibiting its own technological characteristics and application scenarios.
 
-### 2.1 发展阶段概览
+### 2.1 Overview of Developmental Stages
 
-### 2.1.1 分布式系统发展时间线
+### 2.1.1 Timeline of Distributed Systems Development
 
-**分布式系统发展历程概览：**
+**Overview of the historical development of distributed systems:**
 
-分布式系统的发展经历了从集中式到云原生的演进过程，每个阶段都有其特定的技术特征和应用场景。下表详细展示了各个发展阶段的特点：
+Distributed systems have evolved from centralized to cloud-native architectures, with each stage exhibiting specific technological characteristics and application scenarios. The following illustrations and table detail the characteristics of each developmental stage.
 
-**架构复杂度演进:**
-
-```text
-简单 ←——————————————————————————————————————————————————————————————→ 复杂
-      集中式      客户端-服务器    主从架构      无共享架构    云原生分布式
-```
-
-**可扩展性演进:**
+**Evolution of architectural complexity:**
 
 ```text
-低 ←————————————————————————————————————————————————————————————————→ 高
-     集中式      客户端-服务器    主从架构      无共享架构    云原生分布式
+Simple ←———————————————————————————————————————————————————————————————→ Complex
+        Centralized     Client-server     Primary-replica     Shared-nothing     Cloud-native distributed
 ```
 
-**典型应用场景演进：**
+**Evolution of scalability:**
 
 ```text
-1960s-1980s: 银行核心系统、政府数据处理
-1980s-1990s: 企业管理系统、早期互联网应用
-1990s-2000s: 电商网站、在线游戏、门户网站
-2000s-2010s: 搜索引擎、社交网络、大数据处理
-2010s-至今: 云计算、物联网、人工智能、边缘计算
+Low ←————————————————————————————————————————————————————————————————→ High
+     Centralized     Client-server     Primary-replica     Shared-nothing     Cloud-native distributed
 ```
 
-### 2.1.2 发展阶段详细对比
+**Evolution of representative application scenarios:**
 
-| 发展阶段 | 时间范围 | 核心特征 | 典型技术 | 代表系统 |
+```text
+1960s-1980s: Core banking systems, government data processing
+1980s-1990s: Enterprise management systems, early Internet applications
+1990s-2000s: E-commerce websites, online games, web portals
+2000s-2010s: Search engines, social networks, big data processing
+2010s-present: Cloud computing, Internet of Things, artificial intelligence, edge computing
+```
+
+### 2.1.2 Detailed Comparison of Developmental Stages
+
+| Developmental Stage | Time Period | Core Characteristics | Representative Technologies | Representative Systems |
 |----------|----------|----------|----------|----------|
-| **集中式系统** | 1960s-1980s | 单一主机，终端访问 | 大型机、小型机 | IBM 大型机系统 |
-| **客户端-服务器架构** | 1980s-1990s | 两层架构，网络通信 | TCP/IP、RPC | 早期数据库系统 |
-| **主从架构** | 1990s-2000s | 主节点协调，从节点执行 | 主从复制、负载均衡 | MySQL 主从复制 |
-| **无共享架构** | 2000s-2010s | 节点独立，水平扩展 | 分片、一致性哈希 | Google MapReduce、Hadoop |
-| **云原生分布式** | 2010s-至今 | 微服务、容器化、自动化 | Kubernetes 1.29.x、服务网格 | Kubernetes、Istio 1.20.x |
+| **Centralized systems** | 1960s-1980s | Single host, terminal access | Mainframes, minicomputers | IBM mainframe systems |
+| **Client-server architecture** | 1980s-1990s | Two-tier architecture, network communication | TCP/IP, RPC | Early database systems |
+| **Primary-replica architecture** | 1990s-2000s | Primary node coordinates, replica nodes execute | Primary-replica replication, load balancing | MySQL primary-replica replication |
+| **Shared-nothing architecture** | 2000s-2010s | Independent nodes, horizontal scaling | Sharding, consistent hashing | Google MapReduce, Hadoop |
+| **Cloud-native distributed architecture** | 2010s-present | Microservices, containerization, automation | Kubernetes 1.29.x, service mesh | Kubernetes, Istio 1.20.x |
 
-### 2.2 关键历史里程碑
+### 2.2 Key Historical Milestones
 
-**分布式系统发展的重要节点**：
+**Important milestones in distributed systems development**:
 
-| 年份 | 里程碑事件 | 技术突破 | 影响意义 |
+| Year | Milestone | Technological Breakthrough | Significance |
 |------|------------|----------|----------|
-| **1969** | ARPANET 诞生 | 分组交换网络 | 现代互联网和分布式通信的基础 |
-| **1973** | Ethernet 发明 | 局域网技术 | 使计算机网络连接成为可能 |
-| **1981** | TCP/IP 协议标准化 | 网络协议栈 | 统一了网络通信标准 |
-| **1989** | World Wide Web 发明 | HTTP 协议、HTML | 分布式信息系统的革命性突破 |
-| **1995** | Java 语言发布 | "一次编写，到处运行" | 简化了分布式应用开发 |
-| **1999** | Google 创立 | 大规模分布式搜索 | 证明了分布式系统的商业价值 |
-| **2003** | Google File System 论文 | 分布式文件系统 | 开启了大数据存储时代 |
-| **2004** | MapReduce 论文发表 | 分布式计算框架 | 使大规模数据处理成为可能 |
-| **2006** | Amazon Web Services 推出 | 云计算服务 | 分布式系统即服务的商业化 |
-| **2008** | Hadoop 开源发布 | 开源大数据生态 | 降低了分布式系统使用门槛 |
-| **2013** | Docker 发布 | 容器化技术 | 简化了分布式应用部署 |
-| **2014** | Kubernetes 开源 | 容器编排平台 | 自动化分布式系统管理 |
+| **1969** | Creation of ARPANET | Packet-switched network | Foundation of the modern Internet and distributed communication |
+| **1973** | Invention of Ethernet | Local area network technology | Made computer network connectivity possible |
+| **1981** | Standardization of TCP/IP | Network protocol stack | Unified network communication standards |
+| **1989** | Invention of the World Wide Web | HTTP protocol, HTML | Revolutionary breakthrough in distributed information systems |
+| **1995** | Release of the Java language | "Write once, run anywhere" | Simplified distributed application development |
+| **1999** | Founding of Google | Large-scale distributed search | Demonstrated the commercial value of distributed systems |
+| **2003** | Google File System paper | Distributed file system | Ushered in the era of big data storage |
+| **2004** | Publication of the MapReduce paper | Distributed computing framework | Made large-scale data processing possible |
+| **2006** | Launch of Amazon Web Services | Cloud computing services | Commercialization of distributed systems as a service |
+| **2008** | Open-source release of Hadoop | Open-source big data ecosystem | Reduced the barriers to using distributed systems |
+| **2013** | Release of Docker | Containerization technology | Simplified distributed application deployment |
+| **2014** | Open-source release of Kubernetes | Container orchestration platform | Automated distributed systems management |
 
-### 2.3 技术演进的驱动力
+### 2.3 Driving Forces of Technological Evolution
 
-**业务需求的爆炸式增长**：
+**Explosive growth in business requirements**:
 
 ```text
-数据规模演进：
-1990s: KB → MB (个人文档、小型数据库)
-2000s: MB → GB (企业数据、多媒体内容)  
-2010s: GB → TB (大数据、云存储)
-2020s: TB → PB (物联网、AI 训练数据)
+Evolution of data volume:
+1990s: KB → MB (personal documents, small databases)
+2000s: MB → GB (enterprise data, multimedia content)
+2010s: GB → TB (big data, cloud storage)
+2020s: TB → PB (Internet of Things, AI training data)
 
-用户规模演进：
-1990s: 百人级 (企业内部系统)
-2000s: 万人级 (门户网站、电商平台)
-2010s: 千万级 (社交网络、移动应用)
-2020s: 十亿级 (全球化互联网服务)
+Evolution of user scale:
+1990s: Hundreds of users (internal enterprise systems)
+2000s: Tens of thousands of users (web portals, e-commerce platforms)
+2010s: Tens of millions of users (social networks, mobile applications)
+2020s: Billions of users (global Internet services)
 ```
 
-**技术基础设施的成熟**：
+**Maturation of technological infrastructure**:
 
-| 技术领域 | 1990s | 2000s | 2010s | 2020s |
+| Technology Area | 1990s | 2000s | 2010s | 2020s |
 |----------|-------|-------|-------|-------|
-| **网络带宽** | 56K 拨号 | 1M 宽带 | 100M 光纤 | 1G+ 5G |
-| **存储成本** | $10/MB | $1/GB | $0.1/GB | $0.02/GB |
-| **CPU 性能** | 单核 MHz | 单核 GHz | 多核 GHz | 众核 + GPU |
-| **内存容量** | 4-16MB | 256MB-1GB | 4-16GB | 64GB+ |
-| **虚拟化** | 无 | VMware | 云虚拟机 | 容器 + K8s |
+| **Network bandwidth** | 56K dial-up | 1M broadband | 100M fiber | 1G+ 5G |
+| **Storage cost** | $10/MB | $1/GB | $0.1/GB | $0.02/GB |
+| **CPU performance** | Single-core MHz | Single-core GHz | Multi-core GHz | Many-core + GPU |
+| **Memory capacity** | 4-16MB | 256MB-1GB | 4-16GB | 64GB+ |
+| **Virtualization** | None | VMware | Cloud virtual machines | Containers + K8s |
 
-### 2.4 典型应用场景的演进
+### 2.4 Evolution of Representative Application Scenarios
 
-**电商系统架构演进示例**：
+**Example of e-commerce system architecture evolution**:
 
 ```text
-1990s - 静态网页：
-[用户] → [Web服务器] → [静态HTML文件]
+1990s - Static web pages:
+[User] → [Web server] → [Static HTML files]
 
-2000s - 动态网站：
-[用户] → [Web服务器] → [应用服务器] → [数据库]
+2000s - Dynamic websites:
+[User] → [Web server] → [Application server] → [Database]
 
-2010s - 分布式架构：
-[用户] → [负载均衡] → [Web集群] → [应用集群] → [数据库集群]
-                                      ↓
-                                  [缓存集群]
+2010s - Distributed architecture:
+[User] → [Load balancer] → [Web cluster] → [Application cluster] → [Database cluster]
+                                                ↓
+                                          [Cache cluster]
 
-2020s - 微服务架构：
-[用户] → [API网关] → [用户服务] → [订单服务] → [支付服务]
-                      ↓           ↓           ↓
-                   [用户DB]    [订单DB]    [支付DB]
-                      ↓           ↓           ↓
-                   [消息队列] ← [事件总线] → [监控系统]
+2020s - Microservices architecture:
+[User] → [API gateway] → [User service] → [Order service] → [Payment service]
+                              ↓                ↓                  ↓
+                          [User DB]        [Order DB]         [Payment DB]
+                              ↓                ↓                  ↓
+                        [Message queue] ← [Event bus] → [Monitoring system]
 ```
 
-### 2.5 关键技术突破的影响
+### 2.5 Impact of Key Technological Breakthroughs
 
-分布式系统的发展离不开关键技术突破的推动。这些技术创新不仅解决了特定的技术问题，更重要的是为整个行业提供了新的思路和解决方案。
+The development of distributed systems has been driven by key technological breakthroughs. These innovations have not only solved particular technical problems but, more importantly, have provided new ideas and solutions for the entire industry.
 
-**1. Google 三大论文的影响** (2003-2006)：
+**1. Impact of Google's Three Landmark Papers** (2003-2006):
 
-Google 的三篇经典论文奠定了现代大规模分布式系统的理论基础：
+Google's three classic papers established the theoretical foundations of modern large-scale distributed systems:
 
-- **GFS (Google File System)**：解决了大规模数据存储问题
-  - 提出了分布式文件系统的设计原则
-  - 影响了 Hadoop HDFS 的设计
+- **GFS (Google File System)**: Addressed the problem of large-scale data storage.
+  - Proposed design principles for distributed file systems.
+  - Influenced the design of Hadoop HDFS.
   
-- **MapReduce**：使大规模数据处理成为可能
-  - 简化了并行计算的编程模型
-  - 催生了 Hadoop MapReduce 生态
+- **MapReduce**: Made large-scale data processing possible.
+  - Simplified the programming model for parallel computing.
+  - Gave rise to the Hadoop MapReduce ecosystem.
   
-- **BigTable**：提供了可扩展的结构化数据存储
-  - 启发了 NoSQL 数据库的设计思路
-  - 影响了 HBase、Cassandra 等系统
+- **BigTable**: Provided scalable structured data storage.
+  - Inspired the design principles of NoSQL databases.
+  - Influenced systems such as HBase and Cassandra.
 
-**2. 开源生态的推动** (2008-2015)：
+**2. Contributions of the Open-Source Ecosystem** (2008-2015):
 
-开源社区的贡献使分布式技术得以普及：
+Contributions from the open-source community enabled distributed technologies to become widely adopted:
 
-- **Hadoop 生态系统的建立**
-  - 降低了大数据处理的门槛
-  - 形成了完整的技术栈
+- **Establishment of the Hadoop ecosystem**
+  - Reduced the barriers to big data processing.
+  - Established a comprehensive technology stack.
   
-- **NoSQL 数据库的兴起**
-  - MongoDB、Redis、Cassandra 等
-  - 满足了不同场景的数据存储需求
+- **Rise of NoSQL databases**
+  - MongoDB, Redis, Cassandra, and others.
+  - Addressed data storage requirements across different scenarios.
   
-- **云计算平台的普及**
-  - AWS、Azure、阿里云等
-  - 提供了基础设施即服务
+- **Widespread adoption of cloud computing platforms**
+  - AWS, Azure, Alibaba Cloud, and others.
+  - Provided infrastructure as a service.
 
-**3. 容器化革命** (2013-至今)：
+**3. Containerization Revolution** (2013-present):
 
-容器技术重新定义了应用部署和运维：
+Container technology redefined application deployment and operations:
 
-- **Docker 简化了应用打包和部署**
-  - 解决了"在我机器上能跑"的问题
-  - 标准化了应用交付流程
+- **Docker simplified application packaging and deployment**
+  - Addressed the "it works on my machine" problem.
+  - Standardized the application delivery process.
   
-- **Kubernetes 实现了大规模容器编排**
-  - 自动化了容器的部署、扩展和管理
-  - 成为云原生应用的事实标准
+- **Kubernetes enabled large-scale container orchestration**
+  - Automated container deployment, scaling, and management.
+  - Became the de facto standard for cloud-native applications.
   
-- **微服务架构成为主流**
-  - 提高了系统的可维护性和可扩展性
-  - 促进了 DevOps 文化的发展
+- **Microservices architecture became mainstream**
+  - Improved system maintainability and scalability.
+  - Promoted the development of DevOps culture.
 
 ---
 
