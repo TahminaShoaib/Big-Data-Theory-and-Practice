@@ -448,92 +448,92 @@ public class LocatedBlock {
 }
 ```
 
-#### 2.2.2 最优 DataNode 选择策略
+#### 2.2.2 Optimal DataNode Selection Strategy
 
-HDFS 采用**机架感知**的数据本地性优化策略[1]选择最优的 DataNode：
+HDFS employs a **rack-aware** data locality optimization strategy[1] to select the optimal DataNode:
 
-**选择优先级**：
+**Selection priorities**:
 
-1. **本地 DataNode**：如果客户端运行在 DataNode 上，优先选择本地副本
-2. **同机架 DataNode**：选择同一机架内的 DataNode，减少网络跳数
-3. **负载均衡考虑**：避免选择当前负载过高的 DataNode
-4. **网络拓扑距离**：根据网络拓扑计算选择网络距离最近的副本
+1. **Local DataNode**: If the client runs on a DataNode, prioritize the local replica.
+2. **Same-rack DataNode**: Select a DataNode within the same rack to reduce network hops.
+3. **Load balancing considerations**: Avoid selecting DataNodes that are currently overloaded.
+4. **Network topology distance**: Calculate network distances based on the network topology and select the nearest replica.
 
-**机架感知算法**：
+**Rack-awareness algorithm**:
 
 ```java
-// 网络拓扑距离计算
+// Network topology distance calculation
 public int getDistance(Node node1, Node node2) {
-    // 计算两个节点在网络拓扑中的距离
-    // 通常基于机架、交换机层级等因素
+    // Calculate the distance between two nodes in the network topology
+    // Typically based on factors such as racks and switch hierarchy
     return networkTopology.getDistance(node1, node2);
 }
 ```
 
-#### 2.2.3 数据块读取过程
+#### 2.2.3 Data Block Reading Process
 
-**步骤 1：建立数据连接**:
+**Step 1: Establish a data connection**:
 
-客户端与选定的 DataNode 建立 TCP 连接，使用 DataTransferProtocol 进行数据传输：
+The client establishes a TCP connection with the selected DataNode and uses DataTransferProtocol for data transmission:
 
 ```java
-// DataTransferProtocol 协议定义
-// 版本兼容性说明：
-// - Hadoop 1.x: 基础数据传输协议，支持基本的读写操作
-// - Hadoop 2.x: 增加了短路读取 (Short-circuit reads) 支持
-// - Hadoop 3.x: 增强了安全性，支持加密传输和 EC 编码
+// DataTransferProtocol definition
+// Version compatibility notes:
+// - Hadoop 1.x: Basic data transfer protocol supporting fundamental read and write operations
+// - Hadoop 2.x: Added support for short-circuit reads
+// - Hadoop 3.x: Enhanced security and support for encrypted transmission and EC encoding
 public interface DataTransferProtocol {
     /**
-     * 读取数据块
+     * Read a data block
      * @since Hadoop 0.20
-     * @param block 目标数据块
-     * @param blockOffset 块内偏移量
-     * @param length 读取长度
+     * @param block Target data block
+     * @param blockOffset Offset within the block
+     * @param length Length to read
      *
-     * 版本差异：
-     * - Hadoop 2.x+: 支持短路读取，绕过网络直接访问本地文件
-     * - Hadoop 3.x+: 支持 EC 块的读取和重建
+     * Version differences:
+     * - Hadoop 2.x+: Supports short-circuit reads, bypassing the network to access local files directly
+     * - Hadoop 3.x+: Supports reading and reconstructing EC blocks
      */
     void readBlock(Block block, long blockOffset, long length);
 
     /**
-     * 写入数据块
+     * Write a data block
      * @since Hadoop 0.20
-     * @param block 目标数据块
-     * @param targets 目标 DataNode 列表
+     * @param block Target data block
+     * @param targets List of target DataNodes
      *
-     * 版本差异：
-     * - Hadoop 2.x+: 优化了管道建立机制，支持更快的故障恢复
-     * - Hadoop 3.x+: 支持 EC 编码写入，减少存储开销
+     * Version differences:
+     * - Hadoop 2.x+: Optimized pipeline establishment for faster failure recovery
+     * - Hadoop 3.x+: Supports erasure-coded writes, reducing storage overhead
      */
     void writeBlock(Block block, DatanodeInfo[] targets);
 }
 ```
 
-**步骤 2：数据传输协议**:
+**Step 2: Data transfer protocol**:
 
-数据传输采用**基于数据包**的传输机制[2]：
+Data transfer employs a **packet-based** transmission mechanism[2]:
 
-**表 2-2 HDFS 数据包结构定义**:
+**Table 2-2 HDFS Data Packet Structure Definition**:
 
-| **字段**          | **长度** | **描述**                       |
+| **Field** | **Length** | **Description** |
 | ----------------- | -------- | ------------------------------ |
-| packetLen         | 4 bytes  | 数据包总长度（包含所有字段）   |
-| offset            | 8 bytes  | 数据在块中的偏移量             |
-| seqno             | 8 bytes  | 数据包序列号（用于排序和确认） |
-| lastPacketInBlock | boolean  | 是否为块中的最后一个数据包     |
-| dataLen           | 4 bytes  | 实际数据长度                   |
-| data              | variable | 实际数据内容                   |
-| checksum          | 4 bytes  | 数据校验和（CRC32）            |
+| packetLen | 4 bytes | Total packet length (including all fields) |
+| offset | 8 bytes | Offset of the data within the block |
+| seqno | 8 bytes | Packet sequence number (used for ordering and acknowledgment) |
+| lastPacketInBlock | boolean | Whether this is the final packet in the block |
+| dataLen | 4 bytes | Actual data length |
+| data | variable | Actual data contents |
+| checksum | 4 bytes | Data checksum (CRC32) |
 
-> **注意**：写入流程中会在此基础上增加 `ackSeqno` 字段用于确认机制（详见第 3.3.4 节）。
+> **Note**: The write workflow additionally includes the `ackSeqno` field for the acknowledgment mechanism (see Section 3.3.4 for details).
 
-**步骤 3：校验和验证**:
+**Step 3: Checksum verification**:
 
-每个数据包都包含校验和信息，客户端在接收时进行完整性验证：
+Each data packet contains checksum information, and the client verifies data integrity upon receipt:
 
 ```java
-// 校验和验证过程
+// Checksum verification process
 private void verifyChecksum(byte[] data, int checksum) {
     int calculatedChecksum = calculateChecksum(data);
     if (calculatedChecksum != checksum) {
@@ -542,18 +542,18 @@ private void verifyChecksum(byte[] data, int checksum) {
 }
 ```
 
-#### 2.2.4 错误处理与故障恢复
+#### 2.2.4 Error Handling and Failure Recovery
 
-**DataNode 故障检测**：
+**DataNode failure detection**:
 
 ```java
-// 读取超时处理
+// Read timeout handling
 private byte[] readBlockWithRetry(LocatedBlock block, long offset) {
     for (DatanodeInfo datanode : block.getLocations()) {
         try {
             return readFromDataNode(datanode, block, offset);
         } catch (IOException e) {
-            // 记录失败，尝试下一个 DataNode
+            // Log the failure and try the next DataNode
             LOG.warn("Failed to read from " + datanode + ", trying next");
             continue;
         }
@@ -562,12 +562,12 @@ private byte[] readBlockWithRetry(LocatedBlock block, long offset) {
 }
 ```
 
-**故障恢复策略**：
+**Failure recovery strategies**:
 
-1. **自动重试**：检测到 DataNode 故障时自动尝试其他副本
-2. **黑名单机制**：将频繁失败的 DataNode 加入临时黑名单
-3. **NameNode 报告**：向 NameNode 报告损坏的块信息
-4. **客户端缓存更新**：更新本地缓存的块位置信息
+1. **Automatic retries**: Automatically attempt other replicas when a DataNode failure is detected.
+2. **Blacklist mechanism**: Add frequently failing DataNodes to a temporary blacklist.
+3. **Reporting to the NameNode**: Report information about corrupted blocks to the NameNode.
+4. **Client cache updates**: Update locally cached block location information.
 
 ### 2.3 读取流程性能优化
 
