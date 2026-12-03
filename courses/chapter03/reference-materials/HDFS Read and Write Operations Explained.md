@@ -1,138 +1,138 @@
-# HDFS 架构原理、读写流程与性能优化深度解析
+# In-Depth Analysis of HDFS Architecture, Read and Write Workflows, and Performance Optimization
 
-## 学习目标
+## Learning Objectives
 
-通过本文的深入学习，读者将全面掌握：
+Through an in-depth study of this document, readers will gain a comprehensive understanding of:
 
-1. **HDFS 读写架构原理**：理解控制流与数据流分离的设计理念
-2. **客户端读取流程**：掌握从文件打开到数据读取的完整交互过程
-3. **客户端写入流程**：深入理解文件创建、块分配、管道写入的机制
-4. **文件拆分成 Block 的机制**：理解 HDFS 如何将大文件切分成固定大小的数据块
-5. **关键数据结构**：熟悉读写过程中涉及的核心数据结构和协议
-6. **性能优化策略**：了解读写流程中的性能瓶颈和优化方法
-7. **错误处理机制**：掌握读写过程中的容错和恢复策略
+1. **HDFS read/write architecture principles**: Understand the design philosophy of separating control and data flows.
+2. **Client read workflow**: Master the complete interaction process from opening a file to reading data.
+3. **Client write workflow**: Understand the mechanisms of file creation, block allocation, and pipelined writes in depth.
+4. **File partitioning into blocks**: Understand how HDFS divides large files into fixed-size data blocks.
+5. **Key data structures**: Become familiar with the core data structures and protocols involved in read and write operations.
+6. **Performance optimization strategies**: Understand performance bottlenecks and optimization methods in read and write workflows.
+7. **Error handling mechanisms**: Master fault-tolerance and recovery strategies during read and write operations.
 
-> **学习提示**：
-> 本章内容较多，建议分阶段学习。每学完一节，停下来思考三个问题：
+> **Study tip**:
+> This chapter contains substantial material, so studying it in stages is recommended. After completing each section, consider three questions:
 >
-> 1. 这个概念解决了什么问题？
-> 2. 如果不这样做会有什么后果？
-> 3. 在实际工作中如何应用这个知识？
+> 1. What problem does this concept solve?
+> 2. What would happen if this approach were not adopted?
+> 3. How can this knowledge be applied in practical work?
 
 ---
 
-## 术语表
+## Glossary
 
-| 术语         | 英文               | 定义                                                                                |
+| Term | English Name | Definition |
 | ------------ | ------------------ | ----------------------------------------------------------------------------------- |
-| **NameNode** | NameNode           | HDFS 的主节点，负责管理文件系统的元数据，包括文件目录结构、文件与数据块的映射关系等 |
-| **DataNode** | DataNode           | HDFS 的数据节点，负责实际存储数据块，并处理客户端的读写请求                         |
-| **数据块**   | Block              | HDFS 将文件切分成的固定大小的数据单元，默认大小为 128MB                             |
-| **副本**     | Replica            | 为保证数据可靠性，每个数据块在不同 DataNode 上的多个拷贝                            |
-| **副本因子** | Replication Factor | 每个数据块的副本数量，默认为 3                                                      |
-| **数据管道** | Pipeline           | 写入数据时，多个 DataNode 形成的数据传输链路                                        |
-| **数据包**   | Packet             | 数据传输的基本单位，包含数据和校验信息                                              |
-| **校验和**   | Checksum           | 用于验证数据完整性的校验码，HDFS 使用 CRC32 算法                                    |
-| **租约**     | Lease              | 客户端对文件的独占写入权限，防止多客户端同时写入同一文件                            |
-| **心跳**     | Heartbeat          | DataNode 定期向 NameNode 发送的状态报告                                             |
-| **块报告**   | Block Report       | DataNode 向 NameNode 汇报其存储的所有数据块信息                                     |
-| **元数据**   | Metadata           | 描述文件系统结构和属性的数据，如文件名、权限、块位置等                              |
-| **FSImage**  | FSImage            | NameNode 内存中文件系统元数据的持久化镜像文件                                       |
-| **EditLog**  | EditLog            | 记录文件系统所有变更操作的日志文件                                                  |
-| **机架感知** | Rack Awareness     | HDFS 根据网络拓扑优化数据放置和访问的策略                                           |
-| **安全模式** | Safe Mode          | NameNode 启动时的只读模式，用于检查数据块的完整性                                   |
+| **NameNode** | NameNode | The primary HDFS node responsible for file system metadata management, including the directory structure and mappings between files and data blocks. |
+| **DataNode** | DataNode | An HDFS data node responsible for storing data blocks and processing client read and write requests. |
+| **Data block** | Block | A fixed-size data unit into which HDFS divides files, with a default size of 128MB. |
+| **Replica** | Replica | One of multiple copies of each data block stored on different DataNodes to ensure data reliability. |
+| **Replication factor** | Replication Factor | The number of replicas of each data block, defaulting to 3. |
+| **Data pipeline** | Pipeline | A data transmission chain formed by multiple DataNodes during writes. |
+| **Data packet** | Packet | The basic unit of data transmission, containing data and checksum information. |
+| **Checksum** | Checksum | A check value used to verify data integrity; HDFS uses the CRC32 algorithm. |
+| **Lease** | Lease | A client's exclusive write permission for a file, preventing multiple clients from writing to the same file simultaneously. |
+| **Heartbeat** | Heartbeat | A periodic status report sent by a DataNode to the NameNode. |
+| **Block report** | Block Report | A report sent by a DataNode to the NameNode containing information about all data blocks it stores. |
+| **Metadata** | Metadata | Data describing file system structure and attributes, such as file names, permissions, and block locations. |
+| **FSImage** | FSImage | A persistent image file of the file system metadata held in NameNode memory. |
+| **EditLog** | EditLog | A log file recording all file system modification operations. |
+| **Rack awareness** | Rack Awareness | An HDFS strategy for optimizing data placement and access based on network topology. |
+| **Safe mode** | Safe Mode | A read-only mode entered when the NameNode starts, used to check data block integrity. |
 
 ---
 
-## 1. HDFS 架构基础与核心机制
+## 1. Fundamentals of HDFS Architecture and Core Mechanisms
 
-> **本章导读**
+> **Chapter overview**
 >
-> 本章将带领大家深入理解 HDFS 的核心架构基础与关键机制。就像建造房屋需要先看建筑蓝图一样，掌握这些基础概念是理解 HDFS 读写流程的必要前提。
+> This chapter provides an in-depth understanding of the architectural foundations and key mechanisms of HDFS. Just as constructing a house requires examining its architectural blueprint first, mastering these foundational concepts is essential to understanding HDFS read and write workflows.
 >
-> **预备知识**：建议先了解分布式系统的基本概念，如 CAP 理论、数据一致性、副本机制等。
+> **Prerequisites**: Familiarity with basic distributed system concepts, such as CAP theory, data consistency, and replication mechanisms, is recommended.
 >
-> **学习重点**：
+> **Learning priorities**:
 >
-> - 控制流与数据流分离的架构设计哲学
-> - HDFS 一致性模型（强一致性元数据 + 最终一致性数据）
-> - 文件拆分成 Block 的核心机制与优化策略
-> - Block 元数据结构与物理存储映射关系
+> - The architectural design philosophy of separating control and data flows.
+> - The HDFS consistency model (strong metadata consistency + eventual data consistency).
+> - Core mechanisms and optimization strategies for partitioning files into blocks.
+> - Relationships between block metadata structures and physical storage mappings.
 >
-> **思考引导**：为什么 HDFS 选择大块（128MB）而不是小块？控制流与数据流分离如何解决分布式文件系统的性能瓶颈？
+> **Guiding questions**: Why does HDFS choose large blocks (128MB) rather than small blocks? How does separating control and data flows address performance bottlenecks in distributed file systems?
 
-### 1.1 架构设计哲学
+### 1.1 Architectural Design Philosophy
 
-HDFS 在读写流程设计上采用了**控制流与数据流分离**的核心架构[1]，这一设计理念源于分布式系统设计的经典原则[5]：将元数据操作与数据传输解耦，以实现更好的性能、可扩展性和可靠性。
+HDFS adopts a core architecture based on the **separation of control and data flows** in its read and write workflows[1]. This design philosophy originates from a classic principle of distributed system design[5]: decouple metadata operations from data transfer to achieve better performance, scalability, and reliability.
 
-**图 1-1 HDFS 读写架构概览**：
+**Figure 1-1 Overview of HDFS Read/Write Architecture**:
 
 ```text
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│     Client      │    │    NameNode     │    │    DataNode     │
-│   (应用程序)     │◄──►│  (元数据管理)     │◄──►│  (数据存储)      │
-│                 │    │                 │    │                 │
-│ ┌─────────────┐ │    │ ┌─────────────┐ │    │ ┌─────────────┐ │
-│ │ DFSClient   │ │    │ │ 命名空间     │ │    │ │ 数据块       │ │
-│ │ 文件操作API  │ │    │  │ 块映射      │ │    │ │ 副本管理     │  │
-│ │ 数据流管理   │  │    │ │ 副本策略     │ │    │ │ 完整性检查   │  │
-│ └─────────────┘ │    │ └─────────────┘ │    │ └─────────────┘ │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-         ▲                       ▲                       ▲
-         │                       │                       │
-         └───────────────────────┴───────────────────────┘
-                            网络通信
+┌───────────────────────┐    ┌───────────────────────┐    ┌───────────────────────┐
+│        Client         │    │       NameNode        │    │       DataNode        │
+│     (Application)     │◄──►│ (Metadata management) │◄──►│    (Data storage)     │
+│                       │    │                       │    │                       │
+│ ┌───────────────────┐ │    │ ┌───────────────────┐ │    │ ┌───────────────────┐ │
+│ │ DFSClient         │ │    │ │ Namespace         │ │    │ │ Data blocks       │ │
+│ │ File operation API│ │    │ │ Block mapping     │ │    │ │ Replica management│ │
+│ │ Stream management │ │    │ │ Replication policy│ │    │ │ Integrity checks  │ │
+│ └───────────────────┘ │    │ └───────────────────┘ │    │ └───────────────────┘ │
+└───────────────────────┘    └───────────────────────┘    └───────────────────────┘
+            ▲                           ▲                           ▲
+            │                           │                           │
+            └───────────────────────────┴───────────────────────────┘
+                              Network communication
 ```
 
-### 1.2 控制流与数据流分离
+### 1.2 Separation of Control and Data Flows
 
-**控制流（Control Flow）**：
+**Control Flow**:
 
-- **路径**：Client ↔ NameNode
-- **内容**：文件元数据操作、权限验证、块位置信息
-- **特点**：数据量小、延迟敏感、频率相对较低
-- **协议**：基于 RPC 的 ClientProtocol
+- **Path**: Client ↔ NameNode
+- **Content**: File metadata operations, permission verification, and block location information.
+- **Characteristics**: Small data volume, latency-sensitive, and relatively low frequency.
+- **Protocol**: RPC-based ClientProtocol.
 
-**数据流（Data Flow）**：
+**Data Flow**:
 
-- **路径**：Client ↔ DataNode
-- **内容**：实际的文件数据、校验和、块传输
-- **特点**：数据量大、吞吐量敏感、持续传输
-- **协议**：基于 TCP 的 DataTransferProtocol
+- **Path**: Client ↔ DataNode
+- **Content**: Actual file data, checksums, and block transfers.
+- **Characteristics**: Large data volume, throughput-sensitive, and continuous transmission.
+- **Protocol**: TCP-based DataTransferProtocol.
 
-**协议族综述**：
+**Overview of protocol families**:
 
-- ClientProtocol：客户端与 NameNode 的控制流接口（创建文件、获取块位置等）
-- DatanodeProtocol：DataNode 与 NameNode 的管理接口（注册、心跳、块报告等）
-- InterDatanodeProtocol：DataNode 之间的协调接口（副本一致性、控制消息）
-- DataTransferProtocol：客户端/数据节点与 DataNode 的数据通道协议（块读写、数据包传输）
+- ClientProtocol: Control flow interface between the client and NameNode (file creation, block location retrieval, etc.).
+- DatanodeProtocol: Management interface between DataNode and NameNode (registration, heartbeats, block reports, etc.).
+- InterDatanodeProtocol: Coordination interface between DataNodes (replica consistency and control messages).
+- DataTransferProtocol: Data channel protocol between clients/data nodes and DataNodes (block reads and writes, packet transmission).
 
-**分离设计的优势**：
+**Advantages of the separation design**:
 
-**表 1-1 控制流与数据流分离的技术优势**：
+**Table 1-1 Technical Advantages of Separating Control and Data Flows**:
 
-| **优势维度** | **具体表现**                     | **技术价值**             |
+| **Advantage Dimension** | **Specific Manifestation** | **Technical Value** |
 | ------------ | -------------------------------- | ------------------------ |
-| **性能优化** | NameNode 不参与数据传输          | 避免元数据服务器成为瓶颈 |
-| **可扩展性** | 数据传输能力随 DataNode 线性扩展 | 支持大规模并发访问       |
-| **容错性**   | 控制流失败不影响已传输的数据     | 提高系统整体可用性       |
-| **网络优化** | 数据可直接在最优路径上传输       | 减少网络跳数和延迟       |
+| **Performance optimization** | NameNode does not participate in data transfer | Prevents the metadata server from becoming a bottleneck |
+| **Scalability** | Data transfer capacity scales linearly with the number of DataNodes | Supports large-scale concurrent access |
+| **Fault tolerance** | Control flow failures do not affect data already transferred | Improves overall system availability |
+| **Network optimization** | Data can be transferred directly along optimal paths | Reduces network hops and latency |
 
-### 1.3 读写流程的一致性模型
+### 1.3 Consistency Model of Read and Write Workflows
 
-HDFS 在读写流程中实现了**强一致性**的元数据操作和**最终一致性**的数据副本同步[2]：
+HDFS implements **strong consistency** for metadata operations and **eventual consistency** for data replica synchronization during read and write workflows[2]:
 
-**元数据一致性**：
+**Metadata consistency**:
 
-- 所有对文件系统命名空间的操作都通过 NameNode 串行化执行
-- 采用写锁机制保证元数据操作的强一致性
-- 文件属性、权限等信息的变更对所有客户端立即可见
+- All operations on the file system namespace are serialized through the NameNode.
+- Write locks ensure strong consistency of metadata operations.
+- Changes to file attributes, permissions, and related information are immediately visible to all clients.
 
-**数据一致性**：
+**Data consistency**:
 
-- 采用**单写者模型**：同一时间只允许一个客户端写入文件
-- 实现**写后读一致性**：文件关闭后，所有客户端都能看到完整数据
-- 副本间通过异步复制达到最终一致性
+- Adopt the **single-writer model**: Only one client may write to a file at any given time.
+- Implement **read-after-write consistency**: Once a file is closed, all clients can observe its complete data.
+- Replicas achieve eventual consistency through asynchronous replication.
 
 ### 1.4 文件拆分成 Block 的机制
 
