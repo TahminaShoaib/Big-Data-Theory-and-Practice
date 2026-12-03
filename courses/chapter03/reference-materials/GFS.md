@@ -1120,172 +1120,172 @@ Data corruption is a common problem in large-scale distributed systems:
 
 ---
 
-## 7. 故障处理与系统可靠性
+## 7. Failure Handling and System Reliability
 
-本章聚焦于 GFS 的故障处理机制和可靠性保障策略，这是分布式系统设计的核心挑战之一。我们将系统性地分析各类故障模型、故障检测机制、自动恢复策略，以及 Master 和 ChunkServer 的容错设计。通过深入理解 GFS 的故障处理哲学，读者将掌握如何在"故障是常态"的分布式环境中构建高可用系统，以及如何平衡系统复杂度与可靠性要求。
+This chapter focuses on GFS failure handling mechanisms and reliability assurance strategies, addressing one of the core challenges of distributed system design. We systematically analyze various failure models, failure detection mechanisms, automatic recovery strategies, and the fault-tolerant design of the Master and ChunkServers. Through an in-depth understanding of the GFS failure handling philosophy, readers will learn how to build highly available systems in distributed environments where "failures are the norm," and how to balance system complexity with reliability requirements.
 
-### 7.1 故障模型与分类
+### 7.1 Failure Models and Classification
 
-#### 7.1.1 故障分类体系
+#### 7.1.1 Failure Classification Framework
 
-在大规模分布式系统中，故障是常态而非异常。GFS 需要应对各种类型的故障，系统化的分类有助于设计针对性的检测和恢复机制。
+In large-scale distributed systems, failures are the norm rather than the exception. GFS must handle various types of failures, and systematic classification helps in designing targeted detection and recovery mechanisms.
 
-**GFS 故障分类**：
+**GFS failure classification**:
 
-**硬件故障**：
+**Hardware failures**:
 
-- 节点级故障：服务器宕机、内存故障、CPU 故障
-- 存储故障：磁盘损坏、磁盘坏道、存储控制器故障
-- 网络故障：网卡故障、交换机故障、网络分区
+- Node-level failures: Server crashes, memory failures, and CPU failures.
+- Storage failures: Disk damage, bad disk sectors, and storage controller failures.
+- Network failures: Network interface card failures, switch failures, and network partitions.
 
-**软件故障**：
+**Software failures**:
 
-- 进程崩溃、内存泄漏、死锁、配置错误
+- Process crashes, memory leaks, deadlocks, and configuration errors.
 
-**数据故障**：
+**Data failures**:
 
-- 数据损坏、元数据不一致、副本不同步
+- Data corruption, metadata inconsistencies, and out-of-sync replicas.
 
-**环境故障**：
+**Environmental failures**:
 
-- 电力中断、机房故障、人为错误
+- Power outages, server room failures, and human errors.
 
-#### 7.1.2 故障影响评估
+#### 7.1.2 Failure Impact Assessment
 
-不同故障对系统的影响程度不同，GFS 根据故障的影响范围和恢复难度制定相应的处理策略：
+Different failures affect the system to varying degrees. GFS establishes appropriate handling strategies according to the scope of impact and the difficulty of recovery:
 
-- **磁盘故障**：影响单个 ChunkServer，检测和恢复都较快，是设计的重点
-- **服务器宕机**：影响单个 ChunkServer，通过副本机制快速恢复
-- **网络分区**：可能影响多个节点，需要特殊的分区处理策略
-- **Master 故障**：影响整个系统，需要高可用架构保证快速切换
+- **Disk failure**: Affects a single ChunkServer, with relatively rapid detection and recovery, and is a key design consideration.
+- **Server crash**: Affects a single ChunkServer; rapid recovery is achieved through replication.
+- **Network partition**: May affect multiple nodes and requires specialized partition-handling strategies.
+- **Master failure**: Affects the entire system and requires a high-availability architecture to ensure rapid failover.
 
-### 7.2 故障检测机制
+### 7.2 Failure Detection Mechanisms
 
-#### 7.2.1 心跳机制
+#### 7.2.1 Heartbeat Mechanism
 
-心跳机制是 GFS 故障检测的核心，通过定期的心跳消息监控系统中各个组件的健康状态。
+The heartbeat mechanism is central to GFS failure detection, using periodic heartbeat messages to monitor the health of individual system components.
 
-**心跳设计原理**：
+**Heartbeat design principles**:
 
-- **ChunkServer 心跳**：每 3 秒向 Master 发送心跳，包含节点状态和 chunk 信息
-- **Master 监控**：通过心跳超时检测 ChunkServer 故障
-- **误判控制**：连续多次心跳失败才判定为故障，避免网络抖动造成的误判
+- **ChunkServer heartbeats**: Send a heartbeat to the Master every 3 seconds, containing node status and chunk information.
+- **Master monitoring**: Detect ChunkServer failures through heartbeat timeouts.
+- **False-positive control**: Declare a failure only after multiple consecutive heartbeat failures, avoiding false positives caused by network fluctuations.
 
-**心跳消息内容**：
+**Heartbeat message contents**:
 
-- 节点基本信息（ID、类型、时间戳）
-- 资源使用状态（CPU、内存、磁盘、网络）
-- Chunk 状态信息（ID、版本、校验和、健康状态）
-- 错误和异常信息
+- Basic node information (ID, type, timestamp).
+- Resource utilization status (CPU, memory, disk, network).
+- Chunk status information (ID, version, checksum, health status).
+- Error and exception information.
 
-#### 7.2.2 数据完整性检测
+#### 7.2.2 Data Integrity Detection
 
-**校验和机制**：
+**Checksum mechanism**:
 
-- **实时检测**：每次数据读写时验证校验和
-- **定期扫描**：后台定期扫描所有数据，验证完整性
-- **错误处理**：发现错误时从其他副本读取并触发修复
+- **Real-time detection**: Verify checksums during every data read and write.
+- **Periodic scanning**: Periodically scan all data in the background to verify integrity.
+- **Error handling**: When an error is detected, read from another replica and initiate repair.
 
-### 7.3 故障恢复策略
+### 7.3 Failure Recovery Strategies
 
-#### 7.3.1 副本恢复机制
+#### 7.3.1 Replica Recovery Mechanism
 
-**恢复目标**：
+**Recovery objectives**:
 
-- 快速恢复：最小化数据不可用时间
-- 资源优化：合理利用网络和存储资源
-- 优先级管理：优先恢复重要数据
+- Rapid recovery: Minimize data unavailability time.
+- Resource optimization: Make efficient use of network and storage resources.
+- Priority management: Prioritize the recovery of important data.
 
-**恢复流程**：
+**Recovery workflow**:
 
-1. **故障检测**：通过心跳超时或数据校验失败检测故障
-2. **影响评估**：统计受影响的 chunk，计算剩余副本数
-3. **执行恢复**：按优先级启动数据复制，更新元数据
+1. **Failure detection**: Detect failures through heartbeat timeouts or failed data integrity checks.
+2. **Impact assessment**: Identify and count affected chunks and calculate the number of remaining replicas.
+3. **Recovery execution**: Initiate data replication according to priority and update metadata.
 
-**优先级策略**：按副本数量确定恢复优先级，副本数越少优先级越高
+**Priority strategy**: Determine recovery priority according to the number of replicas; fewer replicas correspond to higher priority.
 
-#### 7.3.2 Master 故障恢复
+#### 7.3.2 Master Failure Recovery
 
-**高可用架构**：
+**High-availability architecture**:
 
-- **Primary Master**：处理所有客户端请求，维护文件系统元数据
-- **Shadow Master**：实时同步元数据，提供只读服务，故障时快速切换
-- **持久化存储**：操作日志和检查点文件，保证数据持久性
+- **Primary Master**: Process all client requests and maintain file system metadata.
+- **Shadow Master**: Synchronize metadata in real time, provide read-only services, and enable rapid failover in the event of failure.
+- **Persistent storage**: Operation logs and checkpoint files ensure data durability.
 
-**切换流程**：
+**Failover workflow**:
 
-1. **故障检测**：Shadow Master 监控 Primary Master 状态
-2. **切换决策**：确认 Primary Master 不可用且 Shadow Master 状态正常
-3. **状态恢复**：加载检查点，重放操作日志，恢复最新状态
-4. **服务切换**：启动主服务模式，通知所有 ChunkServer
+1. **Failure detection**: The Shadow Master monitors the status of the Primary Master.
+2. **Failover decision**: Confirm that the Primary Master is unavailable and that the Shadow Master is healthy.
+3. **State recovery**: Load the checkpoint, replay the operation log, and restore the latest state.
+4. **Service failover**: Activate primary service mode and notify all ChunkServers.
 
-#### 7.3.3 网络分区处理
+#### 7.3.3 Network Partition Handling
 
-**分区检测**：
+**Partition detection**:
 
-- 监控节点间的心跳连接
-- 构建网络连通性图
-- 识别网络分区和连通分量
+- Monitor heartbeat connections between nodes.
+- Construct a network connectivity graph.
+- Identify network partitions and connected components.
 
-**处理策略**：
+**Handling strategies**:
 
-- **Master 在多数派分区**：继续提供完整服务
-- **Master 在少数派分区**：进入只读模式，拒绝写入
-- **分区恢复后**：同步分区期间的数据变更
+- **Master in the majority partition**: Continue providing full service.
+- **Master in the minority partition**: Enter read-only mode and reject writes.
+- **After partition recovery**: Synchronize data changes made during the partition.
 
-### 7.4 可靠性保证机制
+### 7.4 Reliability Assurance Mechanisms
 
-#### 7.4.1 多层次冗余设计
+#### 7.4.1 Multi-Layer Redundancy Design
 
-**冗余层次**：
+**Redundancy layers**:
 
-- **应用层冗余**：多版本数据管理，跨地域数据复制
-- **系统层冗余**：Master 主备模式，多副本数据存储
-- **硬件层冗余**：多机架部署，冗余网络连接，备用电源
+- **Application-layer redundancy**: Multi-version data management and cross-region data replication.
+- **System-layer redundancy**: Primary-standby Master configuration and multi-replica data storage.
+- **Hardware-layer redundancy**: Multi-rack deployment, redundant network connections, and backup power supplies.
 
-**副本放置策略**：
+**Replica placement strategies**:
 
-- **机架级分布**：不同机架放置副本，避免机架级故障
-- **数据中心级分布**：跨数据中心副本，应对数据中心级故障
-- **地理级分布**：跨地域副本，应对自然灾害
+- **Rack-level distribution**: Place replicas in different racks to withstand rack-level failures.
+- **Data-center-level distribution**: Replicate across data centers to withstand data-center-level failures.
+- **Geographic distribution**: Replicate across regions to withstand natural disasters.
 
-#### 7.4.2 故障隔离机制
+#### 7.4.2 Fault Isolation Mechanisms
 
-**隔离原则**：
+**Isolation principles**:
 
-- **物理隔离**：机架级隔离、电源隔离、网络隔离
-- **逻辑隔离**：进程隔离、资源隔离、网络隔离
-- **服务隔离**：服务分层、功能分离、租户隔离
+- **Physical isolation**: Rack-level isolation, power supply isolation, and network isolation.
+- **Logical isolation**: Process isolation, resource isolation, and network isolation.
+- **Service isolation**: Service layering, functional separation, and tenant isolation.
 
-**隔离效果**：
+**Isolation benefits**:
 
-- 防止故障扩散，将故障影响限制在最小范围
-- 提高系统整体的可用性和稳定性
+- Prevent failure propagation and minimize the scope of failure impact.
+- Improve overall system availability and stability.
 
-#### 7.4.3 自动化运维
+#### 7.4.3 Automated Operations and Maintenance
 
-**运维体系**：
+**Operations and maintenance framework**:
 
-- **监控系统**：实时性能监控、异常检测告警、趋势分析预测
-- **决策系统**：故障诊断分析、恢复策略选择、资源调度优化
-- **执行系统**：自动故障恢复、资源动态调整、配置自动更新
+- **Monitoring system**: Real-time performance monitoring, anomaly detection and alerting, and trend analysis and forecasting.
+- **Decision-making system**: Failure diagnosis and analysis, recovery strategy selection, and resource scheduling optimization.
+- **Execution system**: Automatic failure recovery, dynamic resource adjustment, and automatic configuration updates.
 
-**自动化流程**：
+**Automated workflows**:
 
-- **预防性维护**：定期健康检查，预测性故障分析
-- **故障自动恢复**：自动检测、评估、选择策略、执行恢复
-- **性能自动优化**：负载均衡调整、缓存策略优化
+- **Preventive maintenance**: Periodic health checks and predictive failure analysis.
+- **Automatic failure recovery**: Automatically detect failures, assess their impact, select strategies, and execute recovery.
+- **Automatic performance optimization**: Adjust load balancing and optimize caching strategies.
 
-#### 7.4.4 灾难恢复
+#### 7.4.4 Disaster Recovery
 
-**灾难分级**：
+**Disaster classification levels**:
 
-- **L1（单点故障）**：单个节点，< 5 分钟恢复
-- **L2（机架故障）**：单个机架，< 30 分钟恢复
-- **L3（网络分区）**：部分网络，< 2 小时恢复
-- **L4（数据中心故障）**：整个数据中心，< 24 小时恢复
+- **L1 (single-point failure)**: Single node, recovery in < 5 minutes.
+- **L2 (rack failure)**: Single rack, recovery in < 30 minutes.
+- **L3 (network partition)**: Part of the network, recovery in < 2 hours.
+- **L4 (data center failure)**: Entire data center, recovery in < 24 hours.
 
-**恢复流程**：检测确认 → 影响评估 → 应急响应 → 数据恢复 → 服务监控
+**Recovery workflow**: Detection and confirmation → Impact assessment → Emergency response → Data recovery → Service monitoring
 
 ---
 
