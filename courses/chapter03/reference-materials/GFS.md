@@ -535,152 +535,152 @@ Analysis of GFS design trade-offs:
 
 ---
 
-## 5. GFS 关键操作流程
+## 5. Key GFS Operation Workflows
 
-本章将深入剖析 GFS 的核心操作流程，包括读取、写入、追加等关键操作的具体实现机制。我们将详细分析数据流与控制流分离的设计哲学、租约机制的工作原理，以及如何通过流水线处理和网络拓扑感知优化系统性能。通过对操作流程的深入理解，读者将掌握分布式文件系统中复杂操作的协调机制，以及如何在保证数据一致性的同时实现高性能的并发访问。
+This chapter examines the core GFS operation workflows in depth, including the specific implementation mechanisms for key operations such as reading, writing, and appending. We analyze the design philosophy of separating data and control flows, the operating principles of the lease mechanism, and how pipelining and network topology awareness optimize system performance. Through a thorough understanding of these workflows, readers will master the coordination mechanisms for complex operations in distributed file systems and learn how to achieve high-performance concurrent access while ensuring data consistency.
 
-### 5.1 操作流程设计原理
+### 5.1 Operation Workflow Design Principles
 
-#### 5.1.1 设计哲学与核心思想
+#### 5.1.1 Design Philosophy and Core Ideas
 
-**为什么需要复杂的操作流程？**
+**Why are complex operation workflows necessary?**
 
-GFS 的操作流程设计基于以下核心原理：
+GFS operation workflows are designed according to the following core principles:
 
-1. **数据与控制分离**：元数据操作通过 Master，数据传输直接在 Client 和 ChunkServer 间进行
-2. **最小化 Master 负载**：避免 Master 成为数据传输的瓶颈
-3. **网络带宽优化**：减少不必要的网络传输，提高整体吞吐量
-4. **容错性保证**：通过副本机制和租约机制确保数据安全
+1. **Separation of data and control**: Metadata operations pass through the Master, while data transfers occur directly between the Client and ChunkServer.
+2. **Minimizing Master workload**: Prevent the Master from becoming a data transfer bottleneck.
+3. **Network bandwidth optimization**: Reduce unnecessary network transfers and improve overall throughput.
+4. **Fault-tolerance guarantees**: Ensure data safety through replication and lease mechanisms.
 
-**操作流程的设计权衡**：
+**Operation workflow design trade-offs**:
 
-| 设计决策       | 传统方案        | GFS 方案                | 设计优势             |
+| Design Decision | Traditional Approach | GFS Approach | Design Advantages |
 | -------------- | --------------- | ----------------------- | -------------------- |
-| **数据路径**   | 通过中心服务器  | 直接 Client-ChunkServer | 显著减少网络跳数     |
-| **元数据缓存** | 每次请求 Master | 客户端缓存              | 大幅降低 Master 负载 |
-| **副本选择**   | 随机选择        | 网络拓扑感知            | 优化读取性能         |
-| **批量操作**   | 单个请求处理    | 流水线处理              | 大幅提升吞吐量       |
+| **Data path** | Through a central server | Direct Client-ChunkServer communication | Significantly reduces network hops |
+| **Metadata caching** | Request the Master every time | Client-side caching | Substantially reduces Master workload |
+| **Replica selection** | Random selection | Network topology awareness | Optimizes read performance |
+| **Batch operations** | Individual request processing | Pipelined processing | Substantially improves throughput |
 
-#### 5.1.2 操作流程分类与特征
+#### 5.1.2 Operation Classification and Characteristics
 
-**GFS 操作类型分析**：
+**Analysis of GFS operation types**:
 
 ```bash
-操作分类体系：
-├── 元数据操作（通过 Master）
-│   ├── 文件/目录创建、删除、重命名
-│   ├── 权限管理和访问控制
-│   └── 命名空间操作
-├── 数据读取操作（Client-ChunkServer）
-│   ├── 顺序读取（优化场景）
-│   ├── 随机读取（支持场景）
-│   └── 大块读取（典型场景）
-└── 数据写入操作（复杂协调）
-    ├── 覆盖写入（较少使用）
-    ├── 追加写入（主要场景）
-    └── 并发写入（特殊处理）
+Operation classification:
+├── Metadata operations (through the Master)
+│   ├── File/directory creation, deletion, and renaming
+│   ├── Permission management and access control
+│   └── Namespace operations
+├── Data read operations (Client-ChunkServer)
+│   ├── Sequential reads (optimized scenario)
+│   ├── Random reads (supported scenario)
+│   └── Large-block reads (typical scenario)
+└── Data write operations (complex coordination)
+    ├── Overwrite operations (less frequently used)
+    ├── Append operations (primary scenario)
+    └── Concurrent writes (special handling)
 ```
 
-### 5.2 文件读取流程深入分析
+### 5.2 In-Depth Analysis of the File Reading Workflow
 
-#### 5.2.1 读取流程详细解析
+#### 5.2.1 Detailed Analysis of the Reading Workflow
 
-**基本读取流程**：
+**Basic reading workflow**:
 
-**阶段 1: 元数据获取**：
+**Phase 1: Metadata retrieval**:
 
-- 客户端向 Master 请求文件的 chunk 位置信息
-- Master 返回 chunk 标识和所有副本的位置
+- The client requests the file's chunk location information from the Master.
+- The Master returns the chunk identifier and the locations of all replicas.
 
-**阶段 2: 副本选择与数据读取**：
+**Phase 2: Replica selection and data reading**:
 
-- 客户端选择最近的副本进行数据读取
-- ChunkServer 返回数据和校验和信息
+- The client selects the nearest replica from which to read data.
+- The ChunkServer returns the data and checksum information.
 
-**阶段 3: 数据验证与缓存**：
+**Phase 3: Data verification and caching**:
 
-- 客户端验证数据完整性
-- 缓存元数据信息以提高后续访问效率
+- The client verifies data integrity.
+- Cache metadata information to improve subsequent access efficiency.
 
-**核心设计要点**：
+**Key design considerations**:
 
-1. **元数据请求**：客户端根据文件偏移量计算所需的 chunk，向 Master 请求位置信息
+1. **Metadata request**: The client calculates the required chunk from the file offset and requests its location information from the Master.
 
-2. **副本选择策略**：
+2. **Replica selection strategies**:
 
-   - **网络距离优先**：选择同机架或同数据中心的副本
-   - **负载均衡**：在多个可用副本中选择负载较低的节点
-   - **容错处理**：副本不可用时自动切换到其他副本
+   - **Network distance priority**: Select a replica in the same rack or data center.
+   - **Load balancing**: Select a node with a lower workload among available replicas.
+   - **Fault-tolerant handling**: Automatically switch to another replica when a replica becomes unavailable.
 
-3. **数据传输优化**：
-   - **范围读取**：支持读取文件的特定部分
-   - **校验和验证**：确保数据传输的完整性
-   - **连接复用**：减少网络连接建立的开销
+3. **Data transfer optimization**:
+   - **Range reads**: Support reading specific portions of a file.
+   - **Checksum verification**: Ensure data transfer integrity.
+   - **Connection reuse**: Reduce the overhead of establishing network connections.
 
-#### 5.2.2 读取性能优化策略
+#### 5.2.2 Read Performance Optimization Strategies
 
-**缓存机制设计**：
+**Cache mechanism design**:
 
-| 缓存类型       | 缓存内容         | 生存时间     | 命中率 | 性能提升         |
+| Cache Type | Cached Content | Lifetime | Hit Rate | Performance Improvement |
 | -------------- | ---------------- | ------------ | ------ | ---------------- |
-| **元数据缓存** | chunk 位置信息   | 5-10 分钟    | 95%+   | 减少 Master 负载 |
-| **连接池缓存** | ChunkServer 连接 | 连接空闲时间 | 80%+   | 减少连接建立开销 |
-| **预读缓存**   | 后续 chunk 数据  | 应用相关     | 60-80% | 提升顺序读性能   |
+| **Metadata cache** | Chunk location information | 5-10 minutes | 95%+ | Reduces Master workload |
+| **Connection pool cache** | ChunkServer connections | Connection idle time | 80%+ | Reduces connection establishment overhead |
+| **Read-ahead cache** | Subsequent chunk data | Application-dependent | 60-80% | Improves sequential read performance |
 
-**预读策略实现**：
+**Implementation of read-ahead strategies**:
 
-1. **预读管理器组件**：
+1. **Read-ahead manager components**:
 
-   - **预取大小配置**: 默认 64MB，可根据应用特性调整
-   - **预取队列**: 管理待预取的 chunk 请求
-   - **模式检测**: 识别顺序读取模式
+   - **Prefetch size configuration**: 64MB by default, adjustable according to application characteristics.
+   - **Prefetch queue**: Manage chunk requests awaiting prefetching.
+   - **Pattern detection**: Identify sequential read patterns.
 
-2. **预读决策逻辑**：
-   - **顺序读检测**:
-     - 分析当前读取偏移量和历史读取模式
-     - 判断是否为连续的顺序访问
-   - **预取条件判断**:
-     - 计算下一个 chunk 索引位置
-     - 检查目标 chunk 是否已在缓存中
-     - 满足条件时触发预取操作
-   - **异步预取执行**:
-     - 创建独立线程执行预取任务
-     - 避免阻塞当前读取操作
-     - 并行获取后续 chunk 数据
+2. **Read-ahead decision logic**:
+   - **Sequential read detection**:
+     - Analyze the current read offset and historical read patterns.
+     - Determine whether access is contiguous and sequential.
+   - **Prefetch condition evaluation**:
+     - Calculate the index of the next chunk.
+     - Check whether the target chunk is already cached.
+     - Trigger prefetching when the conditions are satisfied.
+   - **Asynchronous prefetch execution**:
+     - Create a separate thread to execute prefetch tasks.
+     - Avoid blocking the current read operation.
+     - Retrieve subsequent chunk data in parallel.
 
-#### 5.2.3 错误处理与重试机制
+#### 5.2.3 Error Handling and Retry Mechanisms
 
-**错误类型与处理策略**：
+**Error types and handling strategies**:
 
-| 错误类型             | 发生概率 | 处理策略       | 重试次数 | 影响范围           |
+| Error Type | Probability of Occurrence | Handling Strategy | Retry Count | Scope of Impact |
 | -------------------- | -------- | -------------- | -------- | ------------------ |
-| **网络超时**         | 5-10%    | 切换副本       | 3 次     | 单次读取           |
-| **校验和错误**       | <1%      | 尝试其他副本   | 所有副本 | 单个 chunk         |
-| **ChunkServer 故障** | 1-2%     | 从副本读取     | 自动切换 | 该服务器所有 chunk |
-| **Master 不可达**    | <0.1%    | 使用缓存元数据 | 等待恢复 | 新文件访问         |
+| **Network timeout** | 5-10% | Switch replicas | 3 attempts | Individual read |
+| **Checksum error** | <1% | Try other replicas | All replicas | Individual chunk |
+| **ChunkServer failure** | 1-2% | Read from a replica | Automatic switching | All chunks on that server |
+| **Master unreachable** | <0.1% | Use cached metadata | Wait for recovery | Access to new files |
 
-**重试算法实现**：
+**Retry algorithm implementation**:
 
-1. **重试机制配置**：
+1. **Retry mechanism configuration**:
 
-   - **最大重试次数**: 默认 3 次，可根据应用需求调整
-   - **退避策略**: 指数退避（2^attempt 秒）
-   - **错误类型**: 网络错误、校验和错误、Master 不可用
+   - **Maximum retry count**: 3 attempts by default, adjustable according to application requirements.
+   - **Backoff strategy**: Exponential backoff (2^attempt seconds).
+   - **Error types**: Network errors, checksum errors, and Master unavailability.
 
-2. **重试流程步骤**：
-   - **获取 chunk 位置信息**:
-     - 向 Master 请求文件偏移量对应的 chunk 位置
-     - 获取所有副本的网络地址列表
-   - **副本轮询读取**:
-     - 按优先级顺序尝试各个副本
-     - 对每个副本执行数据读取操作
-     - 验证返回数据的校验和完整性
-   - **错误处理与重试**:
-     - 记录失败副本的错误信息
-     - 所有副本失败时进入指数退避等待
-     - Master 不可用时尝试使用本地缓存
-   - **最终失败处理**:
-     - 超过最大重试次数后抛出读取失败异常
+2. **Retry workflow steps**:
+   - **Retrieve chunk location information**:
+     - Request the chunk location corresponding to the file offset from the Master.
+     - Retrieve the list of network addresses for all replicas.
+   - **Iterative replica reads**:
+     - Attempt each replica in priority order.
+     - Perform a data read operation on each replica.
+     - Verify the checksum integrity of the returned data.
+   - **Error handling and retries**:
+     - Record error information for failed replicas.
+     - Enter an exponential backoff waiting period when all replicas fail.
+     - Attempt to use the local cache when the Master is unavailable.
+   - **Final failure handling**:
+     - Raise a read failure exception after exceeding the maximum retry count.
 
 ### 5.3 文件写入流程深入分析
 
