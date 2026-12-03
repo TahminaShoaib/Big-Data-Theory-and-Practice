@@ -703,86 +703,86 @@ sequenceDiagram
     NN-->>Client: Write completion acknowledgment
 ```
 
-#### 3.2.1 文件创建阶段
+#### 3.2.1 File Creation Stage
 
-**步骤 1：客户端发起文件创建请求**:
+**Step 1: The client initiates a file creation request**:
 
 ```java
-// 客户端创建文件
+// Client creates a file
 FileSystem fs = FileSystem.get(conf);
 Path filePath = new Path("/user/output/result.txt");
 FSDataOutputStream out = fs.create(filePath, true);  // overwrite=true
 ```
 
-**步骤 2：NameNode 创建文件元数据**:
+**Step 2: The NameNode creates file metadata**:
 
-NameNode 执行以下原子操作：
+The NameNode performs the following atomic operations:
 
-1. **权限验证**：检查客户端在父目录的写入权限
-2. **命名空间检查**：确认文件不存在（或允许覆盖）
-3. **配额检查**：验证用户/目录配额是否超限
-4. **元数据创建**：在内存中创建文件 inode 对象
+1. **Permission verification**: Check the client's write permission for the parent directory.
+2. **Namespace check**: Confirm that the file does not exist (or that overwriting is permitted).
+3. **Quota check**: Verify whether user/directory quotas have been exceeded.
+4. **Metadata creation**: Create the file's inode object in memory.
 
-**文件元数据结构**：
+**File metadata structure**:
 
 ```java
 public class INodeFile {
-    private long id;                    // 文件唯一标识
-    private String name;                // 文件名
-       private PermissionStatus permission; // 权限信息
-    private long modificationTime;      // 修改时间
-    private long accessTime;            // 访问时间
-    private BlockInfo[] blocks;         // 块信息数组
-    private long header;                // 文件头信息
-    private boolean underConstruction;  // 是否正在写入
+    private long id;                    // Unique file identifier
+    private String name;                // File name
+       private PermissionStatus permission; // Permission information
+    private long modificationTime;      // Modification time
+    private long accessTime;            // Access time
+    private BlockInfo[] blocks;         // Array of block information
+    private long header;                // File header information
+    private boolean underConstruction;  // Whether the file is under construction
 }
 ```
 
-**步骤 3：文件租约机制**:
+**Step 3: File lease mechanism**:
 
-HDFS 通过**租约（Lease）**机制[2]确保单写者模型：
+HDFS ensures the single-writer model through the **lease (Lease)** mechanism[2]:
 
 ```java
-// 租约管理器
+// Lease manager
 public class LeaseManager {
-    private Map<String, Lease> leases;  // 文件路径到租约的映射
-    private long softLimit = 60 * 1000;  // 软限制：60秒（1分钟）
-    private long hardLimit = 3600 * 1000; // 硬限制：1小时
-    // 建议续约频率：约每 30 秒，确保在软限制前续期
+    private Map<String, Lease> leases;  // Mapping from file paths to leases
+    private long softLimit = 60 * 1000;  // Soft limit: 60 seconds (1 minute)
+    private long hardLimit = 3600 * 1000; // Hard limit: 1 hour
+    // Recommended renewal frequency: approximately every 30 seconds, ensuring renewal before the soft limit
 
     public Lease acquireLease(String holder, String path) {
-        // 检查是否已有其他客户端持有租约
+        // Check whether another client already holds the lease
         if (leases.containsKey(path)) {
             Lease existing = leases.get(path);
             if (!existing.getHolder().equals(holder)) {
                 throw new AlreadyBeingCreatedException();
             }
         }
-        // 创建新租约
+        // Create a new lease
         return new Lease(holder, path);
     }
 }
 ```
 
-#### 3.2.2 数据块分配阶段
+#### 3.2.2 Data Block Allocation Stage
 
-**步骤 1：块分配策略**:
+**Step 1: Block allocation strategy**:
 
-当客户端写入数据达到块大小时，NameNode 为新块选择存储位置：
+When the amount of data written by the client reaches the block size, the NameNode selects storage locations for a new block:
 
-**表 3-1 HDFS 块放置策略[1]**:
+**Table 3-1 HDFS Block Placement Strategy[1]**:
 
-| **策略层级** | **具体规则**                   | **设计目标**   |
+| **Strategy Level** | **Specific Rule** | **Design Objective** |
 | ------------ | ------------------------------ | -------------- |
-| **机架级**   | 第一个副本在本地机架           | 减少网络传输   |
-| **机架级**   | 第二个副本在不同机架           | 提高容错能力   |
-| **节点级**   | 第三个副本在第二机架的其他节点 | 平衡负载和容错 |
-| **负载均衡** | 优先选择磁盘空间充足的节点     | 避免热点问题   |
+| **Rack level** | Place the first replica in the local rack | Reduce network transmission |
+| **Rack level** | Place the second replica in a different rack | Improve fault tolerance |
+| **Node level** | Place the third replica on another node in the second rack | Balance load and fault tolerance |
+| **Load balancing** | Prioritize nodes with sufficient disk space | Avoid hotspots |
 
-**步骤 2：目标 DataNode 选择算法**:
+**Step 2: Target DataNode selection algorithm**:
 
 ```java
-// 块放置选择算法
+// Block placement selection algorithm
 public DatanodeStorageInfo[] chooseTarget(int numOfReplicas,
                                            DatanodeStorageInfo writer,
                                            List<DatanodeStorageInfo> chosen,
@@ -790,26 +790,26 @@ public DatanodeStorageInfo[] chooseTarget(int numOfReplicas,
                                            Set<Node> excludedNodes,
                                            long blocksize) {
 
-    // 步骤1：选择本地机架的节点
+    // Step 1: Select a node in the local rack
     DatanodeStorageInfo localNode = chooseLocalNode(writer, excludedNodes, blocksize);
 
-    // 步骤2：选择远程机架的节点
+    // Step 2: Select a node in a remote rack
     DatanodeStorageInfo remoteNode1 = chooseRemoteNode(localNode, excludedNodes, blocksize);
 
-    // 步骤3：选择第二个远程机架的节点
+    // Step 3: Select a node in the second remote rack
     DatanodeStorageInfo remoteNode2 = chooseSecondRemoteNode(localNode, remoteNode1, excludedNodes, blocksize);
 
     return new DatanodeStorageInfo[]{localNode, remoteNode1, remoteNode2};
 }
 ```
 
-**步骤 3：块信息返回**:
+**Step 3: Return of block information**:
 
-NameNode 返回 `LocatedBlock` 对象，包含：
+The NameNode returns a `LocatedBlock` object containing:
 
-- 新分配的块 ID 和生成戳
-- 目标 DataNode 列表（按管道顺序排列）
-- 块访问令牌（用于安全验证）
+- Newly allocated block ID and generation stamp.
+- List of target DataNodes (ordered according to the pipeline).
+- Block access token (for security verification).
 
 #### 3.2.3 数据管道建立阶段
 
