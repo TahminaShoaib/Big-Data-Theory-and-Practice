@@ -1313,175 +1313,175 @@ Distributed roll call = Distributed failure detection:
 
 ---
 
-## 5. 分布式系统核心理论
+## 5. Core Theories of Distributed Systems
 
-**章节导言**：
+**Chapter introduction**:
 
-在了解了分布式系统面临的核心挑战后，我们需要学习指导分布式系统设计的核心理论。这些理论不仅帮助我们理解分布式系统的本质约束，更为我们在实际设计中做出合理的权衡提供了理论依据。
+Having examined the core challenges facing distributed systems, we now need to study the fundamental theories that guide distributed system design. These theories not only help us understand the intrinsic constraints of distributed systems but also provide a theoretical basis for making appropriate trade-offs in practical design.
 
-**学习目标**：
+**Learning objectives**:
 
-- 深入理解 CAP 定理的内涵和实际意义
-- 掌握 BASE 理论作为 ACID 的替代方案
-- 了解各种一致性模型及其适用场景
-- 建立分布式系统设计的理论基础
+- Develop an in-depth understanding of the implications and practical significance of the CAP theorem.
+- Master BASE theory as an alternative to ACID.
+- Understand various consistency models and their applicable scenarios.
+- Establish a theoretical foundation for distributed system design.
 
-**内容概览**：
+**Content overview**:
 
-- 4.1 CAP 定理：一致性、可用性、分区容错性的权衡
-- 4.2 BASE 理论：基本可用、软状态、最终一致性
-- 4.3 一致性模型：从强一致性到最终一致性的层次
+- 4.1 CAP theorem: Trade-offs among consistency, availability, and partition tolerance.
+- 4.2 BASE theory: Basically available, soft state, and eventual consistency.
+- 4.3 Consistency models: The hierarchy from strong consistency to eventual consistency.
 
-**理论间的关系**：
+**Relationships among the theories**:
 
-- CAP 定理揭示了分布式系统的根本约束
-- BASE 理论提供了在 CAP 约束下的实用设计方法
-- 一致性模型细化了一致性的不同层次和实现方式
+- The CAP theorem reveals the fundamental constraints of distributed systems.
+- BASE theory provides practical design approaches under CAP constraints.
+- Consistency models distinguish different levels of consistency and their implementation methods.
 
-### 5.1 CAP 定理
+### 5.1 CAP Theorem
 
-**CAP 定理**（也称为 **Brewer 定理**）是分布式系统设计的基础理论，由加州大学伯克利分校的 **Eric Brewer** 教授在 2000 年提出 [3]，后由 Seth Gilbert 和 Nancy Lynch 在 2002 年给出了严格的数学证明。
+The **CAP theorem** (also known as **Brewer's theorem**) is a foundational theory of distributed system design. It was proposed by Professor **Eric Brewer** of the University of California, Berkeley, in 2000 [3], and subsequently given a rigorous mathematical proof by Seth Gilbert and Nancy Lynch in 2002.
 
-该定理指出，在分布式系统中，以下三个特性最多只能同时满足两个：
+The theorem states that a distributed system can simultaneously satisfy at most two of the following three properties:
 
-- **C（Consistency）**：一致性
-- **A（Availability）**：可用性  
-- **P（Partition Tolerance）**：分区容错性
+- **C (Consistency)**: Consistency
+- **A (Availability)**: Availability  
+- **P (Partition Tolerance)**: Partition tolerance
 
-#### 5.1.1 定理概述与生活化理解
+#### 5.1.1 Theorem Overview and Everyday Interpretation
 
-想象一个连锁银行系统，在全国各地都有分行。CAP 定理告诉我们，这个银行系统在设计时面临一个根本性的权衡问题：
+Imagine a chain banking system with branches throughout the country. The CAP theorem tells us that the design of this banking system faces a fundamental trade-off.
 
-**生活化类比**：
+**Everyday analogy**:
 
-- **一致性（Consistency）**：就像要求所有分行的账户余额信息必须完全同步，任何一笔交易后，全国所有分行查询到的余额都必须一致
-- **可用性（Availability）**：就像要求银行 7×24 小时营业，无论何时客户都能正常办理业务
-- **分区容错性（Partition Tolerance）**：就像即使某些城市之间的通信线路中断，各地分行仍能独立为客户提供服务
+- **Consistency**: This is like requiring account balance information across all branches to be fully synchronized. After any transaction, the balance retrieved at every branch nationwide must be identical.
+- **Availability**: This is like requiring the bank to operate 24 hours a day, 7 days a week, so that customers can conduct transactions normally at any time.
+- **Partition tolerance**: This is like requiring branches in different locations to continue serving customers independently even if communication links between certain cities are interrupted.
 
-**核心矛盾**：当网络出现故障（比如北京和上海之间的通信中断）时，银行系统必须在以下两种策略中选择一种：
+**Fundamental conflict**: When a network failure occurs (for example, communication between Beijing and Shanghai is interrupted), the banking system must choose one of the following two strategies:
 
-1. **保证一致性，牺牲可用性**：暂停所有服务，直到网络恢复，确保数据完全一致
-2. **保证可用性，牺牲一致性**：继续提供服务，但可能出现数据不一致的情况
+1. **Guarantee consistency at the expense of availability**: Suspend all services until the network is restored, ensuring that the data remains fully consistent.
+2. **Guarantee availability at the expense of consistency**: Continue providing services, but accept the possibility of data inconsistency.
 
-##### 5.1.1.1 CAP 三角形图示
-
-```text
-                    C (一致性)
-                   /           \
-                  /  理想状态    \
-                 /   (不可能)     \
-                /                 \
-               /                   \
-              /                     \
-             /                       \
-            /                         \
-           /                           \
-          /                             \
-         /                               \
-        /                                 \
-       /                                   \
-      /                                     \
-     /                                       \
-    /                                         \
-   /                                           \
-  /                                             \
- /                                               \
-P (分区容错性) ————————————————————————————————— A (可用性)
-```
-
-**实际选择：**
-- **CP 系统**：银行核心系统（一致性 + 分区容错性）
-- **AP 系统**：社交媒体（可用性 + 分区容错性）  
-- **CA 系统**：单机数据库（一致性 + 可用性，无分区）
-
-##### 5.1.1.2 网络分区场景图示
+##### 5.1.1.1 CAP Triangle Illustration
 
 ```text
-【正常情况 - 理想的 CAP】
-节点A ←———————→ 节点B ←————————→ 节点C
- ↑                                ↑
- └————————— 数据同步 ——————————————┘
-状态：C✅ A✅ P✅（无分区发生）
-
-【网络分区发生 - 必须选择】
-节点 A ←——————→ 节点 B     ❌     节点 C
- ↑              ↑                 ↑
- └—————同步——————┘              独立运行
+                    C (Consistency)
+                   /               \
+                  /   Ideal state   \
+                 /    (impossible)   \
+                /                     \
+               /                       \
+              /                         \
+             /                           \
+            /                             \
+           /                               \
+          /                                 \
+         /                                   \
+        /                                     \
+       /                                       \
+      /                                         \
+     /                                           \
+    /                                             \
+   /                                               \
+  /                                                 \
+ /                                                   \
+P (Partition Tolerance) ——————————————————————— A (Availability)
 ```
 
-**选择1 - CP 策略（牺牲可用性）：**
-- 节点 A: 停止服务 ❌
-- 节点 B: 停止服务 ❌  
-- 节点 C: 停止服务 ❌
-- 结果：数据一致 ✅，但服务不可用 ❌
+**Practical choices:**
+- **CP systems**: Core banking systems (consistency + partition tolerance)
+- **AP systems**: Social media (availability + partition tolerance)  
+- **CA systems**: Single-machine databases (consistency + availability, no partitions)
 
-**选择2 - AP 策略（牺牲一致性）：**
-- 节点 A: 继续服务 ✅
-- 节点 B: 继续服务 ✅
-- 节点 C: 继续服务 ✅
-- 结果：服务可用 ✅，但数据可能不一致 ❌
+##### 5.1.1.2 Network Partition Scenario Illustration
 
-#### 5.1.2 CAP 三特性的详细解析
+```text
+[Normal conditions — ideal CAP]
+Node A ←———————→ Node B ←————————→ Node C
+ ↑                                    ↑
+ └————————— Data synchronization ——————┘
+Status: C✅ A✅ P✅ (no partition occurs)
 
-##### 5.1.2.1 一致性（Consistency）- 数据的"统一性"
+[Network partition occurs — a choice must be made]
+Node A ←——————→ Node B     ❌     Node C
+ ↑                ↑                  ↑
+ └— Synchronization ┘       Independent operation
+```
 
-**概念理解**：一致性要求分布式系统中的所有节点在同一时刻对同一数据有相同的视图。这就像一个全国连锁超市，无论你在哪个城市的哪家分店，查询同一商品的价格和库存信息都应该完全一致。
+**Choice 1 — CP strategy (sacrificing availability):**
+- Node A: Suspend service ❌
+- Node B: Suspend service ❌  
+- Node C: Suspend service ❌
+- Result: Data is consistent ✅, but service is unavailable ❌
 
-**数学定义**：
-对于分布式系统中的任意数据项 $x$，在任意时刻 $t$，所有节点 $n_i$ 读取到的值必须相同：
+**Choice 2 — AP strategy (sacrificing consistency):**
+- Node A: Continue providing service ✅
+- Node B: Continue providing service ✅
+- Node C: Continue providing service ✅
+- Result: Service is available ✅, but data may be inconsistent ❌
+
+#### 5.1.2 Detailed Analysis of the Three CAP Properties
+
+##### 5.1.2.1 Consistency — Uniformity of Data
+
+**Conceptual understanding**: Consistency requires all nodes in a distributed system to have the same view of the same data at a given time. This resembles a nationwide supermarket chain: regardless of the city or branch you visit, the price and inventory information retrieved for the same product should be identical.
+
+**Mathematical definition**:
+For any data item $x$ in a distributed system, at any time $t$, the values read by all nodes $n_i$ must be identical:
 
 $$\forall t, \forall n_i, n_j \in N: \mathrm{read}(x, n_i, t) = \mathrm{read}(x, n_j, t)$$
 
-**实际挑战**：要实现强一致性，系统需要在每次数据更新时等待所有节点确认，这会增加延迟并可能影响系统性能。
+**Practical challenge**: To achieve strong consistency, the system must wait for acknowledgment from all nodes whenever data is updated. This increases latency and may affect system performance.
 
-##### 5.1.2.2 可用性（Availability）- 服务的"随时性"
+##### 5.1.2.2 Availability — Continuous Access to Services
 
-**概念理解**：可用性要求系统能够持续提供服务，即使在部分组件故障的情况下。这就像医院的急诊科，必须 24 小时不间断地为患者提供医疗服务，不能因为某个医生请假就停止接诊。
+**Conceptual understanding**: Availability requires the system to continue providing services even when some components fail. This resembles a hospital emergency department, which must provide uninterrupted medical services to patients 24 hours a day and cannot stop admitting patients simply because a physician is on leave.
 
-**数学定义**：
-系统在任意时刻都能响应客户端请求，可用性定义为：
+**Mathematical definition**:
+The system can respond to client requests at any time. Availability is defined as:
 
-$$Availability = \frac{\text{成功响应的请求数}}{\text{总请求数}} \geq \theta$$
+$$Availability = \frac{\text{Number of successfully answered requests}}{\text{Total number of requests}} \geq \theta$$
 
-其中 $\theta \in (0,1]$ 是可接受的可用性阈值。
+where $\theta \in (0,1]$ is the acceptable availability threshold.
 
-**实际挑战**：高可用性通常需要冗余设计和快速故障转移机制，但这可能与强一致性要求产生冲突。
+**Practical challenge**: High availability generally requires redundant design and rapid failover mechanisms, but these may conflict with strong consistency requirements.
 
-##### 5.1.2.3 分区容错性（Partition Tolerance）- 网络的"容错性"
+##### 5.1.2.3 Partition Tolerance — Resilience to Network Failures
 
-**概念理解**：分区容错性要求系统在网络分区（即部分节点间无法通信）发生时仍能继续运行。这就像即使某些城市之间的电话线路中断，各地的银行分行仍应该能够独立处理本地客户的业务。
+**Conceptual understanding**: Partition tolerance requires a system to continue operating when a network partition occurs (that is, when some nodes cannot communicate with one another). This resembles a situation in which telephone lines between certain cities are interrupted, but bank branches in each location should still be able to handle transactions for local customers independently.
 
-**数学定义**：
-当网络分区发生时，系统仍能继续运行。设 $P$ 为分区事件，系统必须满足：
+**Mathematical definition**:
+When a network partition occurs, the system must continue operating. Let $P$ denote a partition event. The system must satisfy:
 
 $$P \text{ occurs} \Rightarrow \text{System continues to operate}$$
 
-**实际挑战**：在现实的分布式环境中，网络分区是不可避免的，因此分区容错性通常是必须保证的特性。
+**Practical challenge**: Network partitions are unavoidable in real-world distributed environments. Consequently, partition tolerance is generally an essential property.
 
-#### 5.1.3 CAP 三特性对比总结
+#### 5.1.3 Comparative Summary of the Three CAP Properties
 
-| **特性** | **通俗理解** | **技术要求** | **银行系统场景** |
+| **Property** | **Intuitive Interpretation** | **Technical Requirement** | **Banking System Scenario** |
 |------|------|----------|----------|
-| **一致性<br>(Consistency)** | 所有地方看到的数据都一样 | 数据更新后，任何地方读取都是最新值 | 在北京 ATM 存款后，上海 ATM 立即显示正确余额 |
-| **可用性<br>(Availability)** | 系统随时都能正常使用 | 任何时候用户请求都能得到响应 | 即使部分服务器故障，客户仍能查询余额和转账 |
-| **分区容错<br>(Partition Tolerance)** | 网络断开时系统仍能工作 | 节点间无法通信时，各节点独立提供服务 | 北京-上海专线中断时，两地银行仍能独立处理业务 |
+| **Consistency** | The same data is visible everywhere | After a data update, reads from any location return the latest value | After a deposit at an ATM in Beijing, an ATM in Shanghai immediately displays the correct balance |
+| **Availability** | The system can be used normally at any time | User requests receive responses at any time | Customers can still check balances and transfer funds even when some servers fail |
+| **Partition Tolerance** | The system continues operating when network connections are interrupted | When nodes cannot communicate, each node provides services independently | When the dedicated Beijing–Shanghai communication link is interrupted, banks in both cities can continue processing transactions independently |
 
-#### 5.1.4 CAP 组合策略与实际应用
+#### 5.1.4 CAP Combination Strategies and Practical Applications
 
-**为什么只能"三选二"？**
+**Why can only two of the three properties be selected?**
 
-在现实世界中，网络分区是不可避免的现象。就像城市之间的交通可能因为天气、事故等原因中断一样，分布式系统的节点间通信也会因为网络故障而中断。因此，**分区容错性（P）通常是必须保证的**，这就意味着我们实际上是在**一致性（C）和可用性（A）之间做选择**。
+In the real world, network partitions are unavoidable. Just as transportation between cities may be disrupted by weather, accidents, or other causes, communication between distributed system nodes may be interrupted by network failures. Therefore, **partition tolerance (P) is generally mandatory**, which means that in practice we choose between **consistency (C) and availability (A)**.
 
-| **组合类型** | **保证特性** | **牺牲特性** | **核心思想** | **适用场景** | **典型系统** | **当前版本** |
+| **Combination Type** | **Guaranteed Properties** | **Sacrificed Property** | **Core Idea** | **Suitable Scenarios** | **Representative Systems** | **Current Version** |
 |------------|------------|------------|------------|------------|------------|------------|
-| **CA 系统** | 一致性 + 可用性 | 分区容错性 | 网络稳定环境下的双重保证 | 单数据中心、局域网环境 | 传统关系型数据库（单机） | MySQL 8.0.x |
-| **CP 系统** | 一致性 + 分区容错性 | 可用性 | "宁可不服务，也不能给错误数据" | 金融、库存等强一致性需求 | HBase 2.5.x、MongoDB 7.0.x | - |
-| **AP 系统** | 可用性 + 分区容错性 | 强一致性 | "服务优先，数据最终会一致" | 内容分发、社交网络 | DNS、Cassandra 5.0.x、DynamoDB | - |
+| **CA systems** | Consistency + availability | Partition tolerance | Both guarantees in a stable network environment | Single data center, local area network environments | Traditional relational databases (single-machine) | MySQL 8.0.x |
+| **CP systems** | Consistency + partition tolerance | Availability | "It is preferable to deny service than to return incorrect data" | Finance, inventory, and other scenarios requiring strong consistency | HBase 2.5.x, MongoDB 7.0.x | - |
+| **AP systems** | Availability + partition tolerance | Strong consistency | "Service takes priority; data will eventually become consistent" | Content delivery, social networks | DNS, Cassandra 5.0.x, DynamoDB | - |
 
-**选择原则**：
-- **CA 系统**：适用于网络分区风险极低的环境，一旦出现分区则系统无法工作
-- **CP 系统**：当网络分区发生时停止服务直到恢复，确保数据绝对可靠但可能暂时不可用
-- **AP 系统**：即使网络分区发生仍继续服务，用户体验优先但可能看到过时数据
+**Selection principles**:
+- **CA systems**: Suitable for environments with an extremely low risk of network partitions; if a partition occurs, the system can no longer operate.
+- **CP systems**: Suspend service when a network partition occurs until recovery, ensuring absolutely reliable data but potentially becoming temporarily unavailable.
+- **AP systems**: Continue providing service even when a network partition occurs, prioritizing the user experience but potentially displaying stale data.
 
 ### 5.2 BASE 理论
 
