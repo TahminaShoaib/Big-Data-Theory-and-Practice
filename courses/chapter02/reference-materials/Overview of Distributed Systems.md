@@ -2106,180 +2106,180 @@ Trade-off between detection accuracy and detection speed:
 - Accurate detection: Reduces the false detection rate but may prolong failure detection time.
 - Best practice: Adopt layered detection, performing rapid detection first and then precise confirmation.
 
-### 6.4 领导者选举
+### 6.4 Leader Election
 
-#### 6.4.1 Bully 算法
+#### 6.4.1 Bully Algorithm
 
-**Bully 算法原理**：
+**Principles of the Bully algorithm**:
 
-Bully 算法是一种基于节点 ID 优先级的分布式领导者选举算法，具有以下特点：
+The Bully algorithm is a distributed leader election algorithm based on node ID priorities, with the following characteristics:
 
-- **优先级机制**：节点 ID 越大，成为领导者的优先级越高
-- **主动选举**：任何节点检测到领导者故障时都可以发起选举
-- **向上查询**：节点首先询问所有 ID 更大的节点是否愿意成为领导者
-- **自我提升**：如果没有更高优先级的节点响应，则自己成为领导者
-- **结果广播**：新领导者向所有节点广播选举结果
+- **Priority mechanism**: The higher a node's ID, the higher its priority for becoming the leader.
+- **Active election**: Any node can initiate an election when it detects a leader failure.
+- **Upward inquiry**: A node first asks all nodes with higher IDs whether they are willing to become the leader.
+- **Self-promotion**: If no higher-priority node responds, the initiating node becomes the leader.
+- **Result broadcasting**: The new leader broadcasts the election result to all nodes.
 
-**核心算法（伪代码）**：
+**Core algorithm (pseudocode)**:
 
 ```algorithm
-算法：Bully 领导者选举
-输入：节点 ID，所有节点列表
-输出：选出的领导者
+Algorithm: Bully Leader Election
+Input: Node ID, list of all nodes
+Output: Elected leader
 
-1. 发起选举
-   IF 发现当前没有领导者:
-       向所有 ID 更大的节点发送"选举"消息
+1. Initiate an election
+   IF no current leader is detected:
+       Send an "ELECTION" message to all nodes with higher IDs
 
-2. 处理响应
-   IF 收到"OK"响应:
-       等待新领导者的"协调者"消息
-   ELSE IF 没有响应:
-       自己成为领导者
-       向所有其他节点发送"协调者"消息
+2. Handle responses
+   IF an "OK" response is received:
+       Wait for the new leader's "COORDINATOR" message
+   ELSE IF no response is received:
+       Become the leader
+       Send a "COORDINATOR" message to all other nodes
 
-3. 接收选举消息
-   IF 收到来自 ID 更小节点的选举消息:
-       回复"OK"
-       自己也发起选举
+3. Receive an election message
+   IF an election message is received from a node with a lower ID:
+       Reply with "OK"
+       Initiate an election as well
 
-4. 接收协调者消息
-   接受新领导者
-   更新本地领导者信息
+4. Receive a coordinator message
+   Accept the new leader
+   Update local leader information
 ```
 
-**算法特点分析**：
+**Analysis of algorithm characteristics**:
 
-| 特性 | 优点 | 缺点 | 适用场景 |
+| Characteristic | Advantages | Disadvantages | Application Scenarios |
 |------|------|------|----------|
-| **简单性** | 算法逻辑简单易懂 | - | 小规模集群 |
-| **确定性** | 总是选出 ID 最大的节点 | 可能不是最优选择 | 节点能力相近 |
-| **消息复杂度** | O(n²) 消息数量 | 网络开销大 | 网络条件好 |
-| **故障恢复** | 能处理领导者故障 | 恢复时间较长 | 故障率低的环境 |
+| **Simplicity** | Algorithm logic is simple and easy to understand | - | Small-scale clusters |
+| **Determinism** | Always elects the node with the highest ID | May not be the optimal choice | Nodes with similar capabilities |
+| **Message complexity** | O(n²) messages | High network overhead | Good network conditions |
+| **Failure recovery** | Can handle leader failure | Relatively long recovery time | Environments with low failure rates |
 
-**实际应用场景**：
+**Practical application scenarios**:
 
-| 应用 | 使用原因 | 典型配置 |
+| Application | Reason for Use | Typical Configuration |
 |------|----------|----------|
-| **数据库主从** | 需要明确的主节点 | 3-5 个节点 |
-| **分布式锁** | 需要协调者角色 | 选举超时 5 秒 |
-| **集群管理** | 简单的领导者选择 | 心跳间隔 2 秒 |
-| **微服务协调** | 服务发现和配置 | 协调者超时 10 秒 |
+| **Primary-replica databases** | Requires a clearly designated primary node | 3-5 nodes |
+| **Distributed locks** | Requires a coordinator role | Election timeout: 5 seconds |
+| **Cluster management** | Simple leader selection | Heartbeat interval: 2 seconds |
+| **Microservices coordination** | Service discovery and configuration | Coordinator timeout: 10 seconds |
 
-#### 6.4.2 Raft 算法
+#### 6.4.2 Raft Algorithm
 
-**Raft 算法原理**：
+**Principles of the Raft algorithm**:
 
-Raft 是一种为了易于理解而设计的共识算法，它将共识问题分解为领导者选举、日志复制和安全性三个相对独立的子问题。
+Raft is a consensus algorithm designed for understandability. It decomposes the consensus problem into three relatively independent subproblems: leader election, log replication, and safety.
 
-**核心概念**：
+**Core concepts**:
 
-- **节点状态**：每个节点处于 Follower、Candidate 或 Leader 三种状态之一
-- **任期（Term）**：逻辑时钟，用于检测过期信息和解决冲突
-- **选举超时**：Follower 等待心跳的最大时间
-- **随机化**：通过随机选举超时避免选票分裂
+- **Node state**: Each node is in one of three states: Follower, Candidate, or Leader.
+- **Term**: A logical clock used to detect stale information and resolve conflicts.
+- **Election timeout**: The maximum time a Follower waits for a heartbeat.
+- **Randomization**: Randomized election timeouts are used to avoid split votes.
 
-**状态转换机制**：
+**State transition mechanism**:
 
 ```algorithm
-算法：Raft 领导者选举
-输入：节点状态，当前任期，选举超时
-输出：新的领导者
+Algorithm: Raft Leader Election
+Input: Node state, current term, election timeout
+Output: New leader
 
-1. Follower 状态
-   IF 选举超时且未收到心跳:
-       转换为 Candidate
-       增加当前任期
-       为自己投票
-       向其他节点发送投票请求
+1. Follower state
+   IF the election timeout expires and no heartbeat has been received:
+       Transition to Candidate
+       Increment the current term
+       Vote for itself
+       Send vote requests to other nodes
 
-2. Candidate 状态
-   IF 收到多数票:
-       转换为 Leader
-       发送心跳消息
-   ELSE IF 收到更高任期的消息:
-       转换为 Follower
-   ELSE IF 选举超时:
-       开始新一轮选举
+2. Candidate state
+   IF a majority of votes is received:
+       Transition to Leader
+       Send heartbeat messages
+   ELSE IF a message with a higher term is received:
+       Transition to Follower
+   ELSE IF the election timeout expires:
+       Start a new election round
 
-3. Leader 状态
-   定期发送心跳消息
-   IF 收到更高任期的消息:
-       转换为 Follower
+3. Leader state
+   Periodically send heartbeat messages
+   IF a message with a higher term is received:
+       Transition to Follower
 ```
 
-**Raft 算法特点**：
+**Characteristics of the Raft algorithm**:
 
-| 特性 | 描述 | 优势 | 应用场景 |
+| Characteristic | Description | Advantage | Application Scenarios |
 |------|------|------|----------|
-| **强一致性** | 保证日志的强一致性 | 数据安全可靠 | 金融、数据库 |
-| **易理解性** | 算法逻辑清晰简单 | 易于实现和调试 | 工程项目 |
-| **分区容错** | 能处理网络分区 | 高可用性 | 分布式存储 |
-| **性能优化** | 批量处理、流水线 | 高吞吐量 | 大规模系统 |
+| **Strong consistency** | Guarantees strong consistency of the log | Safe and reliable data | Finance, databases |
+| **Understandability** | Clear and simple algorithm logic | Easy to implement and debug | Engineering projects |
+| **Partition tolerance** | Can handle network partitions | High availability | Distributed storage |
+| **Performance optimization** | Batching, pipelining | High throughput | Large-scale systems |
 
-**选举过程详解**：
+**Detailed explanation of the election process**:
 
-1. **初始状态**：所有节点都是 Follower
-2. **超时触发**：Follower 在选举超时内未收到心跳，转为 Candidate
-3. **发起选举**：Candidate 增加任期号，为自己投票，请求其他节点投票
-4. **投票规则**：每个节点在每个任期内最多投票给一个候选者
-5. **获得多数票**：Candidate 获得多数票后成为 Leader
-6. **心跳维持**：Leader 定期发送心跳维持权威
+1. **Initial state**: All nodes are Followers.
+2. **Timeout trigger**: A Follower that receives no heartbeat within the election timeout becomes a Candidate.
+3. **Election initiation**: The Candidate increments its term number, votes for itself, and requests votes from other nodes.
+4. **Voting rule**: Each node votes for at most one candidate per term.
+5. **Obtaining a majority**: The Candidate becomes the Leader after receiving a majority of votes.
+6. **Heartbeat maintenance**: The Leader periodically sends heartbeats to maintain its authority.
 
-**实际应用案例**：
+**Practical application examples**:
 
-| 系统 | 使用场景 | 配置参数 | 性能表现 |
+| System | Application Scenario | Configuration Parameters | Performance Characteristics |
 |------|----------|----------|----------|
-| **etcd** | Kubernetes 配置存储 | 选举超时 1s | 10k ops/s |
-| **Consul** | 服务发现与配置 | 心跳间隔 200ms | 高可用 |
-| **TiKV** | 分布式 KV 存储 | 批量大小 64MB | 低延迟 |
-| **CockroachDB** | 分布式数据库 | 副本数 3-5 | 强一致 |
+| **etcd** | Kubernetes configuration storage | Election timeout: 1s | 10k ops/s |
+| **Consul** | Service discovery and configuration | Heartbeat interval: 200ms | High availability |
+| **TiKV** | Distributed KV storage | Batch size: 64MB | Low latency |
+| **CockroachDB** | Distributed database | Replica count: 3-5 | Strong consistency |
 
-#### 6.4.3 Ring 算法
+#### 6.4.3 Ring Algorithm
 
-**Ring 算法原理**：
+**Principles of the Ring algorithm**:
 
-Ring 算法是一种基于环形拓扑的分布式选举算法，通过在环中传递选举消息来选出领导者。
+The Ring algorithm is a distributed election algorithm based on a ring topology. It elects a leader by passing election messages around the ring.
 
-**核心机制**：
+**Core mechanisms**:
 
-- **环形拓扑**：节点按照逻辑顺序组成环形结构
-- **消息传递**：选举消息沿着环的方向传递
-- **ID 比较**：选择 ID 最大的节点作为领导者
-- **消息终止**：当消息回到发起者时选举结束
+- **Ring topology**: Nodes form a ring structure according to a logical ordering.
+- **Message passing**: Election messages are forwarded in the direction of the ring.
+- **ID comparison**: The node with the highest ID is selected as the leader.
+- **Message termination**: The election ends when the message returns to its initiator.
 
-**算法流程**：
+**Algorithm workflow**:
 
 ```algorithm
-算法：Ring 领导者选举
-输入：节点 ID，环中下一个节点
-输出：选出的领导者
+Algorithm: Ring Leader Election
+Input: Node ID, next node in the ring
+Output: Elected leader
 
-1. 发起选举
-   创建选举消息 M = {发起者ID, 当前最大ID}
-   将消息发送给环中下一个节点
+1. Initiate an election
+   Create election message M = {initiator_ID, current_max_ID}
+   Send the message to the next node in the ring
 
-2. 处理选举消息
-   IF 消息发起者 == 本节点ID:
-       选举结束，当前最大ID为领导者
-   ELSE IF 本节点ID > 消息中最大ID:
-       更新消息中的最大ID为本节点ID
+2. Process the election message
+   IF message initiator == local node ID:
+       Election ends; current maximum ID identifies the leader
+   ELSE IF local node ID > maximum ID in the message:
+       Update the maximum ID in the message to the local node ID
 
-   将消息转发给下一个节点
+   Forward the message to the next node
 
-3. 领导者通知
-   新领导者向环中所有节点发送"当选"消息
-   其他节点更新本地领导者信息
+3. Leader notification
+   The new leader sends an "ELECTED" message to all nodes in the ring
+   Other nodes update their local leader information
 ```
 
-**算法特点分析**：
+**Analysis of algorithm characteristics**:
 
-| 特性 | 优点 | 缺点 | 适用场景 |
+| Characteristic | Advantages | Disadvantages | Application Scenarios |
 |------|------|------|----------|
-| **消息复杂度** | O(n) 线性复杂度 | 需要环形拓扑 | 对等网络 |
-| **容错性** | 能处理单点故障 | 环断裂时失效 | 稳定网络 |
-| **公平性** | 所有节点机会均等 | 选举时间较长 | 小规模集群 |
-| **实现简单** | 逻辑清晰易实现 | 拓扑维护复杂 | 特定应用 |
+| **Message complexity** | O(n) linear complexity | Requires a ring topology | Peer-to-peer networks |
+| **Fault tolerance** | Can handle single-point failures | Fails when the ring is broken | Stable networks |
+| **Fairness** | All nodes have equal opportunities | Relatively long election time | Small-scale clusters |
+| **Ease of implementation** | Clear logic, easy to implement | Complex topology maintenance | Specific applications |
 
 #### 6.4.4 基于分布式锁的选举
 
