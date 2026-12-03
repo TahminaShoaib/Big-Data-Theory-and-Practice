@@ -783,112 +783,112 @@ Operation classification:
 | **Lease caching** | Client-side caching | Reduces Master queries | Improves write performance |
 | **Failure detection** | Heartbeat mechanism | Affects failure detection speed | Rapid failover |
 
-### 5.4 追加操作（Record Append）深入分析
+### 5.4 In-Depth Analysis of Record Append
 
-#### 5.4.1 追加操作的特殊性与重要性
+#### 5.4.1 Distinctive Characteristics and Importance of Record Append
 
-**为什么追加操作如此重要？**
+**Why are append operations so important?**
 
-在 Google 的应用场景中，追加操作占据了绝大多数写入操作：
+In Google's application scenarios, append operations account for the vast majority of write operations:
 
-1. **日志文件写入**：Web 服务器日志、应用程序日志
-2. **数据采集**：传感器数据、用户行为数据
-3. **批处理输出**：MapReduce 作业的输出文件
-4. **检查点文件**：系统状态的定期保存
+1. **Log file writes**: Web server logs and application logs.
+2. **Data collection**: Sensor data and user behavior data.
+3. **Batch processing output**: Output files from MapReduce jobs.
+4. **Checkpoint files**: Periodic persistence of system state.
 
-**追加 vs 覆盖写入对比**：
+**Comparison of append and overwrite operations**:
 
-| 特性           | 覆盖写入         | 追加写入       | GFS 优化程度   |
+| Characteristic | Overwrite Operations | Append Operations | Degree of GFS Optimization |
 | -------------- | ---------------- | -------------- | -------------- |
-| **并发安全性** | 需要复杂锁机制   | 天然支持并发   | 高度优化       |
-| **性能表现**   | 随机 I/O 模式    | 顺序 I/O 模式  | 3-5 倍性能提升 |
-| **一致性保证** | 复杂的一致性协议 | 简化的原子追加 | 简化实现       |
-| **故障恢复**   | 需要回滚机制     | 重试即可       | 容错性强       |
-| **应用适配**   | 需要应用层协调   | 应用层简单     | 易于使用       |
+| **Concurrency safety** | Requires complex locking mechanisms | Naturally supports concurrency | Highly optimized |
+| **Performance** | Random I/O pattern | Sequential I/O pattern | 3-5-fold performance improvement |
+| **Consistency guarantees** | Complex consistency protocols | Simplified atomic append | Simplified implementation |
+| **Failure recovery** | Requires rollback mechanisms | Retrying is sufficient | Strong fault tolerance |
+| **Application adaptation** | Requires application-level coordination | Simple application-level logic | Easy to use |
 
-#### 5.4.2 原子追加实现机制
+#### 5.4.2 Atomic Append Implementation Mechanism
 
-原子追加的核心算法如下：
+The core algorithm for atomic append is as follows:
 
-**1. 追加操作预处理阶段**：
+**1. Append operation preprocessing phase**:
 
-1. **目标 chunk 确定**: 获取文件的最后一个 chunk 作为候选目标
-2. **空间检查**: 验证当前 chunk 是否有足够的剩余空间容纳新数据
-3. **chunk 管理**: 如果空间不足，创建新的 chunk；否则使用现有 chunk
+1. **Target chunk identification**: Obtain the file's last chunk as the candidate target.
+2. **Space availability check**: Verify whether the current chunk has sufficient remaining space to accommodate the new data.
+3. **Chunk management**: Create a new chunk if space is insufficient; otherwise, use the existing chunk.
 
-**2. 追加执行流程**：
+**2. Append execution workflow**:
 
-1. **租约获取**: 获取目标 chunk 的租约信息，包括主副本和次副本列表
-2. **数据推送**: 生成唯一数据标识符，将数据推送到所有副本（主副本和次副本）
-3. **主副本追加**: 主副本执行原子追加操作，返回追加偏移位置
-4. **失败处理**: 如果追加失败（通常因空间不足），使用新 chunk 重试
-5. **次副本同步**: 将追加操作转发给所有次副本，确保数据一致性
-6. **结果返回**: 返回成功追加的 chunk 句柄和偏移位置
+1. **Lease acquisition**: Obtain lease information for the target chunk, including the primary replica and the list of secondary replicas.
+2. **Data pushing**: Generate a unique data identifier and push the data to all replicas (primary and secondary replicas).
+3. **Primary replica append**: The primary replica performs the atomic append operation and returns the append offset.
+4. **Failure handling**: If the append fails (typically because of insufficient space), retry using a new chunk.
+5. **Secondary replica synchronization**: Forward the append operation to all secondary replicas to ensure data consistency.
+6. **Result return**: Return the chunk handle and offset of the successful append.
 
-**3. 主副本追加逻辑**：
+**3. Primary replica append logic**:
 
-1. **并发控制**: 使用追加锁确保操作的原子性，防止并发冲突
-2. **空间验证**: 检查当前大小加上数据长度是否超过 chunk 大小限制
-3. **边界处理**: 空间不足时填充剩余空间到 chunk 边界并返回失败状态
-4. **位置分配**: 在当前 chunk 大小基础上分配追加偏移位置
-5. **状态更新**: 更新 chunk 当前大小并将操作记录到持久化日志
+1. **Concurrency control**: Use an append lock to ensure operation atomicity and prevent concurrent conflicts.
+2. **Space validation**: Check whether the current size plus the data length exceeds the chunk size limit.
+3. **Boundary handling**: If space is insufficient, pad the remaining space up to the chunk boundary and return a failure status.
+4. **Offset allocation**: Allocate the append offset based on the current chunk size.
+5. **State update**: Update the current chunk size and record the operation in a persistent log.
 
-#### 5.4.3 追加操作的一致性保证
+#### 5.4.3 Consistency Guarantees of Record Append
 
-"**至少一次**"语义的实现如下：
+The implementation of "**at-least-once**" semantics is as follows:
 
-**1. 语义保证组件**：
+**1. Semantic guarantee components**:
 
-- **操作日志**: 记录所有追加请求的执行结果和时间戳
-- **重复检测器**: 识别来自同一客户端的重复操作请求
-- **结果缓存**: 存储之前执行的操作结果，用于重复请求的快速响应
+- **Operation log**: Record the execution results and timestamps of all append requests.
+- **Duplicate detector**: Identify duplicate operation requests from the same client.
+- **Result cache**: Store the results of previously executed operations to respond rapidly to duplicate requests.
 
-**2. 追加请求处理流程**：
+**2. Append request processing workflow**:
 
-1. **重复检测**: 检查当前请求是否为重复操作（基于客户端 ID 和操作 ID）
-2. **结果复用**: 如果是重复操作，直接返回之前缓存的执行结果
-3. **操作执行**: 对于新请求，执行实际的追加操作
-4. **结果记录**: 将操作结果记录到操作日志中，包含客户端信息、操作标识、结果和时间戳
-5. **异常处理**: 操作失败时抛出异常，客户端会自动重试以保证"至少一次"语义
+1. **Duplicate detection**: Check whether the current request is a duplicate operation (based on the client ID and operation ID).
+2. **Result reuse**: If the operation is a duplicate, return the previously cached execution result directly.
+3. **Operation execution**: For a new request, perform the actual append operation.
+4. **Result recording**: Record the operation result in the operation log, including client information, operation identifier, result, and timestamp.
+5. **Exception handling**: Raise an exception when the operation fails; the client automatically retries to ensure "at-least-once" semantics.
 
-**3. 副本一致性验证机制**：
+**3. Replica consistency verification mechanism**:
 
-- **校验和计算**: 对所有副本计算数据校验和
-- **一致性检查**: 比较所有副本的校验和是否相同
-- **修复触发**: 发现不一致时自动启动数据修复流程
-- **状态报告**: 返回一致性验证结果给上层调用者
+- **Checksum calculation**: Calculate data checksums for all replicas.
+- **Consistency check**: Compare the checksums of all replicas to determine whether they are identical.
+- **Repair initiation**: Automatically initiate the data repair procedure when an inconsistency is detected.
+- **Status reporting**: Return the consistency verification result to the higher-level caller.
 
-### 5.5 性能分析与优化策略
+### 5.5 Performance Analysis and Optimization Strategies
 
-#### 5.5.1 性能特征分析
+#### 5.5.1 Performance Characteristics Analysis
 
-**GFS 性能特点**：
+**GFS performance characteristics**:
 
-- **大文件顺序访问**：性能最优，能充分利用网络带宽
-- **小文件随机访问**：性能相对较差，受 Master 查询开销影响
-- **记录追加操作**：针对性优化，支持高并发写入
-- **元数据操作**：由单一 Master 处理，存在性能瓶颈
+- **Sequential access to large files**: Optimal performance, making full use of network bandwidth.
+- **Random access to small files**: Relatively poor performance, affected by Master query overhead.
+- **Record append operations**: Specifically optimized to support highly concurrent writes.
+- **Metadata operations**: Handled by a single Master, creating a potential performance bottleneck.
 
-#### 5.5.2 核心优化策略
+#### 5.5.2 Core Optimization Strategies
 
-**设计理念**：
+**Design principles**:
 
-1. **读取优化**：
+1. **Read optimization**:
 
-   - **元数据缓存**：减少与 Master 的交互次数
-   - **智能副本选择**：优先选择网络距离近、负载低的副本
-   - **预读机制**：提前读取可能需要的数据
+   - **Metadata caching**: Reduce the number of interactions with the Master.
+   - **Intelligent replica selection**: Prioritize replicas with shorter network distances and lower workloads.
+   - **Read-ahead mechanism**: Read potentially required data in advance.
 
-2. **写入优化**：
+2. **Write optimization**:
 
-   - **数据流与控制流分离**：提高网络利用率
-   - **链式数据推送**：减少网络传输时间
-   - **租约机制**：减少协调开销
+   - **Separation of data and control flows**: Improve network utilization.
+   - **Chained data pushing**: Reduce network transmission time.
+   - **Lease mechanism**: Reduce coordination overhead.
 
-3. **追加优化**：
-   - **原子追加**：简化并发控制
-   - **批量处理**：提高操作效率
-   - **重复检测**：保证操作幂等性
+3. **Append optimization**:
+   - **Atomic append**: Simplify concurrency control.
+   - **Batch processing**: Improve operational efficiency.
+   - **Duplicate detection**: Ensure operation idempotency.
 
 ---
 
