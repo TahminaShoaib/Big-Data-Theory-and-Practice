@@ -682,106 +682,106 @@ Operation classification:
    - **Final failure handling**:
      - Raise a read failure exception after exceeding the maximum retry count.
 
-### 5.3 文件写入流程深入分析
+### 5.3 In-Depth Analysis of the File Writing Workflow
 
-#### 5.3.1 写入流程设计复杂性
+#### 5.3.1 Complexity of Write Workflow Design
 
-**为什么写入比读取复杂？**
+**Why are writes more complex than reads?**
 
-1. **一致性要求**：需要确保所有副本的一致性
-2. **原子性保证**：写入操作必须是原子的（全部成功或全部失败）
-3. **并发控制**：多个客户端可能同时写入同一个 chunk
-4. **故障恢复**：需要处理写入过程中的各种故障情况
+1. **Consistency requirements**: Ensure consistency across all replicas.
+2. **Atomicity guarantees**: Write operations must be atomic (either all succeed or all fail).
+3. **Concurrency control**: Multiple clients may write to the same chunk concurrently.
+4. **Failure recovery**: Handle various failures that may occur during write operations.
 
-**写入操作的性能挑战**：
+**Performance challenges of write operations**:
 
-| 挑战           | 传统解决方案     | GFS 解决方案      | 性能影响          |
+| Challenge | Traditional Solution | GFS Solution | Performance Impact |
 | -------------- | ---------------- | ----------------- | ----------------- |
-| **副本同步**   | 同步写入所有副本 | 流水线推送数据    | 减少 60% 写入延迟 |
-| **一致性保证** | 分布式锁机制     | 租约 + 主副本模式 | 简化协议复杂度    |
-| **故障处理**   | 复杂的恢复协议   | 重试 + 版本控制   | 提高系统可用性    |
-| **并发写入**   | 全局锁机制       | 操作序列化        | 保证正确性        |
+| **Replica synchronization** | Synchronous writes to all replicas | Pipelined data pushing | Reduces write latency by 60% |
+| **Consistency guarantees** | Distributed locking mechanism | Lease + primary replica model | Simplifies protocol complexity |
+| **Failure handling** | Complex recovery protocols | Retries + version control | Improves system availability |
+| **Concurrent writes** | Global locking mechanism | Operation serialization | Ensures correctness |
 
-#### 5.3.2 写入控制流详细分析
+#### 5.3.2 Detailed Analysis of Write Control Flow
 
-**完整写入流程**：
+**Complete write workflow**:
 
-**阶段 1: 租约获取与副本发现**：
+**Phase 1: Lease acquisition and replica discovery**:
 
-- 客户端向 Master 请求 chunk 的主副本和从副本信息
-- Master 返回当前租约持有者和所有副本位置
+- The client requests information about the chunk's primary and secondary replicas from the Master.
+- The Master returns the current lease holder and the locations of all replicas.
 
-**阶段 2: 数据推送（数据流）**：
+**Phase 2: Data pushing (data flow)**:
 
-- 客户端将数据推送到所有副本（采用链式传输优化）
-- 所有副本确认数据接收完成
+- The client pushes data to all replicas (optimized through chained transmission).
+- All replicas acknowledge that data reception is complete.
 
-**阶段 3: 写入控制（控制流）**：
+**Phase 3: Write coordination (control flow)**:
 
-- 客户端向主副本发送写入请求
-- 主副本协调所有从副本执行写入操作
-- 主副本返回写入结果给客户端
+- The client sends a write request to the primary replica.
+- The primary coordinates the execution of write operations across all secondary replicas.
+- The primary returns the write result to the client.
 
-**阶段 4: 错误处理与重试**：
+**Phase 4: Error handling and retries**:
 
-- 检测写入失败并向 Master 报告错误
-- Master 可能撤销当前租约并选择新的主副本
-- 客户端根据需要重试写入操作
+- Detect write failures and report errors to the Master.
+- The Master may revoke the current lease and select a new primary replica.
+- The client retries the write operation as necessary.
 
-**数据推送优化策略**：
+**Data pushing optimization strategies**:
 
-1. **优化器组件**：
+1. **Optimizer components**:
 
-   - **网络拓扑感知**: 维护数据中心、机架、节点的网络拓扑信息
-   - **距离计算**: 基于网络延迟和带宽计算节点间距离
-   - **推送链构建**: 动态生成最优的数据传输路径
+   - **Network topology awareness**: Maintain network topology information for data centers, racks, and nodes.
+   - **Distance calculation**: Calculate distances between nodes based on network latency and bandwidth.
+   - **Push chain construction**: Dynamically generate an optimal data transmission path.
 
-2. **链式推送算法**：
-   - **起始节点选择**:
-     - 从客户端位置出发，选择网络距离最近的副本
-     - 将该副本作为推送链的第一个节点
-   - **链路扩展**:
-     - 从当前节点出发，选择距离最近的未处理副本
-     - 将新副本加入推送链，更新当前节点
-     - 重复直到所有副本都加入推送链
-   - **带宽优化效果**:
-     - **链式推送**: 每个副本只接收一次完整数据
-     - **并行推送**: 客户端需向所有副本发送数据
-     - **带宽节省**: 通常可节省 50-70% 的网络带宽
+2. **Chained data pushing algorithm**:
+   - **Initial node selection**:
+     - Starting from the client's location, select the replica with the shortest network distance.
+     - Designate this replica as the first node in the push chain.
+   - **Chain extension**:
+     - Starting from the current node, select the nearest unprocessed replica.
+     - Add the new replica to the push chain and update the current node.
+     - Repeat until all replicas have been added to the push chain.
+   - **Bandwidth optimization effects**:
+     - **Chained pushing**: Each replica receives the complete data only once.
+     - **Parallel pushing**: The client must send data to all replicas.
+     - **Bandwidth savings**: Typically saves 50-70% of network bandwidth.
 
-#### 5.3.3 租约机制深入实现
+#### 5.3.3 Detailed Implementation of the Lease Mechanism
 
-**租约生命周期管理**：
+**Lease lifecycle management**:
 
-1. **租约管理器组件**：
+1. **Lease manager components**:
 
-   - **租约存储**: 维护 chunk 句柄到租约信息的映射关系
-   - **时间管理**: 默认 60 秒租约时长，支持动态调整
-   - **版本控制**: 为每个 chunk 维护版本号和序列号
+   - **Lease storage**: Maintain mappings from chunk handles to lease information.
+   - **Time management**: Default lease duration of 60 seconds, with support for dynamic adjustment.
+   - **Version control**: Maintain a version number and sequence number for each chunk.
 
-2. **租约操作流程**：
-   - **租约授予**:
-     - 为指定 chunk 选择主副本
-     - 设置租约过期时间（当前时间 + 租约时长）
-     - 分配新的版本号和初始序列号
-     - 返回完整的租约信息给主副本
-   - **租约延长**:
-     - 检查 chunk 是否存在有效租约
-     - 更新租约过期时间为新的时间点
-     - 保持版本号和序列号不变
-   - **租约撤销**:
-     - 从租约存储中删除指定 chunk 的租约
-     - 向所有相关副本广播租约撤销通知
-     - 确保所有副本停止接受该租约的写入请求
+2. **Lease operation workflow**:
+   - **Lease granting**:
+     - Select a primary replica for the specified chunk.
+     - Set the lease expiration time (current time + lease duration).
+     - Assign a new version number and initial sequence number.
+     - Return complete lease information to the primary replica.
+   - **Lease extension**:
+     - Check whether the chunk has a valid lease.
+     - Update the lease expiration time to a new point in time.
+     - Keep the version number and sequence number unchanged.
+   - **Lease revocation**:
+     - Remove the specified chunk's lease from lease storage.
+     - Broadcast a lease revocation notification to all relevant replicas.
+     - Ensure that all replicas stop accepting write requests associated with that lease.
 
-**租约机制的性能分析**：
+**Performance analysis of the lease mechanism**:
 
-| 租约参数     | 典型值     | 性能影响         | 调优考虑         |
+| Lease Parameter | Typical Value | Performance Impact | Tuning Considerations |
 | ------------ | ---------- | ---------------- | ---------------- |
-| **租约时长** | 60 秒      | 影响故障恢复时间 | 平衡性能与可用性 |
-| **续约频率** | 每 20 秒   | 影响 Master 负载 | 减少网络开销     |
-| **租约缓存** | 客户端缓存 | 减少 Master 查询 | 提高写入性能     |
-| **故障检测** | 心跳机制   | 影响故障发现速度 | 快速故障切换     |
+| **Lease duration** | 60 seconds | Affects failure recovery time | Balance performance and availability |
+| **Renewal frequency** | Every 20 seconds | Affects Master workload | Reduce network overhead |
+| **Lease caching** | Client-side caching | Reduces Master queries | Improves write performance |
+| **Failure detection** | Heartbeat mechanism | Affects failure detection speed | Rapid failover |
 
 ### 5.4 追加操作（Record Append）深入分析
 
