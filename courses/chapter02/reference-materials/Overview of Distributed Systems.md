@@ -2624,170 +2624,170 @@ Distributed storage systems face various types of failures:
 - **HBase**: NoSQL database and real-time queries.
 - **Flume**: Log collection and batch writes.
 
-### 7.2 分布式计算模式与调度
+### 7.2 Distributed Computing Models and Scheduling
 
-**分布式计算的核心挑战**：如何将大规模计算任务有效地分解、分发到多个节点上并行执行，同时保证计算的正确性、容错性和高效性。
+**Core challenge of distributed computing**: How to efficiently decompose large-scale computational tasks, distribute them across multiple nodes for parallel execution, and simultaneously ensure computational correctness, fault tolerance, and efficiency.
 
-#### 7.2.1 分布式计算模式分类
+#### 7.2.1 Classification of Distributed Computing Models
 
-**主要分布式计算模式**：
+**Principal distributed computing models**:
 
-**1. 批处理模式**
-- **特点**：离线处理大数据集，高延迟（分钟到小时）
-- **适用场景**：数据分析、ETL 处理
-- **典型系统**：MapReduce、Spark
+**1. Batch processing model**
+- **Characteristics**: Offline processing of large datasets, high latency (minutes to hours).
+- **Application scenarios**: Data analytics, ETL processing.
+- **Representative systems**: MapReduce, Spark.
 
-**2. 流处理模式**
-- **特点**：实时处理数据流，低延迟（毫秒到秒）
-- **适用场景**：实时监控、事件处理
-- **典型系统**：Storm、Flink
+**2. Stream processing model**
+- **Characteristics**: Real-time processing of data streams, low latency (milliseconds to seconds).
+- **Application scenarios**: Real-time monitoring, event processing.
+- **Representative systems**: Storm, Flink.
 
-**3. 内存计算模式**
-- **特点**：基于内存的计算，极低延迟
-- **适用场景**：迭代算法、交互查询
-- **典型系统**：Spark、Ignite
+**3. In-memory computing model**
+- **Characteristics**: Memory-based computation, extremely low latency.
+- **Application scenarios**: Iterative algorithms, interactive queries.
+- **Representative systems**: Spark, Ignite.
 
-**MapReduce 批处理模式**[8]：
+**MapReduce batch processing model**[8]:
 
-**核心思想**：分而治之（Divide and Conquer）
-- 将大任务分解为小任务
-- 并行处理提高效率
-- 结果合并得到最终答案
+**Core idea**: Divide and conquer (Divide and Conquer)
+- Decompose large tasks into smaller tasks.
+- Improve efficiency through parallel processing.
+- Combine results to obtain the final answer.
 
-**两阶段处理模型**：
-- **Map 阶段**：数据转换和过滤，无状态、可并行
-- **Reduce 阶段**：数据聚合和汇总，有状态、需同步
+**Two-stage processing model**:
+- **Map stage**: Data transformation and filtering; stateless and parallelizable.
+- **Reduce stage**: Data aggregation and summarization; stateful and requires synchronization.
 
-**处理流程示例（WordCount）**：
+**Example processing workflow (WordCount)**:
 ```
-输入数据 → Map 阶段（并行处理）→ Shuffle & Sort → Reduce 阶段（聚合）→ 输出结果
+Input data → Map stage (parallel processing) → Shuffle & Sort → Reduce stage (aggregation) → Output results
 ```
 
-**不同计算模式对比**：
+**Comparison of different computing models**:
 
-| 模式 | 数据输入 | 处理方式 | 延迟特性 | 容错机制 |
+| Model | Data Input | Processing Method | Latency Characteristics | Fault-Tolerance Mechanism |
 |------|----------|----------|----------|----------|
-| **批处理** | 有界数据集 | 全量处理 | 高延迟 | 重新计算 |
-| **流处理** | 无界数据流 | 增量处理 | 低延迟 | 检查点恢复 |
-| **内存计算** | 内存数据 | 快速处理 | 极低延迟 | 内存恢复 |
+| **Batch processing** | Bounded datasets | Full-dataset processing | High latency | Recomputation |
+| **Stream processing** | Unbounded data streams | Incremental processing | Low latency | Checkpoint recovery |
+| **In-memory computing** | In-memory data | Rapid processing | Extremely low latency | In-memory recovery |
 
-#### 7.2.2 任务调度与资源管理
+#### 7.2.2 Task Scheduling and Resource Management
 
-**分布式计算的核心挑战**：如何在集群中高效地分配计算任务和管理资源，确保系统的高吞吐量和公平性。
+**Core challenge of distributed computing**: How to efficiently allocate computational tasks and manage resources within a cluster while ensuring high system throughput and fairness.
 
-**分布式任务调度的关键问题**：
+**Key issues in distributed task scheduling**:
 
-1. **任务分解与分配**：将大任务分解为小任务，决定任务执行节点
-2. **资源管理与分配**：CPU、内存、网络带宽的分配和动态调整
-3. **负载均衡与数据本地性**：避免热点节点，平衡计算负载和数据传输开销
+1. **Task decomposition and allocation**: Decompose large tasks into smaller tasks and determine which nodes will execute them.
+2. **Resource management and allocation**: Allocate and dynamically adjust CPU, memory, and network bandwidth resources.
+3. **Load balancing and data locality**: Avoid hotspot nodes and balance computational workloads against data transfer overhead.
 
-**MapReduce 任务调度机制**：
+**MapReduce task scheduling mechanism**:
 
-**调度架构组件**：
-- **JobTracker**：全局调度器，负责作业管理和任务分配
-- **TaskTracker**：节点代理，负责任务执行和状态汇报
-- **任务队列**：管理待执行任务
-- **资源监控**：跟踪节点资源使用情况
+**Scheduling architecture components**:
+- **JobTracker**: Global scheduler responsible for job management and task allocation.
+- **TaskTracker**: Node agent responsible for task execution and status reporting.
+- **Task queue**: Manages tasks awaiting execution.
+- **Resource monitoring**: Tracks node resource utilization.
 
-**数据本地性调度策略**：
+**Data-locality scheduling strategies**:
 
-| 本地性级别 | 描述 | 网络开销 | 调度优先级 |
+| Locality Level | Description | Network Overhead | Scheduling Priority |
 |------------|------|----------|------------|
-| **Node Local** | 任务与数据在同一节点 | 无 | 最高 |
-| **Rack Local** | 任务与数据在同一机架 | 机架内网络 | 中等 |
-| **Off Switch** | 任务与数据在不同机架 | 跨机架网络 | 最低 |
+| **Node Local** | The task and data are on the same node | None | Highest |
+| **Rack Local** | The task and data are in the same rack | Intra-rack network | Moderate |
+| **Off Switch** | The task and data are in different racks | Cross-rack network | Lowest |
 
-**任务调度流程**：
+**Task scheduling workflow**:
 ```
-作业提交 → 任务分解 → 资源评估 → 调度决策 → 任务分配 → 执行监控 → 结果收集
-```
-
-**现代调度系统演进**：
-
-**从 MapReduce 到 YARN**：
-- **架构改进**：从单点 JobTracker 到分布式 ResourceManager
-- **多租户支持**：支持多应用并发执行
-- **资源利用**：从静态槽位分配到动态资源分配
-
-**主要调度器类型**：
-- **FIFO 调度器**：先进先出，简单公平
-- **容量调度器**：队列资源分配，支持多租户
-- **公平调度器**：公平共享资源，动态平衡
-
-#### 7.2.3 容错与性能优化
-
-**分布式计算系统的容错挑战**：在大规模集群中，节点故障是常态而非异常，系统必须具备自动检测、隔离和恢复故障的能力。
-
-**1. 主要故障类型与检测机制**：
-- **节点故障**：通过心跳机制检测，秒级响应
-- **任务故障**：实时任务状态监控，立即重试
-- **数据故障**：校验和验证，分钟级检测
-- **网络故障**：连接超时检测，秒级发现
-
-**2. 核心容错策略**：
-- **任务重试**：失败任务自动重新执行
-- **节点替换**：故障节点任务迁移到健康节点
-- **数据副本**：使用备份数据快速恢复
-- **推测执行**：并行执行慢任务提高整体性能
-
-**MapReduce 容错机制示例**：
-
-```
-MapReduce 容错流程：
-1. 故障检测：TaskTracker 心跳 + JobTracker 监控
-2. 故障恢复：
-   - Map 任务失败：其他节点重新执行
-   - Reduce 任务失败：重新读取 Map 输出
-   - 推测执行：慢任务启动备份
-3. 数据保护：HDFS 副本机制保证数据安全
+Job submission → Task decomposition → Resource assessment → Scheduling decision → Task allocation → Execution monitoring → Result collection
 ```
 
-**分布式计算性能优化策略**：
+**Evolution of modern scheduling systems**:
 
-**1. 数据本地性优化**：
-- **Node Local**：任务与数据在同一节点，性能最优
-- **Rack Local**：任务与数据在同一机架，性能良好
-- **Off Switch**：跨交换机访问，性能较差
+**From MapReduce to YARN**:
+- **Architectural improvements**: From a single JobTracker to a distributed ResourceManager.
+- **Multi-tenancy support**: Supports concurrent execution of multiple applications.
+- **Resource utilization**: From static slot allocation to dynamic resource allocation.
 
-**2. 主要优化技术**：
-- **Combiner**：Map 端预聚合，减少网络传输 50-90%
-- **数据压缩**：减少 I/O 开销 30-70%
-- **智能分区**：解决数据倾斜，提升负载均衡
-- **内存缓存**：减少磁盘访问，提升性能 60-80%
+**Principal scheduler types**:
+- **FIFO scheduler**: First in, first out; simple and fair.
+- **Capacity Scheduler**: Queue-based resource allocation with multi-tenancy support.
+- **Fair Scheduler**: Fair resource sharing and dynamic balancing.
 
-**3. 现代分布式计算系统演进**：
+#### 7.2.3 Fault Tolerance and Performance Optimization
 
-| 系统 | 核心优化 | 主要优势 | 适用场景 |
+**Fault-tolerance challenges in distributed computing systems**: In large-scale clusters, node failures are the norm rather than the exception. Systems must be capable of automatically detecting, isolating, and recovering from failures.
+
+**1. Principal failure types and detection mechanisms**:
+- **Node failures**: Detected through heartbeat mechanisms, with response times on the order of seconds.
+- **Task failures**: Real-time monitoring of task status and immediate retries.
+- **Data failures**: Checksum verification, with detection times on the order of minutes.
+- **Network failures**: Connection timeout detection, with discovery times on the order of seconds.
+
+**2. Core fault-tolerance strategies**:
+- **Task retries**: Automatically re-execute failed tasks.
+- **Node replacement**: Migrate tasks from failed nodes to healthy nodes.
+- **Data replication**: Use backup data for rapid recovery.
+- **Speculative execution**: Execute slow tasks in parallel to improve overall performance.
+
+**Example of the MapReduce fault-tolerance mechanism**:
+
+```
+MapReduce fault-tolerance workflow:
+1. Failure detection: TaskTracker heartbeats + JobTracker monitoring
+2. Failure recovery:
+   - Map task failure: Re-execute on another node
+   - Reduce task failure: Read the Map output again
+   - Speculative execution: Launch backup executions of slow tasks
+3. Data protection: The HDFS replication mechanism ensures data safety
+```
+
+**Performance optimization strategies for distributed computing**:
+
+**1. Data locality optimization**:
+- **Node Local**: The task and data are on the same node, providing optimal performance.
+- **Rack Local**: The task and data are in the same rack, providing good performance.
+- **Off Switch**: Access across network switches, resulting in relatively poor performance.
+
+**2. Principal optimization techniques**:
+- **Combiner**: Map-side pre-aggregation, reducing network transfers by 50-90%.
+- **Data compression**: Reduces I/O overhead by 30-70%.
+- **Intelligent partitioning**: Addresses data skew and improves load balancing.
+- **In-memory caching**: Reduces disk access and improves performance by 60-80%.
+
+**3. Evolution of modern distributed computing systems**:
+
+| System | Core Optimization | Principal Advantage | Application Scenarios |
 |------|----------|----------|----------|
-| **MapReduce** | 数据本地性 | 高吞吐量 | 批处理 |
-| **Spark** | 内存计算 | 低延迟 | 迭代计算 |
-| **Flink** | 流式处理 | 实时性 | 流处理 |
+| **MapReduce** | Data locality | High throughput | Batch processing |
+| **Spark** | In-memory computing | Low latency | Iterative computation |
+| **Flink** | Stream processing | Real-time processing | Stream processing |
 
-#### 7.2.4 分布式计算技术对比与选择
+#### 7.2.4 Comparison and Selection of Distributed Computing Technologies
 
-**分布式计算技术选择的关键因素**：不同的计算模式适用于不同的应用场景，选择合适的技术需要综合考虑数据特性、性能要求、开发成本等因素。
+**Key factors in selecting distributed computing technologies**: Different computing models suit different application scenarios. Selecting an appropriate technology requires comprehensive consideration of factors such as data characteristics, performance requirements, and development costs.
 
-**主流分布式计算框架对比**：
+**Comparison of mainstream distributed computing frameworks**:
 
-| 框架 | 当前版本 | 计算模式 | 延迟特性 | 适用场景 | 核心优势 |
+| Framework | Current Version | Computing Model | Latency Characteristics | Application Scenarios | Core Advantages |
 |------|----------|----------|----------|----------|----------|
-| **MapReduce** | Hadoop 3.3.x | 批处理 | 分钟级 | 离线数据分析 | 简单可靠，高吞吐量 |
-| **Spark** | 3.5.x | 批处理 + 流处理 | 秒级 | 机器学习，ETL | 内存计算，生态丰富 |
-| **Flink** | 1.18.x | 流处理 + 批处理 | 毫秒级 | 实时分析，CEP | 低延迟，状态管理 |
-| **Storm** | 2.6.x | 流处理 | 毫秒级 | 实时监控 | 极低延迟，事件驱动 |
+| **MapReduce** | Hadoop 3.3.x | Batch processing | Minute-scale | Offline data analytics | Simple, reliable, high throughput |
+| **Spark** | 3.5.x | Batch processing + stream processing | Second-scale | Machine learning, ETL | In-memory computing, rich ecosystem |
+| **Flink** | 1.18.x | Stream processing + batch processing | Millisecond-scale | Real-time analytics, CEP | Low latency, state management |
+| **Storm** | 2.6.x | Stream processing | Millisecond-scale | Real-time monitoring | Extremely low latency, event-driven |
 
-**技术选择决策要点**：
+**Key considerations for technology selection decisions**:
 
-- **数据特性评估**：数据量大小、实时性要求、处理复杂度
-- **性能要求**：延迟容忍度、吞吐量需求、资源利用率
-- **开发运维**：学习成本、API 友好性、运维复杂度
-- **生态兼容**：现有技术栈、工具集成度、社区支持
+- **Assessment of data characteristics**: Data volume, real-time requirements, and processing complexity.
+- **Performance requirements**: Latency tolerance, throughput requirements, and resource utilization.
+- **Development, operations, and maintenance**: Learning costs, API usability, and operational complexity.
+- **Ecosystem compatibility**: Existing technology stack, degree of tool integration, and community support.
 
-**技术演进趋势**：
+**Trends in technological evolution**:
 
-- **流批一体**：统一计算引擎，简化架构复杂度
-- **云原生**：Serverless 计算，降低运维成本
-- **AI 集成**：智能调度优化，提升系统性能
+- **Unified stream and batch processing**: Unified computing engines simplify architectural complexity.
+- **Cloud-native computing**: Serverless computing reduces operational and maintenance costs.
+- **AI integration**: Intelligent scheduling optimization improves system performance.
 
 ### 7.3 分布式一致性与协调
 
