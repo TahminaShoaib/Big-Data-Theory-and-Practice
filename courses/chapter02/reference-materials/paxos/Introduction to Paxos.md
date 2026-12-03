@@ -938,158 +938,158 @@ Machine learning (ML) is reshaping the design of system software:
 
 ---
 
-## 9. 总结与展望
+## 9. Summary and Future Directions
 
-### 9.1 Paxos 算法族的理论价值与历史地位
+### 9.1 Theoretical Value and Historical Significance of the Paxos Algorithm Family
 
-Paxos 算法族不仅是分布式系统理论的里程碑，更是连接理论计算机科学与大规模工程实践的桥梁。作为第一个在 **FLP 不可能性定理**约束下被证明安全的共识算法，Paxos 奠定了分布式共识的理论基石，确立了“两阶段提交”与“多数派投票”相结合的经典设计范式。
+The Paxos algorithm family is not only a milestone in distributed systems theory but also a bridge between theoretical computer science and large-scale engineering practice. As the first consensus algorithm proved safe under the constraints of the **FLP impossibility theorem**, Paxos established the theoretical foundations of distributed consensus and introduced the classic design paradigm combining two-phase commit with majority voting.
 
-从早期的 Google Chubby 到现代的云原生数据库（如 Spanner, TiKV）和区块链系统，Paxos 的核心思想已成为构建高可用、强一致性分布式系统的通用标准。它证明了通过严谨的数学模型，可以在不可靠的网络环境中构建出可靠的软件系统 [1,2,3]。
+From the early Google Chubby system to modern cloud-native databases (such as Spanner and TiKV) and blockchain systems, the core ideas of Paxos have become a general standard for constructing highly available, strongly consistent distributed systems. Paxos demonstrates that rigorous mathematical models can be used to build reliable software systems in unreliable network environments [1,2,3].
 
-### 9.2 对分布式系统发展的长远影响
+### 9.2 Long-Term Impact on the Development of Distributed Systems
 
-Paxos 的提出开启了现代共识算法的研究热潮，形成了一条清晰的演进脉络：
+The introduction of Paxos stimulated research into modern consensus algorithms, establishing a clear evolutionary trajectory:
 
 ```text
-FLP 不可能性定理 (1985)
+FLP Impossibility Theorem (1985)
        ↓
-Basic Paxos (1989/1998) —— 理论基石
+Basic Paxos (1989/1998) — Theoretical cornerstone
        ↓
-Multi-Paxos & Raft —— 工业界标准 (高性能、易理解)
+Multi-Paxos & Raft — Industry standards (high performance, ease of understanding)
        ↓
-PBFT & HotStuff —— 区块链时代 (拜占庭容错)
+PBFT & HotStuff — Blockchain era (Byzantine fault tolerance)
 ```
 
-Paxos 及其变种算法为现代分布式系统提供了三大核心支撑：
+Paxos and its algorithmic variants provide three fundamental pillars for modern distributed systems:
 
-1. **一致性保证**：实现了线性一致性（Linearizability），使得分布式数据库可以像单机数据库一样被理解和使用。
-2. **高可用架构**：通过状态机复制（SMR）模型，确立了主备复制和自动故障转移的标准工程实践。
-3. **容错边界**：明确了分布式系统在不同网络模型下的容错极限（如 $N \ge 2f+1$），为系统架构设计提供了理论上界。
+1. **Consistency guarantees**: Implement linearizability, enabling distributed databases to be understood and used like single-machine databases.
+2. **Highly available architecture**: Through the state machine replication (SMR) model, establish standard engineering practices for primary-backup replication and automatic failover.
+3. **Fault-tolerance bounds**: Define the fault-tolerance limits of distributed systems under different network models (such as $N \ge 2f+1$), providing theoretical upper bounds for system architecture design.
 
-### 9.3 学术价值与能力培养
+### 9.3 Academic Value and Development of Analytical Skills
 
-深入研习 Paxos 算法族是培养高阶分布式系统思维的必经之路。
+An in-depth study of the Paxos algorithm family is an essential step in developing advanced distributed systems reasoning.
 
-- **数学严谨性训练**：学习如何通过不变式（Invariants）和归纳法证明复杂并发系统的安全性，培养“不信任直觉、只信任证明”的科学态度。
-- **系统抽象能力**：理解如何将复杂的物理故障（网络分区、节点宕机）抽象为数学模型（消息丢失、进程暂停），掌握系统建模的核心方法。
+- **Training in mathematical rigor**: Learn how to prove the safety of complex concurrent systems using invariants and induction, developing the scientific attitude of trusting proofs rather than intuition.
+- **System abstraction skills**: Understand how complex physical failures (network partitions and node crashes) can be abstracted into mathematical models (message loss and process suspension), mastering the fundamental methods of system modeling.
 
-### 9.4 未来研究方向
+### 9.4 Future Research Directions
 
-尽管 Paxos 理论已臻成熟，但随着计算环境的演变，新的挑战仍在不断涌现：
+Although Paxos theory has matured, new challenges continue to emerge as computing environments evolve:
 
-- **跨层级优化**：结合新一代硬件（如 RDMA, NVM）特性，打破软件层面的性能瓶颈。
-- **新计算范式适配**：在边缘计算（高延迟、弱连接）和量子网络（量子纠缠）等新型环境中探索共识机制的适用性。
-- **智能化运维**：利用机器学习（AI for Systems）预测网络抖动和节点故障，实现智能化的 Leader 调度和参数自适应。
+- **Cross-layer optimization**: Exploit the characteristics of next-generation hardware (such as RDMA and NVM) to overcome software-level performance bottlenecks.
+- **Adaptation to new computing paradigms**: Explore the applicability of consensus mechanisms in emerging environments such as edge computing (high latency and weak connectivity) and quantum networks (quantum entanglement).
+- **Intelligent operations and maintenance**: Use machine learning (AI for Systems) to predict network jitter and node failures, enabling intelligent Leader scheduling and adaptive parameter tuning.
 
-### 9.5 学习建议
+### 9.5 Learning Recommendations
 
-对于希望深入掌握分布式共识的读者，建议遵循以下“螺旋式上升”的学习路径：
+Readers seeking an in-depth mastery of distributed consensus are advised to follow this progressive, iterative learning path:
 
-1. **理论溯源**：阅读 Lamport 的原著 _The Part-Time Parliament_ 和 _Paxos Made Simple_，体会算法设计的原始直觉 [1,2]。
-2. **工程实践**：尝试实现一个简化版的 Raft 或 Multi-Paxos，在处理日志截断、成员变更等边缘情况中加深理解。
-3. **源码研读**：深入分析生产级系统（如 Etcd, ZooKeeper）的源码，理解理论模型如何转化为健壮的工业代码 [8,9]。
+1. **Explore the theoretical origins**: Read Lamport's original works, _The Part-Time Parliament_ and _Paxos Made Simple_, to appreciate the original intuition behind the algorithm design [1,2].
+2. **Engineering practice**: Attempt to implement a simplified version of Raft or Multi-Paxos, deepening understanding by handling edge cases such as log truncation and membership changes.
+3. **Source code study**: Analyze the source code of production-grade systems (such as Etcd and ZooKeeper) in depth to understand how theoretical models are transformed into robust industrial code [8,9].
 
-### 9.6 结语
+### 9.6 Concluding Remarks
 
-Paxos 算法族是理论计算机科学“皇冠上的明珠”，它以极简的数学模型解决了最棘手的工程问题。在分布式系统日益成为数字社会基础设施的今天，掌握 Paxos 不仅是技术人员的必修课，更是理解现代计算架构逻辑的关键钥匙。
+The Paxos algorithm family is a crown jewel of theoretical computer science, addressing some of the most challenging engineering problems through an exceptionally simple mathematical model. As distributed systems increasingly become the infrastructure of digital society, mastery of Paxos is not only essential for technical professionals but also key to understanding the underlying logic of modern computing architectures.
 
-随着技术的不断演进，Paxos 所蕴含的“容错”、“共识”与“一致性”思想，将继续在更广泛的领域闪耀光芒。深入理解这一经典算法族，既是对计算机科学理论传统的传承，也是面向未来技术挑战的必要准备。
+As technology continues to evolve, the principles of fault tolerance, consensus, and consistency embodied in Paxos will continue to have an impact across an increasingly broad range of domains. Understanding this classic algorithm family in depth both preserves the theoretical tradition of computer science and provides essential preparation for future technological challenges.
 
 ---
 
-## 10. 附录：术语表 (Glossary)
+## 10. Appendix: Glossary
 
-本术语表包含文档中所有重要的分布式系统和 Paxos 算法相关术语，按字母顺序排列，便于快速查找和理解。
+This glossary contains all important terms related to distributed systems and the Paxos algorithm used in this document, arranged alphabetically for convenient reference and understanding.
 
-### 10.1 核心术语 (Key Terms)
+### 10.1 Key Terms
 
-| 术语                                             | 定义                                                                                         | 说明                                                                                                                             |
+| Term | Definition | Explanation |
 | :----------------------------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| **安全性 (Safety)**                              | 系统永远不会产生错误结果的性质。在分布式共识中，安全性确保所有正确的进程对同一个值达成一致。 | **相关概念**：活性、一致性。**应用场景**：Paxos 优先保证安全性，即使在网络分区或节点故障时也宁可停止服务而不产生错误结果。       |
-| **安全性优先策略 (Safety-First Strategy)**       | 优先保证系统不产生错误结果的设计原则。                                                       | **技术实现**：通过两阶段协议和多数派机制确保一致性。**相关概念**：最终活性保证                                                   |
-| **拜占庭故障 (Byzantine Failure)**               | 进程可能发送任意错误消息的故障类型，包括恶意行为。                                           | **对比**：比崩溃故障更容易处理。**相关概念**：崩溃故障、PBFT                                                                     |
-| **并发冲突 (Concurrent Conflicts)**              | 多个操作同时执行导致的冲突。                                                                 | **场景**：多个提议者同时提出不同的提案值。**解决方案**：通过提案编号和两阶段协议解决。                                           |
-| **部分故障 (Partial Failures)**                  | 系统中部分组件故障而其他组件正常的情况。                                                     | **挑战**：某些接受者可能在协商过程中发生故障。                                                                                   |
-| **部分同步假设 (Partial Synchrony)**             | 网络在某个时间点后变为同步的假设。                                                           | **作用**：Paxos 算法依赖此假设来保证活性。**相关概念**：故障检测器                                                               |
-| **脑裂问题 (Split-Brain)**                       | 网络分区导致多个子系统同时认为自己是主系统的问题。                                           | **危害**：可能导致数据不一致和系统状态冲突。**解决方案**：通过多数派机制避免脑裂。                                               |
-| **崩溃故障 (Crash Failure)**                     | 进程停止执行但不会发送错误消息的故障类型。                                                   | **特征**：进程完全停止响应；不会发送错误消息；可通过超时检测。**对比**：比拜占庭故障更容易处理。**相关概念**：拜占庭故障         |
-| **多数派 (Majority Quorum)**                     | 超过半数的节点集合，用于确保分布式系统中的一致性决策。                                       | **计算公式**：$\lfloor \frac{n}{2} \rfloor + 1$。**重要性**：任意两个多数派必有交集，保证一致性。**相关概念**：仲裁规模、容错性  |
-| **分布式系统 (Distributed Systems)**             | 由多个独立的计算节点通过网络连接组成的系统，协同完成任务。                                   | **特征**：节点分布、并发执行、故障独立性、资源共享。**挑战**：网络分区、并发冲突、部分故障等。**相关概念**：共识问题、一致性理论 |
-| **FLP 不可能性定理 (FLP Impossibility Theorem)** | 证明在异步网络中无法同时保证共识算法的安全性和活性的理论结果 [3]。                           | **核心内容**：异步网络中，即使一个进程故障，也不存在保证终止的确定性共识算法。**相关概念**：异步环境、安全性、活性               |
-| **非平凡性 (Non-triviality)**                    | 共识算法的基本要求，确保算法不会产生无意义的结果（如总是返回预设值）。                       | **在 Paxos 中的体现**：最终选定的值必须是某个 Proposer 实际提议的值。**相关概念**：有效性                                        |
-| **共识算法 (Consensus Algorithm)**               | 用于在分布式环境中让多个节点对某个值达成一致的算法。                                         | **基本性质**：一致性、有效性、终止性。**典型算法**：Paxos、Raft、PBFT                                                            |
-| **共识问题 (Consensus Problem)**                 | 分布式系统中多个节点对某个值或决策达成一致的问题。                                           | **重要性**：分布式系统理论基础、状态机复制核心。**挑战**：异步、不可靠网络、节点故障。                                           |
-| **概率性终止 (Probabilistic Termination)**       | 算法以高概率在有限时间内终止的性质。                                                         | **实现**：随机化、指数退避。**意义**：提供实用的终止保证。                                                                       |
-| **故障不确定性 (Failure Uncertainty)**           | 无法区分进程崩溃和网络延迟的问题。                                                           | **挑战**：异步环境中难以准确判断节点状态。                                                                                       |
-| **故障检测器 (Failure Detector)**                | 用于检测系统中节点故障状态的机制。                                                           | **类型**：◇S（最终强）、◇W（最终弱）。**作用**：帮助 Paxos 保证活性。**相关概念**：部分同步假设                                  |
-| **故障恢复机制 (Failure Recovery)**              | 系统从故障状态恢复到正常状态的能力。                                                         | **实现**：故障节点重连后自动同步最新状态。                                                                                       |
-| **活锁 (Livelock)**                              | 系统持续运行但无法取得进展的状态。                                                           | **原因**：消息丢失/延迟导致无法终止（如 Proposer 竞争）。**解决方案**：随机化、指数退避。                                        |
-| **活跃进程 (Live Processes)**                    | 正常运行且能够响应消息的进程。                                                               | **要求**：Paxos 要求至少 $f + 1$ 个活跃进程。                                                                                    |
-| **活性 (Liveness)**                              | 系统最终会产生正确结果的性质（最终会终止）。                                                 | **挑战**：异步环境中难以同时保证安全性和活性。**相关概念**：安全性、终止性                                                       |
-| **接受者 (Acceptor)**                            | 负责接受或拒绝提案的角色，维护 `promised_n`, `accepted_n`, `accepted_value`。                | **相关概念**：提议者、学习者、多数派                                                                                             |
-| **进程 (Process)**                               | 分布式系统中的独立计算实体（物理机/虚拟机/进程）。                                           | **角色**：Proposer, Acceptor, Learner。                                                                                          |
-| **仲裁规模 (Quorum Size)**                       | 参与决策的最小节点数量。通常为 $\lfloor \frac{n}{2} \rfloor + 1$。                           | **作用**：确保仲裁集合有交集，保证一致性。                                                                                       |
-| **两阶段提交 (Two-Phase Commit)**                | Paxos 的核心协议机制，包含 Prepare 和 Accept 阶段。                                          | **相关概念**：提议者、接受者                                                                                                     |
-| **确定性要求 (Determinism)**                     | 算法必须在有限步骤内做出决定的约束。                                                         | **挑战**：与异步性和故障不确定性矛盾。                                                                                           |
-| **容错性 (Fault Tolerance)**                     | 系统在部分组件故障时仍能正常工作的能力。                                                     | **实现**：冗余、多数派机制 [1,2]。                                                                                               |
-| **系统模型 (System Model)**                      | 描述分布式系统行为和约束的抽象框架。                                                         | **组成**：进程/通信模型、故障/容错模型、网络/时序假设。                                                                          |
-| **状态机复制 (State Machine Replication)**       | 通过在多个节点上复制相同的状态机来实现容错的技术。                                           | **基础**：需共识算法确保操作序列一致 [1,2]。                                                                                     |
-| **提议者 (Proposer)**                            | 负责发起提案的角色，通过两阶段协议推动共识达成。                                             | **相关概念**：接受者、学习者、两阶段提交                                                                                         |
-| **网络分区 (Network Partition)**                 | 网络故障导致系统被分割成多个无法通信的子集群。                                               | **后果**：脑裂风险。**应对**：多数派机制。                                                                                       |
-| **网络异常 (Network Anomalies)**                 | 消息丢失、延迟、重复、乱序等情况。                                                           | **影响**：可能导致活锁。                                                                                                         |
-| **学习者 (Learner)**                             | 负责学习已选定值的角色，监听 Accepted 消息。                                                 | **相关概念**：提议者、接受者、状态机复制                                                                                         |
-| **一致性 (Consistency)**                         | 所有正确的进程必须对同一个值达成一致。                                                       | **相关概念**：有效性、终止性                                                                                                     |
-| **一致性理论 (Consistency Theory)**              | 研究分布式系统中数据一致性保证的理论框架。                                                   | **发展**：推动容错计算发展。                                                                                                     |
-| **有效性 (Validity)**                            | 决定的值必须是某个进程提议的值。                                                             | **作用**：确保非平凡性。                                                                                                         |
-| **异步环境 (Asynchronous Environment)**          | 进程速度和消息延迟无上界的环境。                                                             | **挑战**：无法准确检测故障（FLP 定理）。**相关概念**：FLP 不可能性定理、故障检测器                                               |
-| **异步消息传递 (Asynchronous Message Passing)**  | 消息传递没有时间保证的通信模型。                                                             | **特性**：消息丢失/延迟/乱序。**应对**：重传、序列号。                                                                           |
-| **异步性 (Asynchrony)**                          | 系统中进程执行和消息传递时间的不确定性。                                                     | **影响**：故障检测困难。                                                                                                         |
-| **异步网络模型 (Asynchronous Network Model)**    | 网络传输延迟没有上界的通信模型。                                                             | **应用**：Paxos 在此模型下保证安全性。                                                                                           |
-| **正确性 (Correctness)**                         | 算法产生符合规范的结果。                                                                     | **验证**：形式化方法。                                                                                                           |
-| **终止性 (Termination)**                         | 所有正确的进程最终都会做出决定。                                                             | **挑战**：异步环境难保证。**解决方案**：概率性终止。                                                                             |
-| **最终活性保证 (Eventual Liveness)**             | 系统最终会产生正确结果的性质。                                                               | **实现**：故障检测器、最终同步假设。**相关概念**：安全性优先策略                                                                 |
+| **Safety** | The property that a system never produces an incorrect result. In distributed consensus, safety ensures that all correct processes agree on the same value. | **Related concepts**: Liveness, consistency. **Application**: Paxos prioritizes safety, preferring to suspend service rather than produce incorrect results even during network partitions or node failures. |
+| **Safety-First Strategy** | A design principle that prioritizes preventing incorrect system results. | **Implementation**: Ensures consistency through a two-phase protocol and majority mechanism. **Related concept**: Eventual liveness. |
+| **Byzantine Failure** | A failure type in which a process may send arbitrary erroneous messages, including malicious behavior. | **Comparison**: Easier to handle than crash failures. **Related concepts**: Crash failure, PBFT. |
+| **Concurrent Conflicts** | Conflicts arising from the simultaneous execution of multiple operations. | **Scenario**: Multiple Proposers simultaneously propose different values. **Solution**: Resolve conflicts using proposal numbers and the two-phase protocol. |
+| **Partial Failures** | A situation in which some system components fail while others operate normally. | **Challenge**: Some Acceptors may fail during the agreement process. |
+| **Partial Synchrony** | The assumption that a network becomes synchronous after some point in time. | **Purpose**: Paxos relies on this assumption to guarantee liveness. **Related concept**: Failure detector. |
+| **Split-Brain** | A problem in which network partitions cause multiple subsystems to simultaneously consider themselves the primary system. | **Risk**: May result in inconsistent data and conflicting system states. **Solution**: Use a majority mechanism to prevent split-brain. |
+| **Crash Failure** | A failure type in which a process stops executing but does not send erroneous messages. | **Characteristics**: The process stops responding entirely; it does not send erroneous messages; it can be detected through timeouts. **Comparison**: Easier to handle than Byzantine failures. **Related concept**: Byzantine failure. |
+| **Majority Quorum** | A set containing more than half of the nodes, used to ensure consistent decisions in distributed systems. | **Formula**: $\lfloor \frac{n}{2} \rfloor + 1$. **Importance**: Any two majority quorums intersect, guaranteeing consistency. **Related concepts**: Quorum size, fault tolerance. |
+| **Distributed Systems** | Systems composed of multiple independent computing nodes connected through a network that cooperate to complete tasks. | **Characteristics**: Node distribution, concurrent execution, independent failures, resource sharing. **Challenges**: Network partitions, concurrent conflicts, partial failures, and others. **Related concepts**: Consensus problem, consistency theory. |
+| **FLP Impossibility Theorem** | A theoretical result proving that safety and liveness cannot both be guaranteed by consensus algorithms in asynchronous networks [3]. | **Core result**: Even with one process failure in an asynchronous network, no deterministic consensus algorithm guarantees termination. **Related concepts**: Asynchronous environment, safety, liveness. |
+| **Non-triviality** | A fundamental requirement of consensus algorithms that ensures they do not produce meaningless results (such as always returning a predetermined value). | **In Paxos**: The ultimately chosen value must have actually been proposed by some Proposer. **Related concept**: Validity. |
+| **Consensus Algorithm** | An algorithm used to enable multiple nodes in a distributed environment to agree on a value. | **Fundamental properties**: Agreement, validity, termination. **Representative algorithms**: Paxos, Raft, PBFT. |
+| **Consensus Problem** | The problem of multiple nodes in a distributed system reaching agreement on a value or decision. | **Importance**: A foundation of distributed systems theory and the core of state machine replication. **Challenges**: Asynchronous, unreliable networks and node failures. |
+| **Probabilistic Termination** | The property that an algorithm terminates within finite time with high probability. | **Implementation**: Randomization, exponential backoff. **Significance**: Provides practical termination guarantees. |
+| **Failure Uncertainty** | The problem of being unable to distinguish process crashes from network delays. | **Challenge**: Accurately determining node status in asynchronous environments is difficult. |
+| **Failure Detector** | A mechanism used to detect node failures within a system. | **Types**: ◇S (eventually strong), ◇W (eventually weak). **Purpose**: Helps Paxos guarantee liveness. **Related concept**: Partial synchrony assumption. |
+| **Failure Recovery** | The ability of a system to recover from a failed state to normal operation. | **Implementation**: Failed nodes automatically synchronize the latest state after reconnecting. |
+| **Livelock** | A state in which a system continues executing but cannot make progress. | **Cause**: Message loss or delay prevents termination (for example, competition among Proposers). **Solution**: Randomization, exponential backoff. |
+| **Live Processes** | Processes operating normally and capable of responding to messages. | **Requirement**: Paxos requires at least $f + 1$ live processes. |
+| **Liveness** | The property that a system eventually produces a correct result (eventually terminates). | **Challenge**: Guaranteeing both safety and liveness in asynchronous environments is difficult. **Related concepts**: Safety, termination. |
+| **Acceptor** | A role responsible for accepting or rejecting proposals, maintaining `promised_n, `accepted_n, and `accepted_value. | **Related concepts**: Proposer, Learner, majority quorum. |
+| **Process** | An independent computing entity in a distributed system (physical machine, virtual machine, or process). | **Roles**: Proposer, Acceptor, Learner. |
+| **Quorum Size** | The minimum number of nodes participating in a decision. Usually $\lfloor \frac{n}{2} \rfloor + 1$. | **Purpose**: Ensures quorum intersection and guarantees consistency. |
+| **Two-Phase Commit** | The core protocol mechanism of Paxos, comprising the Prepare and Accept phases. | **Related concepts**: Proposer, Acceptor. |
+| **Determinism** | A constraint requiring the algorithm to make a decision within a finite number of steps. | **Challenge**: Conflicts with asynchrony and failure uncertainty. |
+| **Fault Tolerance** | The ability of a system to continue operating normally when some components fail. | **Implementation**: Redundancy, majority mechanisms [1,2]. |
+| **System Model** | An abstract framework describing the behavior and constraints of distributed systems. | **Components**: Process and communication models, failure and fault-tolerance models, network and timing assumptions. |
+| **State Machine Replication** | A technique for achieving fault tolerance by replicating identical state machines across multiple nodes. | **Foundation**: A consensus algorithm is needed to ensure consistent operation sequences [1,2]. |
+| **Proposer** | A role responsible for initiating proposals and advancing consensus through a two-phase protocol. | **Related concepts**: Acceptor, Learner, two-phase commit. |
+| **Network Partition** | A network failure that divides a system into multiple subclusters unable to communicate with one another. | **Consequence**: Split-brain risk. **Countermeasure**: Majority mechanism. |
+| **Network Anomalies** | Conditions including message loss, delay, duplication, and reordering. | **Impact**: May cause livelock. |
+| **Learner** | A role responsible for learning chosen values by listening for Accepted messages. | **Related concepts**: Proposer, Acceptor, state machine replication. |
+| **Consistency** | All correct processes must agree on the same value. | **Related concepts**: Validity, termination. |
+| **Consistency Theory** | A theoretical framework studying data consistency guarantees in distributed systems. | **Development**: Advances fault-tolerant computing. |
+| **Validity** | A decided value must have been proposed by some process. | **Purpose**: Ensures non-triviality. |
+| **Asynchronous Environment** | An environment with no upper bounds on process execution speed or message delay. | **Challenge**: Failures cannot be accurately detected (FLP theorem). **Related concepts**: FLP impossibility theorem, failure detector. |
+| **Asynchronous Message Passing** | A communication model without timing guarantees for message delivery. | **Characteristics**: Message loss, delay, and reordering. **Countermeasures**: Retransmission, sequence numbers. |
+| **Asynchrony** | Uncertainty in process execution and message delivery times within a system. | **Impact**: Difficult failure detection. |
+| **Asynchronous Network Model** | A communication model in which network transmission delays have no upper bound. | **Application**: Paxos guarantees safety under this model. |
+| **Correctness** | The property that an algorithm produces results conforming to its specification. | **Verification**: Formal methods. |
+| **Termination** | All correct processes eventually make a decision. | **Challenge**: Difficult to guarantee in asynchronous environments. **Solution**: Probabilistic termination. |
+| **Eventual Liveness** | The property that a system eventually produces a correct result. | **Implementation**: Failure detectors, eventual synchrony assumptions. **Related concept**: Safety-first strategy. |
 
-### 10.2 符号说明 (Notation)
+### 10.2 Notation
 
-本节列出文档中使用的主要数学符号和变量，便于读者快速查找和理解算法描述。
+This section lists the main mathematical symbols and variables used in the document to help readers quickly locate and understand algorithm descriptions.
 
-#### 10.2.1 基本符号与状态变量
+#### 10.2.1 Basic Symbols and State Variables
 
-| 符号                       | 含义                     | 说明                                         |
+| Symbol | Meaning | Explanation |
 | :------------------------- | :----------------------- | :------------------------------------------- |
-| **$n$**                    | 提案号 (Proposal Number) | 标识提案的唯一性和优先级                     |
-| **$v$**                    | 提案值 (Proposal Value)  | 共识要达成一致的具体值                       |
-| **$\langle n, v \rangle$** | 提案 (Proposal)          | 包含提案号和提案值的数据结构                 |
-| **$promised\_n$**          | 承诺的最大提案号         | Acceptor 不再接受 $< promised\_n$ 的 Prepare |
-| **$accepted\_n$**          | 已接受的提案号           | Acceptor 最近一次接受的提案编号              |
-| **$accepted\_value$**      | 已接受的提案值           | Acceptor 最近一次接受的具体值                |
+| **$n$** | Proposal Number | Identifies the uniqueness and priority of a proposal |
+| **$v$** | Proposal Value | The specific value on which consensus is to be reached |
+| **$\langle n, v \rangle$** | Proposal | Data structure containing a proposal number and value |
+| **$promised\_n$** | Highest promised proposal number | An Acceptor no longer accepts Prepare requests with numbers $< promised\_n$ |
+| **$accepted\_n$** | Accepted proposal number | The number of the proposal most recently accepted by an Acceptor |
+| **$accepted\_value$** | Accepted proposal value | The specific value most recently accepted by an Acceptor |
 
-#### 10.2.2 集合与逻辑符号
+#### 10.2.2 Set and Logical Symbols
 
-| 符号                  | 含义                | 说明                        |
+| Symbol | Meaning | Explanation |
 | :-------------------- | :------------------ | :-------------------------- |
-| **$Q$**               | 多数派集合 (Quorum) | $\|Q\| > \|A\|/2$，保证交集 |
-| **$R$**               | Promise 响应集合    | Prepare 阶段收到的响应集合  |
-| **$A$**               | Acceptor 集合       | 系统中所有 Acceptor 节点    |
-| **$P$**               | Proposer 集合       | 系统中所有 Proposer 节点    |
-| **$\forall$**         | 全称量词            | "对于所有"                  |
-| **$\exists$**         | 存在量词            | "存在"                      |
-| **$\wedge$ / $\vee$** | 逻辑与 / 逻辑或     |                             |
-| **$\rightarrow$**     | 逻辑蕴含            | "如果...那么..."            |
+| **$Q$** | Majority set (Quorum) | $\|Q\| > \|A\|/2$, ensuring intersection |
+| **$R$** | Set of Promise responses | Set of responses received during the Prepare phase |
+| **$A$** | Set of Acceptors | All Acceptor nodes in the system |
+| **$P$** | Set of Proposers | All Proposer nodes in the system |
+| **$\forall$** | Universal quantifier | "For all" |
+| **$\exists$** | Existential quantifier | "There exists" |
+| **$\wedge$ / $\vee$** | Logical AND / logical OR | |
+| **$\rightarrow$** | Logical implication | "If ... then ..." |
 
-#### 10.2.3 消息类型
+#### 10.2.3 Message Types
 
-| 消息         | 参数                              | 说明                       |
+| Message | Parameters | Explanation |
 | :----------- | :-------------------------------- | :------------------------- |
-| **Prepare**  | $n$                               | 准备请求                   |
-| **Promise**  | $n, accepted\_n, accepted\_value$ | 承诺响应，反馈已接受的提案 |
-| **Accept**   | $n, v$                            | 接受请求                   |
-| **Accepted** | $n, v$                            | 接受响应                   |
-| **NACK**     | $promised\_n$                     | 拒绝响应                   |
+| **Prepare** | $n$ | Prepare request |
+| **Promise** | $n, accepted\_n, accepted\_value$ | Promise response, reporting an accepted proposal |
+| **Accept** | $n, v$ | Accept request |
+| **Accepted** | $n, v$ | Acceptance response |
+| **NACK** | $promised\_n$ | Rejection response |
 
 ---
 
-## 11. 参考文献
+## 11. References
 
 [1] **Lamport, L.** (1998). The Part-Time Parliament. _ACM Transactions on Computer Systems_, 16(2), 133-169. DOI: 10.1145/279227.279229
 
@@ -1129,6 +1129,6 @@ Paxos 算法族是理论计算机科学“皇冠上的明珠”，它以极简�
 
 ---
 
-## 12. 参考网站
+## 12. Reference Websites
 
 1. **Juan Ignacio Vimberg**: [Paxos Playground](https://jivimberg.io/paxos-playground/src/main/html/)
