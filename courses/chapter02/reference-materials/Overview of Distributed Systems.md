@@ -2281,211 +2281,211 @@ Output: Elected leader
 | **Fairness** | All nodes have equal opportunities | Relatively long election time | Small-scale clusters |
 | **Ease of implementation** | Clear logic, easy to implement | Complex topology maintenance | Specific applications |
 
-#### 6.4.4 基于分布式锁的选举
+#### 6.4.4 Distributed Lock-Based Election
 
-**基于分布式锁的选举原理**：
+**Principles of distributed lock-based election**:
 
-基于分布式锁的领导者选举是现代分布式系统中最常用的选举方式，它依赖外部的协调服务（如 ZooKeeper、etcd、Consul）来实现选举过程。
+Distributed lock-based leader election is the most commonly used election method in modern distributed systems. It relies on external coordination services (such as ZooKeeper, etcd, and Consul) to implement the election process.
 
-**核心思想**：
+**Core ideas**:
 
-- **外部协调**：依赖专门的协调服务提供分布式锁功能
-- **锁竞争**：多个候选者同时尝试获取同一个分布式锁
-- **锁持有者**：成功获取锁的节点成为领导者
-- **租约机制**：通过租约（Lease）机制维持领导权
+- **External coordination**: Rely on a dedicated coordination service to provide distributed locking functionality.
+- **Lock contention**: Multiple candidates simultaneously attempt to acquire the same distributed lock.
+- **Lock holder**: The node that successfully acquires the lock becomes the leader.
+- **Lease mechanism**: Maintain leadership through a lease mechanism.
 
-**核心算法（伪代码）**：
+**Core algorithm (pseudocode)**:
 
 ```algorithm
-算法：基于分布式锁的领导者选举
-输入：节点ID，锁路径，租约时间
-输出：选举结果
+Algorithm: Distributed Lock-Based Leader Election
+Input: Node ID, lock path, lease duration
+Output: Election result
 
-1. 选举发起
-   FOR 每个候选节点:
-       尝试获取分布式锁（锁路径 + 节点ID）
-       设置锁的租约时间
+1. Initiate election
+   FOR each candidate node:
+       Attempt to acquire the distributed lock (lock path + node ID)
+       Set the lock lease duration
 
-2. 锁竞争
-   IF 成功获取锁:
-       成为领导者
-       定期续约锁
-       执行领导者职责
+2. Lock contention
+   IF the lock is successfully acquired:
+       Become the leader
+       Periodically renew the lock lease
+       Perform leader duties
    ELSE:
-       监听锁释放事件
-       等待下次选举机会
+       Watch for lock release events
+       Wait for the next election opportunity
 
-3. 领导权维持
-   WHILE 是领导者:
-       定期续约锁（租约时间的 1/3）
-       IF 续约失败:
-           放弃领导权
-           重新参与选举
+3. Maintain leadership
+   WHILE the node is the leader:
+       Periodically renew the lock lease (1/3 of the lease duration)
+       IF renewal fails:
+           Relinquish leadership
+           Participate in the election again
 
-4. 故障处理
-   IF 领导者故障:
-       锁自动过期释放
-       其他节点检测到锁释放
-       重新开始选举过程
+4. Failure handling
+   IF the leader fails:
+       The lock automatically expires and is released
+       Other nodes detect the lock release
+       Restart the election process
 ```
 
-**算法特点分析**：
+**Analysis of algorithm characteristics**:
 
-| 特性 | 优点 | 缺点 | 适用场景 |
+| Characteristic | Advantages | Disadvantages | Application Scenarios |
 |------|------|------|----------|
-| **可靠性** | 依赖成熟的协调服务 | 增加系统复杂度 | 生产环境 |
-| **一致性** | 强一致性保证 | 性能开销较大 | 金融、数据库 |
-| **扩展性** | 支持大规模集群 | 协调服务成为瓶颈 | 大规模系统 |
-| **容错性** | 自动故障检测和恢复 | 依赖外部服务可用性 | 高可用系统 |
+| **Reliability** | Relies on mature coordination services | Increases system complexity | Production environments |
+| **Consistency** | Strong consistency guarantees | Relatively high performance overhead | Finance, databases |
+| **Scalability** | Supports large-scale clusters | The coordination service becomes a bottleneck | Large-scale systems |
+| **Fault tolerance** | Automatic failure detection and recovery | Depends on external service availability | Highly available systems |
 
-**技术实现对比**：
+**Comparison of technical implementations**:
 
-| 实现方式 | 当前版本 | 核心机制 | 优点 | 缺点 | 适用场景 |
+| Implementation | Current Version | Core Mechanism | Advantages | Disadvantages | Application Scenarios |
 |----------|----------|----------|------|------|----------|
-| **ZooKeeper** | 3.9.x | 临时顺序节点 | 强一致性、成熟稳定 | 运维复杂、性能一般 | 对一致性要求高的系统 |
-| **etcd** | 3.5.x | 租约 + 事务 | 性能好、API 简洁 | 相对较新、生态较小 | 云原生、Kubernetes |
-| **Consul** | 1.17.x | 会话 + KV 存储 | 功能丰富、易用性好 | 内存占用大 | 微服务架构 |
-| **Redis** | 7.2.x | Redlock 算法 | 性能极高、部署简单 | 一致性较弱 | 对性能要求高的场景 |
+| **ZooKeeper** | 3.9.x | Ephemeral sequential nodes | Strong consistency, mature and stable | Complex operations and maintenance, moderate performance | Systems with stringent consistency requirements |
+| **etcd** | 3.5.x | Leases + transactions | Good performance, simple API | Relatively new, smaller ecosystem | Cloud-native applications, Kubernetes |
+| **Consul** | 1.17.x | Sessions + KV storage | Rich functionality, ease of use | High memory consumption | Microservices architectures |
+| **Redis** | 7.2.x | Redlock algorithm | Extremely high performance, simple deployment | Weaker consistency | Performance-critical scenarios |
 
-**实际应用场景**：
+**Practical application scenarios**:
 
-| 应用 | 使用原因 | 典型配置 |
+| Application | Reason for Use | Typical Configuration |
 |------|----------|----------|
-| **Kubernetes 控制器** | 避免多个控制器同时工作 | etcd 租约 15s |
-| **数据库主从切换** | 确保只有一个主节点 | ZooKeeper 会话 30s |
-| **分布式任务调度** | 防止任务重复执行 | 锁超时 60s |
-| **微服务配置中心** | 保证配置更新的一致性 | Consul 会话 10s |
+| **Kubernetes controllers** | Prevent multiple controllers from operating simultaneously | etcd lease: 15s |
+| **Database primary-replica failover** | Ensure that there is only one primary node | ZooKeeper session: 30s |
+| **Distributed task scheduling** | Prevent duplicate task execution | Lock timeout: 60s |
+| **Microservices configuration center** | Ensure consistency of configuration updates | Consul session: 10s |
 
-**性能特征**：
+**Performance characteristics**:
 
-| 系统 | 选举延迟（3 节点） | 可用性 | 一致性保证 | 协议/机制说明 |
+| System | Election Latency (3 Nodes) | Availability | Consistency Guarantee | Protocol/Mechanism Description |
 |------|-------------------|--------|------------|---------------|
-| **ZooKeeper** | ~25-60s | 99.9% | 强一致性 | ZAB 协议，需要过半节点，受网络和负载影响较大 |
-| **etcd** | ~1-5s | 99.9% | 强一致性 | Raft 协议，需要过半节点，默认选举超时 1s |
-| **Consul** | ~500ms-2s | 99.9% | 强一致性 | Raft 协议，需要过半节点，默认 leader lease 500ms |
-| **Redis** | ~5-30s | 99.5% | 最终一致性 | Sentinel 多数投票机制，依赖多数实例，异步复制 |
+| **ZooKeeper** | ~25-60s | 99.9% | Strong consistency | ZAB protocol; requires a majority of nodes and is substantially affected by network conditions and workload |
+| **etcd** | ~1-5s | 99.9% | Strong consistency | Raft protocol; requires a majority of nodes; default election timeout: 1s |
+| **Consul** | ~500ms-2s | 99.9% | Strong consistency | Raft protocol; requires a majority of nodes; default leader lease: 500ms |
+| **Redis** | ~5-30s | 99.5% | Eventual consistency | Sentinel majority voting mechanism; depends on a majority of instances; asynchronous replication |
 
-**数据来源说明**：
-- ZooKeeper 选举延迟数据来源于 Apache ZooKeeper 官方文档和性能测试报告
-- etcd 选举延迟数据来源于 etcd 官方文档中的 Raft 协议配置说明
-- Consul 选举延迟数据来源于 HashiCorp Consul 官方性能文档
-- Redis Sentinel 选举延迟数据来源于 Redis 官方文档和社区测试结果
+**Notes on data sources**:
+- ZooKeeper election latency data comes from official Apache ZooKeeper documentation and performance testing reports.
+- etcd election latency data comes from the Raft protocol configuration description in the official etcd documentation.
+- Consul election latency data comes from official HashiCorp Consul performance documentation.
+- Redis Sentinel election latency data comes from official Redis documentation and community testing results.
 
-#### 6.4.5 算法对比与选择
+#### 6.4.5 Algorithm Comparison and Selection
 
-**四种算法综合对比**：
+**Comprehensive comparison of the four algorithms**:
 
-| 对比维度 | Bully 算法 | Raft 算法 | Ring 算法 | 分布式锁选举 |
+| Comparison Dimension | Bully Algorithm | Raft Algorithm | Ring Algorithm | Distributed Lock-Based Election |
 |----------|------------|-----------|-----------|--------------|
-| **消息复杂度** | O(n²) | O(n) | O(n) | O(1) |
-| **选举时间** | 快速 | 中等 | 较慢 | 很快 |
-| **容错能力** | 中等 | 强 | 弱 | 强 |
-| **实现复杂度** | 简单 | 中等 | 简单 | 中等 |
-| **网络要求** | 全连接 | 任意拓扑 | 环形拓扑 | 任意拓扑 |
-| **一致性保证** | 弱 | 强 | 中等 | 强 |
-| **外部依赖** | 无 | 无 | 无 | 协调服务 |
-| **扩展性** | 差 | 好 | 中等 | 很好 |
+| **Message complexity** | O(n²) | O(n) | O(n) | O(1) |
+| **Election time** | Fast | Moderate | Relatively slow | Very fast |
+| **Fault tolerance** | Moderate | Strong | Weak | Strong |
+| **Implementation complexity** | Simple | Moderate | Simple | Moderate |
+| **Network requirements** | Full connectivity | Arbitrary topology | Ring topology | Arbitrary topology |
+| **Consistency guarantee** | Weak | Strong | Moderate | Strong |
+| **External dependencies** | None | None | None | Coordination service |
+| **Scalability** | Poor | Good | Moderate | Very good |
 
-**选择指南**：
+**Selection guide**:
 
-| 应用场景 | 推荐算法 | 选择理由 | 配置建议 |
+| Application Scenario | Recommended Algorithm | Rationale | Configuration Recommendations |
 |----------|----------|----------|----------|
-| **小规模集群** | Bully | 简单快速 | 3-5 节点 |
-| **生产环境** | Raft / 分布式锁 | 强一致性 | 奇数节点 |
-| **对等网络** | Ring | 公平性好 | 稳定拓扑 |
-| **高可用系统** | Raft / 分布式锁 | 分区容错 | 多副本 |
-| **实时系统** | Bully / 分布式锁 | 选举快速 | 低延迟网络 |
-| **微服务架构** | 分布式锁 | 易于集成 | 外部协调服务 |
-| **云原生应用** | 分布式锁 | 成熟生态 | Kubernetes + etcd |
+| **Small-scale clusters** | Bully | Simple and fast | 3-5 nodes |
+| **Production environments** | Raft / Distributed locks | Strong consistency | Odd number of nodes |
+| **Peer-to-peer networks** | Ring | Good fairness | Stable topology |
+| **Highly available systems** | Raft / Distributed locks | Partition tolerance | Multiple replicas |
+| **Real-time systems** | Bully / Distributed locks | Fast elections | Low-latency network |
+| **Microservices architectures** | Distributed locks | Easy integration | External coordination service |
+| **Cloud-native applications** | Distributed locks | Mature ecosystem | Kubernetes + etcd |
 
-**理论复杂度分析**：
+**Theoretical complexity analysis**:
 
-| 算法类型 | 时间复杂度 | 消息复杂度 | 容错能力 | 推荐场景 |
+| Algorithm Type | Time Complexity | Message Complexity | Fault Tolerance | Recommended Scenarios |
 |---------|------------|------------|----------|----------|
-| **Bully** | O(n) | O(n²) | 可容忍 < 50% 故障 | 小型项目 |
-| **Raft** | O(log n) | O(n) | 可容忍 < 50% 故障 | 中型项目 |
-| **Ring** | O(n) | O(n) | 环断裂时失效 | 特殊拓扑 |
-| **分布式锁** | O(1) | O(1) | 依赖协调服务可用性 | 大型项目 |
+| **Bully** | O(n) | O(n²) | Can tolerate < 50% failures | Small projects |
+| **Raft** | O(log n) | O(n) | Can tolerate < 50% failures | Medium-sized projects |
+| **Ring** | O(n) | O(n) | Fails when the ring is broken | Specialized topologies |
+| **Distributed locks** | O(1) | O(1) | Depends on coordination service availability | Large projects |
 
-**注**：其中 n 为系统中节点数量。实际性能受网络延迟、节点处理能力、系统负载等因素影响。理论复杂度分析基于相关学术文献 [4][5]。
+**Note**: Here, n denotes the number of nodes in the system. Actual performance is affected by factors such as network latency, node processing capacity, and system workload. The theoretical complexity analysis is based on relevant academic literature [4][5].
 
-**技术选型决策树**：
+**Technology selection decision tree**:
 
 ```text
-是否有外部协调服务？
-├─ 是 → 推荐分布式锁选举
-│   ├─ ZooKeeper → 强一致性场景
-│   ├─ etcd → 云原生场景  
-│   ├─ Consul → 微服务场景
-│   └─ Redis → 高性能场景
-└─ 否 → 考虑自实现算法
-    ├─ 节点数 < 10 → Bully 算法
-    ├─ 需要强一致性 → Raft 算法
-    └─ 环形网络 → Ring 算法
+Is an external coordination service available?
+├─ Yes → Recommend distributed lock-based election
+│   ├─ ZooKeeper → Strong consistency scenarios
+│   ├─ etcd → Cloud-native scenarios  
+│   ├─ Consul → Microservices scenarios
+│   └─ Redis → High-performance scenarios
+└─ No → Consider implementing an algorithm independently
+    ├─ Number of nodes < 10 → Bully algorithm
+    ├─ Strong consistency required → Raft algorithm
+    └─ Ring network → Ring algorithm
 ```
 
-通过共识算法、数据分片复制、故障检测和领导者选举，我们已经构建了分布式系统的核心协调机制。然而，在网络不可靠的环境中，还需要解决一个关键问题：如何确保操作的幂等性？这是保证分布式系统数据一致性和业务正确性的最后一道防线。
+Through consensus algorithms, data sharding and replication, failure detection, and leader election, we have established the core coordination mechanisms of distributed systems. However, in environments with unreliable networks, another critical problem remains: how can the idempotency of operations be ensured? This is the final line of defense for ensuring data consistency and business correctness in distributed systems.
 
-### 6.5 幂等性处理
+### 6.5 Idempotency
 
-#### 6.5.1 幂等性概念与重要性
+#### 6.5.1 Concept and Importance of Idempotency
 
-在分布式系统中，由于网络不可靠，同一个操作可能被执行多次。**幂等性**确保重复执行同一操作的结果与执行一次相同。
+In distributed systems, the same operation may be executed multiple times because of network unreliability. **Idempotency** ensures that the result of repeatedly executing an operation is the same as executing it once.
 
-**幂等性处理**就像"银行转账凭证"一样，确保同一笔交易不会被重复执行。
+**Idempotency handling** resembles a bank transfer receipt, ensuring that the same transaction is not executed repeatedly.
 
-**核心概念**：
+**Core concepts**:
 
-- **幂等性**：多次执行同一操作，结果保持一致
-- **幂等键**：用于识别重复请求的唯一标识符
-- **结果缓存**：保存已处理请求的结果，避免重复计算
+- **Idempotency**: The result remains unchanged when the same operation is executed multiple times.
+- **Idempotency key**: A unique identifier used to identify duplicate requests.
+- **Result caching**: Store the results of previously processed requests to avoid redundant computation.
 
-**幂等性分类**：
+**Classification of idempotency**:
 
-| 类型 | 定义 | 示例 | 实现方式 |
-|------|------|------|----------|
-| **天然幂等** | 操作本身具有幂等性 | 查询操作、设置绝对值 | 无需特殊处理 |
-| **业务幂等** | 通过业务逻辑保证幂等 | 转账操作、订单创建 | 唯一键、状态检查 |
-| **技术幂等** | 通过技术手段保证幂等 | 消息去重、接口去重 | 幂等键、版本号 |
+| Type | Definition | Examples | Implementation Method |
+|------|------|----------|----------|
+| **Inherent idempotency** | The operation is intrinsically idempotent | Query operations, setting absolute values | No special handling required |
+| **Business-level idempotency** | Idempotency is ensured through business logic | Transfer operations, order creation | Unique keys, state checks |
+| **Technical idempotency** | Idempotency is ensured through technical mechanisms | Message deduplication, API deduplication | Idempotency keys, version numbers |
 
-#### 6.5.2 幂等性实现模式
+#### 6.5.2 Idempotency Implementation Patterns
 
-**基于唯一键的幂等性实现流程**：
+**Unique key-based idempotency implementation workflow**:
 
-**幂等性处理流程：**
+**Idempotency handling workflow:**
 
-1. 生成请求标识
-   - 组合：用户 ID + 操作类型 + 参数
-   - 生成：唯一的幂等键
+1. Generate a request identifier
+   - Combine: User ID + operation type + parameters.
+   - Generate: A unique idempotency key.
 
-2. 检查重复请求
-   - 查询：是否已处理过该请求
-   - 返回：如果已处理，直接返回之前的结果
+2. Check for duplicate requests
+   - Query: Determine whether the request has already been processed.
+   - Return: If it has already been processed, return the previous result directly.
 
-3. 执行新请求
-   - 处理：执行实际的业务逻辑
-   - 缓存：保存处理结果和时间戳
-   - 清理：定期清理过期的缓存记录
+3. Execute a new request
+   - Process: Execute the actual business logic.
+   - Cache: Store the processing result and timestamp.
+   - Clean up: Periodically remove expired cache records.
 
-**实现要点**：
+**Key implementation considerations**:
 
-| 要点 | 说明 | 注意事项 |
+| Consideration | Description | Points to Note |
 |------|------|----------|
-| **键生成策略** | 确保相同请求生成相同的键 | 参数顺序要一致 |
-| **缓存管理** | 合理设置缓存过期时间 | 平衡内存使用和效果 |
-| **异常处理** | 失败的请求不应被缓存 | 允许失败请求重试 |
-| **并发控制** | 处理并发请求的竞争条件 | 使用锁或原子操作 |
+| **Key generation strategy** | Ensure that identical requests generate identical keys | Parameter ordering must be consistent |
+| **Cache management** | Set an appropriate cache expiration time | Balance memory consumption and effectiveness |
+| **Exception handling** | Failed requests should not be cached | Allow failed requests to be retried |
+| **Concurrency control** | Handle race conditions among concurrent requests | Use locks or atomic operations |
 
-#### 6.5.3 幂等性应用场景
+#### 6.5.3 Idempotency Application Scenarios
 
-**典型应用场景分析**：
+**Analysis of typical application scenarios**:
 
-| 场景 | 问题 | 解决方案 | 效果 |
+| Scenario | Problem | Solution | Effect |
 |------|------|----------|------|
-| **支付系统** | 网络重试导致重复扣款 | 基于订单号的幂等处理 | 确保只扣款一次 |
-| **消息队列** | 消息重复投递 | 基于消息 ID 的去重 | 避免重复处理 |
-| **API 调用** | 客户端重试请求 | 基于请求签名的幂等 | 保证接口稳定性 |
-| **数据同步** | 同步任务重复执行 | 基于数据版本的检查 | 避免数据不一致 |
+| **Payment systems** | Network retries cause duplicate debits | Order number-based idempotency handling | Ensure that funds are debited only once |
+| **Message queues** | Duplicate message delivery | Message ID-based deduplication | Avoid duplicate processing |
+| **API calls** | Clients retry requests | Request signature-based idempotency | Ensure API stability |
+| **Data synchronization** | Repeated execution of synchronization tasks | Data version-based checks | Avoid data inconsistency |
 
 ---
 
