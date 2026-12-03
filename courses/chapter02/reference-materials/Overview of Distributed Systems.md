@@ -452,221 +452,221 @@ Selecting an appropriate architectural pattern requires considering the followin
 
 Having explored the classification of distributed systems, we need to understand two core concepts of distributed system design in greater depth: transparency and scalability. These concepts are not only important characteristics of distributed systems but also major objectives and challenges of system design.
 
-### 3.4 核心概念深度解析
+### 3.4 In-Depth Analysis of Core Concepts
 
-#### 3.4.1 透明性 (Transparency)
+#### 3.4.1 Transparency
 
-**定义**：用户和应用程序无需了解系统的分布式特性就能使用系统。
+**Definition**: Users and applications can use the system without needing to understand its distributed nature.
 
-**透明性类型详解**：
+**Detailed Explanation of Transparency Types**:
 
-| 透明性类型 | 含义 | 实现技术 | 实际案例 |
+| Type of Transparency | Meaning | Implementation Technologies | Practical Example |
 |------------|------|----------|----------|
-| **访问透明性** | 隐藏数据表示和访问方式的差异 | 统一 API、中间件 | 数据库连接池 |
-| **位置透明性** | 隐藏资源的物理位置 | DNS、负载均衡 | CDN 内容分发 |
-| **迁移透明性** | 隐藏资源的移动过程 | 虚拟化、容器编排 | Kubernetes Pod 调度 |
-| **重定位透明性** | 隐藏资源在使用过程中的移动 | 动态路由、代理 | 数据库主从切换 |
-| **复制透明性** | 隐藏资源的多个副本 | 一致性协议、同步机制 | Redis 主从复制 |
-| **并发透明性** | 隐藏多用户并发访问的影响 | 锁机制、事务处理 | 数据库 ACID 特性 |
-| **故障透明性** | 隐藏组件故障和恢复过程 | 冗余设计、故障转移 | 云服务高可用 |
+| **Access transparency** | Conceals differences in data representation and access methods | Unified APIs, middleware | Database connection pools |
+| **Location transparency** | Conceals the physical location of resources | DNS, load balancing | CDN content delivery |
+| **Migration transparency** | Conceals the process of moving resources | Virtualization, container orchestration | Kubernetes Pod scheduling |
+| **Relocation transparency** | Conceals the movement of resources while they are in use | Dynamic routing, proxies | Database primary-replica failover |
+| **Replication transparency** | Conceals the existence of multiple copies of resources | Consistency protocols, synchronization mechanisms | Redis primary-replica replication |
+| **Concurrency transparency** | Conceals the effects of concurrent access by multiple users | Locking mechanisms, transaction processing | Database ACID properties |
+| **Failure transparency** | Conceals component failures and recovery processes | Redundant design, failover | High availability of cloud services |
 
-**透明性的理论意义与实现挑战**：
+**Theoretical Significance and Implementation Challenges of Transparency**:
 
-透明性是分布式系统设计的核心目标之一，但实现透明性面临诸多理论和实践挑战：
+Transparency is one of the fundamental objectives of distributed system design, but its implementation presents numerous theoretical and practical challenges:
 
-1. **透明性与性能的权衡**：
-   - **理论矛盾**：完全透明性可能隐藏重要的性能信息
-   - **实践考虑**：用户有时需要了解系统状态以优化使用方式
-   - **解决方案**：提供可配置的透明性级别
+1. **Trade-off between transparency and performance**:
+   - **Theoretical tension**: Complete transparency may conceal important performance information.
+   - **Practical consideration**: Users sometimes need to understand system state to optimize their usage.
+   - **Solution**: Provide configurable levels of transparency.
 
-2. **透明性的层次性**：
-   - **应用层透明性**：对最终用户隐藏分布式复杂性
-   - **中间件透明性**：对应用开发者隐藏底层分布式细节
-   - **系统层透明性**：对系统管理员提供统一管理接口
+2. **Layers of transparency**:
+   - **Application-layer transparency**: Conceals distributed complexity from end users.
+   - **Middleware transparency**: Conceals underlying distributed implementation details from application developers.
+   - **System-layer transparency**: Provides system administrators with a unified management interface.
 
-3. **透明性实现的技术挑战**：
-   - **状态同步**：如何在保持透明性的同时确保数据一致性
-   - **故障处理**：如何在不暴露内部故障的情况下保证服务连续性
-   - **性能优化**：如何在透明的接口下实现高效的分布式操作
+3. **Technical challenges in implementing transparency**:
+   - **State synchronization**: How to ensure data consistency while maintaining transparency.
+   - **Failure handling**: How to ensure service continuity without exposing internal failures.
+   - **Performance optimization**: How to implement efficient distributed operations behind transparent interfaces.
 
-#### 3.4.2 可扩展性 (Scalability)
+#### 3.4.2 Scalability
 
-**三个维度的可扩展性**：
+**Three Dimensions of Scalability**:
 
-1. **规模可扩展性** (Size Scalability)
-   用户数量: 100 → 1,000 → 10,000 → 1,000,000
-   数据量:   GB → TB → PB → EB
+1. **Size Scalability**
+   Number of users: 100 → 1,000 → 10,000 → 1,000,000
+   Data volume:     GB → TB → PB → EB
 
-2. **地理可扩展性** (Geographic Scalability)  
-   覆盖范围: 本地 → 城市 → 国家 → 全球
-   延迟要求: <1ms → <10ms → <100ms → <500ms
+2. **Geographic Scalability**  
+   Coverage: Local → City → Country → Global
+   Latency requirements: <1ms → <10ms → <100ms → <500ms
 
-3. **管理可扩展性** (Administrative Scalability)
-   管理域:   单一组织 → 多个部门 → 多个公司 → 多个国家
-   复杂度:   简单 → 中等 → 复杂 → 极其复杂
+3. **Administrative Scalability**
+   Administrative domains: Single organization → Multiple departments → Multiple companies → Multiple countries
+   Complexity: Simple → Moderate → Complex → Extremely complex
 
-**扩展策略对比**：
+**Comparison of Scaling Strategies**:
 
-| 扩展方式 | 垂直扩展 (Scale Up) | 水平扩展 (Scale Out) |
+| Scaling Method | Vertical Scaling (Scale Up) | Horizontal Scaling (Scale Out) |
 |----------|---------------------|---------------------|
-| **实现方式** | 升级单机硬件配置 | 增加更多机器节点 |
-| **成本特点** | 初期便宜，后期昂贵 | 初期复杂，后期经济 |
-| **扩展上限** | 受硬件物理限制 | 理论上无限扩展 |
-| **技术复杂度** | 简单，无需改架构 | 复杂，需要分布式设计 |
-| **典型应用** | 传统数据库、单体应用 | 云计算、微服务架构 |
+| **Implementation method** | Upgrade the hardware configuration of a single machine | Add more machine nodes |
+| **Cost characteristics** | Inexpensive initially, expensive later | Complex initially, economical later |
+| **Scaling limit** | Constrained by physical hardware limitations | Theoretically unlimited scalability |
+| **Technical complexity** | Simple, no architectural changes required | Complex, requires distributed design |
+| **Representative applications** | Traditional databases, monolithic applications | Cloud computing, microservices architectures |
 
-**可扩展性的理论基础与设计原则**：
+**Theoretical Foundations and Design Principles of Scalability**:
 
-可扩展性是分布式系统的核心优势，其实现需要遵循一系列理论原则：
+Scalability is a fundamental advantage of distributed systems. Its implementation requires adherence to a series of theoretical principles:
 
-1. **阿姆达尔定律 (Amdahl's Law) 的启示**：
-   - **理论表述**：系统性能提升受限于不可并行化部分
-   - **分布式应用**：识别和最小化系统中的串行瓶颈
-   - **设计指导**：优先并行化占比最大的计算任务
+1. **Implications of Amdahl's Law**:
+   - **Theoretical statement**: System performance improvements are limited by the portion that cannot be parallelized.
+   - **Distributed applications**: Identify and minimize sequential bottlenecks within the system.
+   - **Design guidance**: Prioritize parallelization of computational tasks that account for the largest share of processing.
 
-2. **线性可扩展性的理论条件**：
-   - **无状态设计**：节点间不共享可变状态
-   - **数据分片**：将数据合理分布到不同节点
-   - **负载均衡**：确保工作负载在节点间均匀分布
-   - **最小化通信**：减少节点间的协调开销
+2. **Theoretical conditions for linear scalability**:
+   - **Stateless design**: Nodes do not share mutable state.
+   - **Data sharding**: Distribute data appropriately across different nodes.
+   - **Load balancing**: Ensure that workloads are distributed evenly among nodes.
+   - **Communication minimization**: Reduce coordination overhead between nodes.
 
-3. **可扩展性的理论限制**：
-   - **协调开销**：节点数量增加导致协调成本上升
-   - **数据一致性**：强一致性要求限制了扩展能力
-   - **网络延迟**：地理分布带来的物理限制
-   - **管理复杂度**：系统规模增长带来的管理挑战
+3. **Theoretical limitations of scalability**:
+   - **Coordination overhead**: Increasing the number of nodes raises coordination costs.
+   - **Data consistency**: Strong consistency requirements constrain scalability.
+   - **Network latency**: Physical limitations arising from geographic distribution.
+   - **Management complexity**: Management challenges arising from growth in system size.
 
-4. **扩展性设计模式**：
-   - **分而治之**：将大问题分解为可独立处理的小问题
-   - **缓存策略**：通过多层缓存减少对后端系统的压力
-   - **异步处理**：使用消息队列解耦系统组件
-   - **弹性伸缩**：根据负载动态调整系统资源
+4. **Scalability design patterns**:
+   - **Divide and conquer**: Decompose a large problem into smaller problems that can be processed independently.
+   - **Caching strategies**: Reduce pressure on backend systems through multilevel caching.
+   - **Asynchronous processing**: Decouple system components using message queues.
+   - **Elastic scaling**: Dynamically adjust system resources according to workload.
 
-理论概念需要结合实际应用才能更好地理解。接下来我们将通过具体的应用场景，看看分布式系统在现实世界中是如何应用这些概念和特征的。
+Theoretical concepts can be better understood when combined with practical applications. Next, we examine specific application scenarios to see how distributed systems apply these concepts and characteristics in the real world.
 
-### 3.5 典型应用场景
+### 3.5 Representative Application Scenarios
 
-#### 3.5.1 互联网服务场景
+#### 3.5.1 Internet Service Scenarios
 
-**1. 电商平台架构**：
+**1. E-Commerce Platform Architecture**:
 
 ```text
-用户层面：
-┌─────────┐ ┌─────────┐ ┌─────────┐
-│ 移动APP  │ │ Web浏览器│ │ 小程序   │
-└─────────┘ └─────────┘ └─────────┘
-      ↓           ↓           ↓
-┌─────────────────────────────────────┐
-│           API 网关层                 │ ← 统一入口
-└─────────────────────────────────────┘
-      ↓           ↓           ↓
-┌─────────┐ ┌─────────┐ ┌─────────┐
-│ 用户服务 │ │ 商品服务  │ │ 订单服务 │ ← 微服务层
-└─────────┘ └─────────┘ └─────────┘
-      ↓           ↓           ↓
-┌─────────┐ ┌─────────┐ ┌─────────┐
-│ 用户DB   │ │ 商品DB  │ │  订单DB  │ ← 数据存储层
-└─────────┘ └─────────┘ └─────────┘
+User layer:
+┌───────────────┐ ┌───────────────┐ ┌───────────────┐
+│  Mobile app   │ │  Web browser  │ │   Mini app    │
+└───────────────┘ └───────────────┘ └───────────────┘
+        ↓                 ↓                 ↓
+┌───────────────────────────────────────────────────┐
+│                 API gateway layer                 │ ← Unified entry point
+└───────────────────────────────────────────────────┘
+        ↓                 ↓                 ↓
+┌───────────────┐ ┌───────────────┐ ┌───────────────┐
+│ User service  │ │Product service│ │ Order service │ ← Microservices layer
+└───────────────┘ └───────────────┘ └───────────────┘
+        ↓                 ↓                 ↓
+┌───────────────┐ ┌───────────────┐ ┌───────────────┐
+│    User DB    │ │  Product DB   │ │   Order DB    │ ← Data storage layer
+└───────────────┘ └───────────────┘ └───────────────┘
 ```
 
-**2. 社交网络系统**：
+**2. Social Networking Systems**:
 
-| 功能模块 | 分布式挑战 | 解决方案 | 技术选型 |
+| Functional Module | Distributed Systems Challenge | Solution | Technology Selection |
 |----------|------------|----------|----------|
-| **用户关系** | 海量关系数据存储 | 图数据库、分片存储 | Neo4j、分布式图计算 |
-| **内容分发** | 全球用户实时访问 | CDN、边缘计算 | CloudFlare、AWS CloudFront |
-| **消息推送** | 实时性要求高 | 消息队列、长连接 | Kafka、WebSocket |
-| **推荐算法** | 大规模机器学习 | 分布式计算框架 | Spark、TensorFlow |
+| **User relationships** | Storage of massive volumes of relationship data | Graph databases, sharded storage | Neo4j, distributed graph computing |
+| **Content delivery** | Real-time access for users worldwide | CDN, edge computing | CloudFlare, AWS CloudFront |
+| **Message push notifications** | Stringent real-time requirements | Message queues, persistent connections | Kafka, WebSocket |
+| **Recommendation algorithms** | Large-scale machine learning | Distributed computing frameworks | Spark, TensorFlow |
 
-#### 3.5.2 企业级应用场景
+#### 3.5.2 Enterprise Application Scenarios
 
-**1. 金融交易系统**：
-
-```text
-交易流程的分布式处理：
-┌─────────┐    ┌─────────┐    ┌─────────┐
-│ 交易请求 │ →  │ 风控检查  │ →  │ 资金划转 │
-└─────────┘    └─────────┘    └─────────┘
-      ↓              ↓              ↓
-┌─────────┐    ┌─────────┐    ┌─────────┐
-│ 订单DB   │    │ 风控DB  │    │ 账户DB   │
-└─────────┘    └─────────┘    └─────────┘
-      ↓              ↓              ↓
-┌─────────────────────────────────────┐
-│         分布式事务协调器               │ ← 保证一致性
-└─────────────────────────────────────┘
-```
-
-**关键要求**：
-
-- **一致性**：强一致性，不能出现数据不一致
-- **可用性**：99.99% 以上的可用性要求
-- **性能**：毫秒级响应时间
-- **安全性**：多层安全防护，审计追踪
-
-**2. 物联网 (IoT) 系统**：
+**1. Financial Transaction Systems**:
 
 ```text
-设备层 → 边缘层 → 云端层
-┌─────────┐    ┌─────────┐    ┌─────────┐
-│ 传感器   │ →  │ 边缘网关 │ →  │ 云端处理  │
-│ 执行器   │    │ 本地处理 │    │ 大数据分析│
-└─────────┘    └─────────┘    └─────────┘
+Distributed processing of the transaction workflow:
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│Transaction req. │ →  │   Risk check    │ →  │ Funds transfer  │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+          ↓                      ↓                      ↓
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│    Order DB     │    │     Risk DB     │    │    Account DB   │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+          ↓                      ↓                      ↓
+┌───────────────────────────────────────────────────────────────┐
+│              Distributed transaction coordinator              │ ← Ensures consistency
+└───────────────────────────────────────────────────────────────┘
 ```
 
-**分布式特点**：
+**Key Requirements**:
 
-- **地理分布**：设备遍布全球各地
-- **异构性**：不同类型的设备和协议
-- **实时性**：部分场景需要实时响应
-- **规模性**：数十亿设备的连接管理
+- **Consistency**: Strong consistency; data inconsistency must not occur.
+- **Availability**: Availability requirements of 99.99% or higher.
+- **Performance**: Millisecond-level response times.
+- **Security**: Multilayer security protection and audit trails.
 
-#### 3.5.3 应用场景的理论分析与设计原则
+**2. Internet of Things (IoT) Systems**:
 
-通过分析不同应用场景，我们可以总结出分布式系统设计的一般性原则：
+```text
+Device layer → Edge layer → Cloud layer
+┌───────────────┐    ┌──────────────────┐    ┌────────────────────┐
+│    Sensors    │ →  │   Edge gateway   │ →  │  Cloud processing  │
+│   Actuators   │    │ Local processing │    │ Big data analytics │
+└───────────────┘    └──────────────────┘    └────────────────────┘
+```
 
-1. **需求驱动的架构选择**：
-   - **互联网服务**：优先考虑可用性和扩展性，可接受最终一致性
-   - **金融系统**：优先考虑一致性和安全性，对性能有严格要求
-   - **物联网系统**：优先考虑实时性和边缘处理能力
+**Distributed Characteristics**:
 
-2. **CAP 定理在实际场景中的体现**：
-   - **电商平台**：在促销期间选择可用性 (A)，平时保证一致性 (C)
-   - **金融交易**：始终优先保证一致性 (C)，通过冗余提高可用性
-   - **社交网络**：优先保证可用性 (A)，采用最终一致性模型
+- **Geographic distribution**: Devices are distributed worldwide.
+- **Heterogeneity**: Different types of devices and protocols.
+- **Real-time operation**: Some scenarios require real-time responses.
+- **Scale**: Connection management for billions of devices.
 
-3. **技术选型的权衡考虑**：
-   - **数据量级**：决定存储和计算架构的选择
-   - **并发要求**：影响系统的并发控制策略
-   - **延迟敏感度**：决定缓存策略和数据分布方案
-   - **一致性要求**：影响分布式协议的选择
+#### 3.5.3 Theoretical Analysis and Design Principles for Application Scenarios
 
-4. **演进式架构设计**：
-   - **起步阶段**：从简单架构开始，避免过度设计
-   - **成长阶段**：根据瓶颈逐步引入分布式组件
-   - **成熟阶段**：构建完整的分布式系统生态
+By analyzing different application scenarios, we can derive general principles for distributed system design:
 
-### 3.6 分布式系统与单机系统对比
+1. **Requirements-driven architectural selection**:
+   - **Internet services**: Prioritize availability and scalability; eventual consistency is acceptable.
+   - **Financial systems**: Prioritize consistency and security, with stringent performance requirements.
+   - **IoT systems**: Prioritize real-time operation and edge processing capabilities.
 
-| 维度 | 单机系统 | 分布式系统 | 关键差异 |
+2. **Manifestations of the CAP theorem in practical scenarios**:
+   - **E-commerce platforms**: Choose availability (A) during promotional periods and ensure consistency (C) during normal operations.
+   - **Financial transactions**: Always prioritize consistency (C), improving availability through redundancy.
+   - **Social networks**: Prioritize availability (A) and adopt eventual consistency models.
+
+3. **Trade-offs in technology selection**:
+   - **Data volume**: Determines the choice of storage and computing architectures.
+   - **Concurrency requirements**: Influence the system's concurrency control strategy.
+   - **Latency sensitivity**: Determines caching strategies and data distribution schemes.
+   - **Consistency requirements**: Influence the choice of distributed protocols.
+
+4. **Evolutionary architectural design**:
+   - **Initial stage**: Start with a simple architecture and avoid overengineering.
+   - **Growth stage**: Gradually introduce distributed components according to identified bottlenecks.
+   - **Mature stage**: Establish a comprehensive distributed systems ecosystem.
+
+### 3.6 Comparison of Distributed Systems and Single-Machine Systems
+
+| Dimension | Single-Machine Systems | Distributed Systems | Key Difference |
 |------|---------|-----------|----------|
-| **硬件资源** | 单台机器的 CPU、内存、存储 | 多台机器的资源聚合 | 资源池化 vs 资源固定 |
-| **故障影响** | 单点故障导致整体不可用 | 部分节点故障不影响整体服务 | 故障隔离能力 |
-| **扩展性** | 垂直扩展（升级硬件） | 水平扩展（增加节点） | 扩展成本和灵活性 |
-| **复杂性** | 相对简单，集中式管理 | 需要处理网络、并发、一致性等问题 | 管理复杂度指数级增长 |
-| **性能瓶颈** | 受单机硬件限制 | 理论上可无限扩展 | 网络成为新的瓶颈 |
-| **数据一致性** | 天然强一致 | 需要额外机制保证 | 一致性 vs 性能权衡 |
-| **开发成本** | 开发简单，调试容易 | 开发复杂，调试困难 | 分布式系统设计门槛高 |
-| **运维成本** | 运维简单，监控集中 | 运维复杂，需要分布式监控 | 运维工具和流程的复杂化 |
+| **Hardware resources** | CPU, memory, and storage of a single machine | Aggregated resources of multiple machines | Resource pooling versus fixed resources |
+| **Impact of failures** | A single point of failure renders the entire system unavailable | Failure of some nodes does not affect overall service | Fault isolation capabilities |
+| **Scalability** | Vertical scaling (hardware upgrades) | Horizontal scaling (adding nodes) | Scaling cost and flexibility |
+| **Complexity** | Relatively simple, centralized management | Must address networking, concurrency, consistency, and other issues | Exponential growth in management complexity |
+| **Performance bottlenecks** | Limited by single-machine hardware | Theoretically unlimited scalability | The network becomes a new bottleneck |
+| **Data consistency** | Inherently strongly consistent | Requires additional mechanisms to ensure consistency | Consistency versus performance trade-off |
+| **Development cost** | Simple development, easy debugging | Complex development, difficult debugging | High barrier to distributed system design |
+| **Operations and maintenance cost** | Simple operations, centralized monitoring | Complex operations, requiring distributed monitoring | Increased complexity of operational tools and processes |
 
-**选择决策矩阵**：
+**Architecture Selection Decision Matrix**:
 
-| 业务特征 | 推荐架构 | 理由 |
+| Business Characteristics | Recommended Architecture | Rationale |
 |----------|----------|------|
-| **用户量 < 1万，数据量 < 100GB** | 单机系统 | 成本低，开发快，满足需求 |
-| **用户量 1-10万，数据量 100GB-1TB** | 单机 + 缓存 | 适度优化，延缓分布式复杂度 |
-| **用户量 10-100万，数据量 1-10TB** | 分布式系统 | 必须考虑水平扩展 |
-| **用户量 > 100万，数据量 > 10TB** | 大规模分布式 | 必须采用分布式架构 |
+| **Users < 10,000, data volume < 100GB** | Single-machine system | Low cost, rapid development, meets requirements |
+| **Users 10,000–100,000, data volume 100GB-1TB** | Single machine + cache | Moderate optimization, postpones distributed complexity |
+| **Users 100,000–1,000,000, data volume 1-10TB** | Distributed system | Horizontal scaling must be considered |
+| **Users > 1,000,000, data volume > 10TB** | Large-scale distributed system | A distributed architecture must be adopted |
 
 ---
 
