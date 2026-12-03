@@ -1990,121 +1990,121 @@ Quorum replication is based on the majority principle and requires acknowledgmen
 | **DynamoDB** | Eventually consistent reads | AWS-managed | Use strongly consistent reads for critical data |
 | **Riak** | N=3, W=2, R=2 | Balanced design | Adjust according to CAP requirements |
 
-### 6.3 心跳机制与故障检测
+### 6.3 Heartbeat Mechanisms and Failure Detection
 
-#### 6.3.1 心跳机制设计
+#### 6.3.1 Heartbeat Mechanism Design
 
-**心跳机制原理**：
+**Principles of heartbeat mechanisms**:
 
-心跳机制是分布式系统中节点间定期发送存活信号的机制，用于检测节点状态和维护集群健康。
+A heartbeat mechanism enables nodes in a distributed system to periodically exchange liveness signals to detect node status and maintain cluster health.
 
-**核心概念**：
-- **心跳信号**：节点定期发送的存活证明消息
-- **心跳间隔**：发送心跳信号的时间间隔
-- **超时阈值**：判断节点故障的时间限制
-- **状态维护**：基于心跳信息更新节点状态
+**Core concepts**:
+- **Heartbeat signal**: A message periodically sent by a node to demonstrate its liveness.
+- **Heartbeat interval**: The time interval between heartbeat transmissions.
+- **Timeout threshold**: The time limit used to determine whether a node has failed.
+- **State maintenance**: Updating node states based on heartbeat information.
 
-**心跳监控的核心流程**：
+**Core heartbeat monitoring workflow**:
 
-1. **初始化**：设定心跳间隔和超时阈值参数
-2. **发送心跳**：各节点定期向其他节点发送存活信号
-3. **监控检测**：监控线程检查各节点心跳是否超时
-4. **状态更新**：根据心跳情况更新节点状态（正常/故障/恢复）
+1. **Initialization**: Set the heartbeat interval and timeout threshold parameters.
+2. **Heartbeat transmission**: Each node periodically sends liveness signals to other nodes.
+3. **Monitoring and detection**: A monitoring thread checks whether the heartbeat of each node has timed out.
+4. **State update**: Update node states according to heartbeat information (normal/failed/recovered).
 
-**心跳机制的关键参数**：
+**Key parameters of heartbeat mechanisms**:
 
-| 参数 | 典型值 | 影响 | 权衡考虑 |
+| Parameter | Typical Value | Impact | Trade-off Considerations |
 |------|--------|------|----------|
-| **心跳间隔** | 1-5 秒 | 检测速度 vs 网络开销 | 间隔越短检测越快，但网络负担越重 |
-| **超时阈值** | 3-5 倍心跳间隔 | 误判率 vs 检测延迟 | 阈值越大误判越少，但检测越慢 |
-| **重试次数** | 2-3 次 | 可靠性 vs 复杂度 | 重试可减少网络抖动影响 |
-| **心跳负载** | 最小化 | 性能影响 | 只发送必要信息，避免大数据包 |
+| **Heartbeat interval** | 1-5 seconds | Detection speed versus network overhead | Shorter intervals enable faster detection but increase network load |
+| **Timeout threshold** | 3-5 times the heartbeat interval | False detection rate versus detection latency | Higher thresholds reduce false detections but slow detection |
+| **Number of retries** | 2-3 attempts | Reliability versus complexity | Retries can mitigate the impact of network jitter |
+| **Heartbeat payload** | Minimized | Performance impact | Transmit only essential information and avoid large packets |
 
-**实际应用场景**：
+**Practical application scenarios**:
 
-| 场景 | 心跳用途 | 典型配置 |
+| Scenario | Purpose of Heartbeats | Typical Configuration |
 |------|----------|----------|
-| **集群管理** | 检测节点存活 | 间隔 2 秒，超时 6 秒 |
-| **负载均衡** | 健康检查 | 间隔 5 秒，超时 15 秒 |
-| **数据库主从** | 主节点监控 | 间隔 1 秒，超时 3 秒 |
-| **微服务治理** | 服务发现 | 间隔 10 秒，超时 30 秒 |
+| **Cluster management** | Detect node liveness | Interval: 2 seconds, timeout: 6 seconds |
+| **Load balancing** | Health checks | Interval: 5 seconds, timeout: 15 seconds |
+| **Primary-replica databases** | Monitor the primary node | Interval: 1 second, timeout: 3 seconds |
+| **Microservices governance** | Service discovery | Interval: 10 seconds, timeout: 30 seconds |
 
-#### 6.3.2 故障检测机制
+#### 6.3.2 Failure Detection Mechanisms
 
-**故障检测原理**：
+**Principles of failure detection**:
 
-故障检测是基于心跳机制的上层逻辑，负责判断节点是否真正发生故障并触发相应的处理措施。
+Failure detection is the higher-level logic built on heartbeat mechanisms. It determines whether a node has actually failed and triggers corresponding handling measures.
 
-**故障检测的核心流程**：
+**Core failure detection workflow**:
 
 ```algorithm
-算法：分布式故障检测
-输入：心跳超时事件，节点状态表
-输出：故障节点列表，恢复节点列表
+Algorithm: Distributed Failure Detection
+Input: Heartbeat timeout events, node state table
+Output: List of failed nodes, list of recovered nodes
 
-1. 心跳超时处理
-   IF 节点心跳超时:
-       标记节点为"疑似故障"
-       启动故障确认流程
+1. Heartbeat timeout handling
+   IF a node's heartbeat times out:
+       Mark the node as "suspected failed"
+       Initiate the failure confirmation procedure
 
-2. 故障确认机制
-   发送探测消息到疑似故障节点
-   IF 连续 N 次探测失败:
-       确认节点故障
-       更新节点状态为"故障"
-       触发故障处理流程
+2. Failure confirmation mechanism
+   Send probe messages to the suspected failed node
+   IF N consecutive probes fail:
+       Confirm node failure
+       Update the node state to "failed"
+       Trigger the failure handling procedure
    ELSE:
-       恢复节点状态为"正常"
+       Restore the node state to "normal"
 
-3. 故障恢复检测
-   IF 故障节点重新发送心跳:
-       验证节点身份和状态
-       更新节点状态为"恢复"
-       触发恢复处理流程
+3. Failure recovery detection
+   IF a failed node resumes sending heartbeats:
+       Verify the node's identity and state
+       Update the node state to "recovered"
+       Trigger the recovery handling procedure
 ```
 
-**故障检测策略**：
+**Failure detection strategies**:
 
-| 策略类型 | 检测方法 | 优点 | 缺点 | 适用场景 |
+| Strategy Type | Detection Method | Advantages | Disadvantages | Application Scenarios |
 |----------|----------|------|------|----------|
-| **超时检测** | 心跳超时判断 | 简单快速 | 可能误判 | 网络稳定环境 |
-| **多重确认** | 多节点交叉验证 | 准确性高 | 复杂度高 | 关键业务系统 |
-| **渐进式检测** | 分阶段故障判断 | 平衡准确性和速度 | 实现复杂 | 大规模集群 |
-| **自适应检测** | 动态调整检测参数 | 适应性强 | 算法复杂 | 动态网络环境 |
+| **Timeout detection** | Detect heartbeat timeouts | Simple and fast | Potential false detections | Stable network environments |
+| **Multiple confirmations** | Cross-validation by multiple nodes | High accuracy | High complexity | Business-critical systems |
+| **Progressive detection** | Determine failures in stages | Balances accuracy and speed | Complex implementation | Large-scale clusters |
+| **Adaptive detection** | Dynamically adjust detection parameters | High adaptability | Complex algorithms | Dynamic network environments |
 
-**故障类型与处理**：
+**Failure types and handling**:
 
-| 故障类型 | 特征 | 检测方法 | 处理策略 |
+| Failure Type | Characteristics | Detection Method | Handling Strategy |
 |----------|------|----------|----------|
-| **网络分区** | 部分节点无法通信 | 多路径检测 | 选择多数派继续服务 |
-| **节点宕机** | 节点完全无响应 | 心跳超时 + 探测确认 | 从集群中移除节点 |
-| **进程故障** | 节点存活但服务异常 | 应用层健康检查 | 重启服务或切换节点 |
-| **性能降级** | 响应缓慢但未完全故障 | 响应时间监控 | 降低负载或标记为慢节点 |
+| **Network partition** | Some nodes cannot communicate | Multipath detection | Allow the majority partition to continue providing service |
+| **Node crash** | A node becomes completely unresponsive | Heartbeat timeout + probe confirmation | Remove the node from the cluster |
+| **Process failure** | The node is alive but its service is malfunctioning | Application-layer health checks | Restart the service or switch nodes |
+| **Performance degradation** | Slow responses without complete failure | Response time monitoring | Reduce workload or mark the node as slow |
 
-**故障检测的关键参数**：
+**Key parameters of failure detection**:
 
-| 参数 | 典型值 | 作用 | 调优建议 |
+| Parameter | Typical Value | Purpose | Tuning Recommendations |
 |------|--------|------|----------|
-| **故障确认次数** | 3-5 次 | 减少误判 | 网络不稳定时增加次数 |
-| **探测间隔** | 心跳间隔的 1/2 | 快速确认 | 平衡检测速度和网络开销 |
-| **故障超时** | 3-5 倍心跳间隔 | 故障判断阈值 | 根据业务容忍度调整 |
-| **恢复确认时间** | 2-3 个心跳周期 | 确认节点恢复 | 避免频繁状态切换 |
+| **Number of failure confirmation attempts** | 3-5 attempts | Reduce false detections | Increase the number of attempts when the network is unstable |
+| **Probe interval** | 1/2 of the heartbeat interval | Rapid confirmation | Balance detection speed and network overhead |
+| **Failure timeout** | 3-5 times the heartbeat interval | Failure determination threshold | Adjust according to business tolerance |
+| **Recovery confirmation time** | 2-3 heartbeat cycles | Confirm node recovery | Avoid frequent state transitions |
 
-**实际应用案例**：
+**Practical application examples**:
 
-| 系统 | 故障检测实现 | 关键特性 |
+| System | Failure Detection Implementation | Key Characteristics |
 |------|--------------|----------|
-| **Zookeeper** | 会话超时 + 选举机制 | 强一致性保证 |
-| **Consul** | 健康检查 + Gossip 协议 | 多种检测方式组合 |
-| **Kubernetes** | 存活探针 + 就绪探针 | 应用层故障检测 |
-| **Elasticsearch** | 节点发现 + 主节点选举 | 自动故障转移 |
+| **Zookeeper** | Session timeout + election mechanism | Strong consistency guarantees |
+| **Consul** | Health checks + Gossip protocol | Combination of multiple detection methods |
+| **Kubernetes** | Liveness probes + readiness probes | Application-layer failure detection |
+| **Elasticsearch** | Node discovery + primary node election | Automatic failover |
 
-**故障检测的性能考量**：
+**Performance considerations for failure detection**:
 
-检测精度 vs 检测速度的权衡：
-- 快速检测：减少故障影响时间，但可能增加误判
-- 精确检测：减少误判率，但可能延长故障检测时间
-- 最佳实践：采用分层检测，先快速检测再精确确认
+Trade-off between detection accuracy and detection speed:
+- Rapid detection: Reduces the duration of failure impact but may increase false detections.
+- Accurate detection: Reduces the false detection rate but may prolong failure detection time.
+- Best practice: Adopt layered detection, performing rapid detection first and then precise confirmation.
 
 ### 6.4 领导者选举
 
