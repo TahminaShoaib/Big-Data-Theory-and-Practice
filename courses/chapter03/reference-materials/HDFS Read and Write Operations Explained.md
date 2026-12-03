@@ -134,40 +134,40 @@ HDFS implements **strong consistency** for metadata operations and **eventual co
 - Implement **read-after-write consistency**: Once a file is closed, all clients can observe its complete data.
 - Replicas achieve eventual consistency through asynchronous replication.
 
-### 1.4 文件拆分成 Block 的机制
+### 1.4 File Partitioning into Blocks
 
-在深入了解 HDFS 读写流程之前，我们需要理解 HDFS 如何将文件拆分成固定大小的数据块（Block），这是 HDFS 分布式存储的基础机制，也是理解后续读写流程的关键前置知识。
+Before examining HDFS read and write workflows in depth, we need to understand how HDFS partitions files into fixed-size data blocks (Blocks). This is the fundamental mechanism of HDFS distributed storage and a key prerequisite for understanding the subsequent read and write workflows.
 
-#### 1.4.1 Block 拆分原理
+#### 1.4.1 Block Partitioning Principles
 
-HDFS 采用**固定大小块拆分**策略，默认块大小为 128MB[1]（可配置；Hadoop 1.x 默认 64MB）。文件被逻辑上划分为多个等大小的块，最后一个块可能小于指定大小。
+HDFS adopts a **fixed-size block partitioning** strategy, with a default block size of 128MB[1] (configurable; Hadoop 1.x defaults to 64MB). A file is logically divided into multiple equally sized blocks, with the final block potentially smaller than the specified size.
 
-**图 1-2 文件拆分成 Block 的可视化过程**:
+**Figure 1-2 Visualization of File Partitioning into Blocks**:
 
 ```mermaid
 %%{init: {'theme':'default', 'themeVariables': {'primaryColor':'#e1f5fe','primaryTextColor':'#01579b','primaryBorderColor':'#0277bd','lineColor':'#424242','secondaryColor':'#f5f5f5','tertiaryColor':'#ffffff'}}}%%
 graph LR
-    subgraph "原始文件 (300MB)"
-        A["文件内容
+    subgraph "Original file (300MB)"
+        A["File contents
 300MB"]
     end
 
-    B["块大小: 128MB"]
+    B["Block size: 128MB"]
 
-    subgraph "逻辑块拆分结果"
+    subgraph "Logical block partitioning result"
         direction TB
         C["Block_1
 128MB
-偏移量: 0
-块ID: blk_1001"]
+Offset: 0
+Block ID: blk_1001"]
         D["Block_2
 128MB
-偏移量: 128MB
-块ID: blk_1002"]
+Offset: 128MB
+Block ID: blk_1002"]
         E["Block_3
 44MB
-偏移量: 256MB
-块ID: blk_1003"]
+Offset: 256MB
+Block ID: blk_1003"]
     end
 
     A --> B
@@ -182,60 +182,60 @@ graph LR
     style E fill:#fce4ec,stroke:#c2185b,stroke-width:2px
 ```
 
-**文件拆分过程说明**:
+**Explanation of the file partitioning process**:
 
-1. **原始文件**：300MB 大小的文件在逻辑上被视为一个整体
-2. **块大小设定**：HDFS 默认块大小为 128MB（可配置；Hadoop 1.x 默认 64MB）
-3. **逻辑拆分**：文件按固定大小被拆分成多个块
-4. **最后一块**：最后一块可能小于设定大小（本例为 44MB）
+1. **Original file**: A 300MB file is logically treated as a single entity.
+2. **Block size configuration**: The default HDFS block size is 128MB (configurable; Hadoop 1.x defaults to 64MB).
+3. **Logical partitioning**: The file is divided into multiple fixed-size blocks.
+4. **Final block**: The final block may be smaller than the configured size (44MB in this example).
 
-#### 1.4.2 小文件处理机制
+#### 1.4.2 Small-File Handling Mechanisms
 
-**重要说明**：HDFS **不会**将多个小文件合并到一个 Block 中。每个文件都是独立的，无论大小都会占用至少一个 Block。
+**Important note**: HDFS **does not** combine multiple small files into a single Block. Each file is independent and occupies at least one Block regardless of its size.
 
-**小文件问题**:
+**The small-file problem**:
 
-- **NameNode 内存压力**：每个文件都需要元数据，大量小文件会耗尽 NameNode 内存
-- **空间浪费**：小文件无法充分利用 Block 空间
-- **处理效率低**：MapReduce 等计算框架处理小文件时性能下降
+- **NameNode memory pressure**: Each file requires metadata, and large numbers of small files can exhaust NameNode memory.
+- **Wasted space**: Small files cannot fully utilize Block capacity.
+- **Low processing efficiency**: Computing frameworks such as MapReduce experience reduced performance when processing small files.
 
-**解决方案**:
+**Solutions**:
 
-- **HDFS Archive (HAR)**：将小文件打包成大文件
-- **SequenceFile**：将小文件合并为键值对格式
-- **CombineFileInputFormat**：在计算层合并小文件
-- **Ozone**：HDFS 的新一代对象存储，更好地支持小文件
+- **HDFS Archive (HAR)**: Package small files into large files.
+- **SequenceFile**: Combine small files into a key-value format.
+- **CombineFileInputFormat**: Combine small files at the computation layer.
+- **Ozone**: The next-generation object storage system for HDFS, providing better support for small files.
 
-**表 1-2 Block 拆分策略对比**:
+**Table 1-2 Comparison of Block Partitioning Strategies**:
 
-| **特征**     | **HDFS Block**                                                | **传统文件系统块**     |
+| **Characteristic** | **HDFS Block** | **Traditional File System Block** |
 | ------------ | ------------------------------------------------------------- | ---------------------- |
-| **块大小**   | 256MB/128MB/64MB（可配置；2.x/3.x 默认 128MB，1.x 默认 64MB） | 通常 4KB-64KB          |
-| **拆分方式** | 逻辑拆分，物理上连续存储                                      | 物理拆分               |
-| **寻址开销** | 块数量少，元数据开销小                                        | 块数量多，元数据开销大 |
-| **适用场景** | 大文件顺序访问                                                | 小文件随机访问         |
-| **容错机制** | 每个块有多个副本                                              | 通常无副本机制         |
+| **Block size** | 256MB/128MB/64MB (configurable; 2.x/3.x default to 128MB, 1.x defaults to 64MB) | Typically 4KB-64KB |
+| **Partitioning method** | Logical partitioning, physically contiguous storage | Physical partitioning |
+| **Addressing overhead** | Fewer blocks and lower metadata overhead | More blocks and higher metadata overhead |
+| **Applicable scenarios** | Sequential access to large files | Random access to small files |
+| **Fault-tolerance mechanism** | Each block has multiple replicas | Usually no replication mechanism |
 
-#### 1.4.3 Block 元数据结构
+#### 1.4.3 Block Metadata Structure
 
-每个逻辑块在 NameNode 中都维护着详细的元数据信息：
+Detailed metadata for each logical block is maintained in the NameNode:
 
 ```java
 public class BlockInfo {
-    private long blockId;              // 块唯一标识符
-    private long numBytes;             // 块大小（字节）
-    private long generationStamp;      // 生成时间戳
-    private long offset;               // 在文件中的偏移量
-    private DatanodeStorageInfo[] storages;  // 存储该块的 DataNode 列表
-    private BlockUCState ucState;      // 块状态（正在写入、已完成等）
+    private long blockId;              // Unique block identifier
+    private long numBytes;             // Block size (bytes)
+    private long generationStamp;      // Generation stamp
+    private long offset;               // Offset within the file
+    private DatanodeStorageInfo[] storages;  // List of DataNodes storing the block
+    private BlockUCState ucState;      // Block state (under construction, complete, etc.)
 }
 ```
 
-**图 1-3 Block 元数据与物理存储映射关系**:
+**Figure 1-3 Mapping Between Block Metadata and Physical Storage**:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
-│                         NameNode 元数据视图                              │
+│                         NameNode Metadata View                         │
 │  ┌──────────────────────────────────────────────────────────────────┐  │
 │  │                    File: /user/data/file.txt                     │  │
 │  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │  │
@@ -249,10 +249,10 @@ public class BlockInfo {
 │  └──────────────────────────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────────────────────────┘
 
-                                ↓ 元数据映射
+                                ↓ Metadata mapping
 
 ┌────────────────────────────────────────────────────────────────────────┐
-│                        DataNode 物理存储视图                             │
+│                     DataNode Physical Storage View                     │
 │  ┌──────────────────────────────────────────────────────────────────┐  │
 │  │                         DataNode_1                               │  │
 │  │  ┌─────────────────┐        ┌─────────────────┐                  │  │
@@ -285,19 +285,19 @@ public class BlockInfo {
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### 1.4.4 Block 拆分对读写流程的影响
+#### 1.4.4 Impact of Block Partitioning on Read and Write Workflows
 
-**读取流程优化**:
+**Read workflow optimization**:
 
-- **并行读取**: 客户端可以同时从多个 DataNode 读取不同块
-- **故障恢复**: 单个块损坏只影响文件的一部分
-- **本地性优化**: 每个块独立选择最优 DataNode
+- **Parallel reads**: Clients can read different blocks from multiple DataNodes simultaneously.
+- **Failure recovery**: Corruption of an individual block affects only part of the file.
+- **Locality optimization**: Select the optimal DataNode independently for each block.
 
-**写入流程优化**:
+**Write workflow optimization**:
 
-- **流水线写入**: 不同块可以并行写入不同 DataNode 组
-- **负载均衡**: 新块可以选择空间充足的 DataNode
-- **增量写入**: 支持大文件的逐步写入
+- **Pipelined writes**: Different blocks can be written in parallel to different groups of DataNodes.
+- **Load balancing**: New blocks can be assigned to DataNodes with sufficient available space.
+- **Incremental writes**: Support progressive writing of large files.
 
 ---
 
