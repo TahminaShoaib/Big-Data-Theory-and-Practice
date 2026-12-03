@@ -1086,230 +1086,230 @@ If Bank A returns NO (insufficient balance):
 | **Single point of failure** | The coordinator is a system bottleneck | Poor fault tolerance |
 | **Performance problem** | Requires two rounds of network communication | Higher latency |
 
-#### 4.3.2 分布式锁
+#### 4.3.2 Distributed Locks
 
-分布式锁是保证分布式系统中资源互斥访问的重要机制，它解决了多个节点同时访问共享资源时的竞争问题。
+Distributed locks are an important mechanism for ensuring mutually exclusive access to resources in distributed systems. They address contention arising when multiple nodes access shared resources simultaneously.
 
-##### 4.3.2.1 问题描述与需求
+##### 4.3.2.1 Problem Description and Requirements
 
-**核心问题**：在分布式环境中，如何实现互斥访问共享资源。
+**Core problem**: How to implement mutually exclusive access to shared resources in a distributed environment.
 
-**分布式锁的基本要求**：
+**Fundamental requirements of distributed locks**:
 
-| 要求 | 含义 | 实现挑战 |
+| Requirement | Meaning | Implementation Challenge |
 |------|------|----------|
-| **互斥性** | 同一时刻只有一个客户端持有锁 | 网络分区时的一致性保证 |
-| **无死锁** | 系统不会进入死锁状态 | 客户端故障时的锁释放 |
-| **容错性** | 锁服务本身高可用 | 锁服务节点故障处理 |
-| **公平性** | 按请求顺序获得锁 | 分布式环境下的顺序保证 |
+| **Mutual exclusion** | Only one client holds the lock at any given time | Guaranteeing consistency during network partitions |
+| **Deadlock freedom** | The system does not enter a deadlocked state | Releasing locks when clients fail |
+| **Fault tolerance** | The lock service itself is highly available | Handling failures of lock service nodes |
+| **Fairness** | Locks are acquired in request order | Guaranteeing ordering in a distributed environment |
 
-##### 4.3.2.2 分布式锁的核心思想
+##### 4.3.2.2 Fundamental Idea of Distributed Locks
 
-分布式锁就像现实生活中的"排队取号"系统。想象一下银行办业务的场景：
+A distributed lock resembles a real-world queue ticketing system. Imagine conducting transactions at a bank:
 
-传统单机锁 = 银行内部的排队：
-- 只有一个窗口，大家在窗口前排队
-- 前一个人办完，下一个人自然就轮到了
-- 简单直接，但只能在一个银行网点内使用
+Traditional single-machine lock = Queueing within a bank:
+- There is only one service counter, and everyone queues in front of it.
+- Once the preceding customer finishes, the next customer's turn naturally arrives.
+- This is simple and straightforward, but can only be used within one bank branch.
 
-分布式锁 = 全国银行网点的统一排队系统：
-- 多个银行网点，但共享同一个排队号码系统
-- 无论在哪个网点，都要先"取号"才能办业务
-- 确保同一时间只有一个人能办理特定业务
+Distributed lock = Unified queueing system across bank branches nationwide:
+- Multiple bank branches share the same queue ticketing system.
+- Regardless of the branch, customers must first obtain a ticket before conducting a transaction.
+- This ensures that only one person can conduct a particular transaction at any given time.
 
-##### 4.3.2.3 分布式锁的实现原理
+##### 4.3.2.3 Principles of Distributed Lock Implementation
 
-**基本实现步骤**：
+**Fundamental implementation steps**:
 
-1. 获取锁（取号）：
-   - 向共享存储（如 Redis）发送"取号"请求
-   - 如果号码不存在，创建号码并标记为"我的"
-   - 如果号码已存在，等待或返回失败
+1. Acquire the lock (obtain a ticket):
+   - Send a ticket acquisition request to shared storage (such as Redis).
+   - If the ticket does not exist, create it and mark it as belonging to the requester.
+   - If the ticket already exists, wait or return a failure.
 
-2. 使用锁（办业务）：
-   - 拿到号码后，可以安全地访问共享资源
-   - 其他进程看到号码存在，知道有人在使用
+2. Use the lock (conduct the transaction):
+   - After obtaining the ticket, safely access the shared resource.
+   - Other processes see that the ticket exists and know that someone is using the resource.
 
-3. 释放锁（办完业务）：
-   - 确认号码确实是"我的"（防止误删别人的号码）
-   - 删除号码，让其他进程可以获取锁
+3. Release the lock (complete the transaction):
+   - Verify that the ticket actually belongs to the requester (to prevent accidentally deleting another owner's ticket).
+   - Delete the ticket so that other processes can acquire the lock.
 
-4. 超时机制（防止占着不办事）：
-   - 号码有有效期，过期自动失效
-   - 防止进程崩溃导致锁永远不释放
+4. Timeout mechanism (prevent indefinite occupation without processing):
+   - Each ticket has a validity period and automatically expires.
+   - This prevents a process crash from causing a lock to remain unreleased indefinitely.
 
-**核心机制总结**：
+**Summary of core mechanisms**:
 
-| 步骤 | 操作 | 目的 |
+| Step | Operation | Purpose |
 |------|------|------|
-| **获取锁** | 在共享存储中创建唯一标识的锁记录 | 建立互斥访问权限 |
-| **锁验证** | 确保只有锁的拥有者才能操作资源 | 防止误操作 |
-| **自动过期** | 设置超时机制防止死锁 | 提高系统容错性 |
-| **释放锁** | 操作完成后主动释放或等待自动过期 | 释放资源供其他进程使用 |
+| **Lock acquisition** | Create a lock record with a unique identifier in shared storage | Establish mutually exclusive access rights |
+| **Lock validation** | Ensure that only the lock owner can operate on the resource | Prevent erroneous operations |
+| **Automatic expiration** | Set a timeout mechanism to prevent deadlocks | Improve system fault tolerance |
+| **Lock release** | Explicitly release the lock after completing the operation or wait for automatic expiration | Release the resource for use by other processes |
 
-##### 4.3.2.4 实际应用场景
+##### 4.3.2.4 Practical Application Scenarios
 
-| 场景 | 问题 | 分布式锁解决方案 |
+| Scenario | Problem | Distributed Lock Solution |
 |------|------|------------------|
-| **库存扣减** | 多个用户同时购买最后一件商品 | 对商品 ID 加锁，确保库存扣减的原子性 |
-| **订单号生成** | 避免生成重复的订单号 | 对订单号生成器加锁 |
-| **定时任务** | 防止多个服务器同时执行同一个定时任务 | 对任务名加锁，只有获得锁的服务器执行 |
-| **缓存更新** | 防止缓存击穿时多个请求同时更新缓存 | 对缓存键加锁，只有一个请求负责更新 |
+| **Inventory decrement** | Multiple users simultaneously purchase the last item | Lock the product ID to ensure atomic inventory decrement |
+| **Order number generation** | Avoid generating duplicate order numbers | Lock the order number generator |
+| **Scheduled tasks** | Prevent multiple servers from simultaneously executing the same scheduled task | Lock the task name; only the server that acquires the lock executes the task |
+| **Cache updates** | Prevent multiple requests from simultaneously updating the cache during a cache stampede | Lock the cache key; only one request is responsible for updating it |
 
-#### 4.3.3 负载分布挑战
+#### 4.3.3 Load Distribution Challenges
 
-在分布式系统中，如何合理分配负载是一个核心挑战。随着系统规模的扩大和节点的动态变化，传统的负载分配方法面临着数据迁移成本高、负载不均衡等问题，这要求我们设计更智能的负载分布策略。
+Appropriate load distribution is a fundamental challenge in distributed systems. As systems grow and their nodes change dynamically, traditional load distribution methods face problems such as high data migration costs and uneven workloads. These problems require more intelligent load distribution strategies.
 
-##### 4.3.3.1 问题描述与算法对比
+##### 4.3.3.1 Problem Description and Algorithm Comparison
 
-**核心问题**：如何在多个服务器之间分配请求，以优化资源利用率和响应时间。
+**Core problem**: How to distribute requests among multiple servers to optimize resource utilization and response times.
 
-**负载均衡算法对比**：
+**Comparison of load balancing algorithms**:
 
-| 算法 | 原理 | 优点 | 缺点 | 适用场景 |
+| Algorithm | Principle | Advantages | Disadvantages | Suitable Scenarios |
 |------|------|------|------|----------|
-| **轮询（Round Robin）** | 依次分配给每个服务器 | 简单、公平 | 不考虑服务器性能差异 | 服务器性能相近 |
-| **加权轮询** | 根据权重分配请求 | 考虑服务器能力差异 | 静态权重，无法动态调整 | 服务器性能已知且稳定 |
-| **最少连接** | 分配给连接数最少的服务器 | 动态平衡负载 | 需要维护连接状态 | 长连接场景 |
-| **一致性哈希** | 基于哈希值分配 | 节点变化时影响小 | 可能负载不均 | 缓存、分布式存储 |
+| **Round Robin** | Assign requests to each server in turn | Simple and fair | Does not account for differences in server performance | Servers with similar performance |
+| **Weighted Round Robin** | Assign requests according to weights | Accounts for differences in server capacity | Static weights cannot be adjusted dynamically | Known and stable server performance |
+| **Least Connections** | Assign requests to the server with the fewest connections | Dynamically balances workloads | Requires maintenance of connection state | Long-lived connections |
+| **Consistent Hashing** | Assign requests based on hash values | Minimal impact when nodes change | Potential load imbalance | Caching, distributed storage |
 
-##### 4.3.3.2 一致性哈希的核心思想
+##### 4.3.3.2 Fundamental Idea of Consistent Hashing
 
-一致性哈希就像现实生活中的"圆桌分餐"系统。想象一下这样的场景：
+Consistent hashing resembles a real-world circular-table meal distribution system. Imagine the following scenario:
 
-传统哈希 = 固定座位的餐厅：
-- 10个座位编号0-9，客人按姓名哈希值 % 10 分配座位
-- 如果增加1个座位变成11个，几乎所有客人都要换座位
-- 数据迁移量大，影响系统稳定性
+Traditional hashing = Restaurant with fixed seats:
+- There are 10 seats numbered 0-9, and guests are assigned seats using the hash value of their name % 10.
+- If 1 seat is added, increasing the total to 11, almost all guests must change seats.
+- Large volumes of data migration affect system stability.
 
-一致性哈希 = 圆桌餐厅：
-- 圆桌上有很多位置（0到2^32-1）
-- 服务员（服务器）和客人（数据）都坐在圆桌上
-- 每个客人坐在顺时针方向最近的服务员旁边
-- 增减服务员时，只有相邻的客人需要换位置
+Consistent hashing = Circular-table restaurant:
+- The circular table contains many positions (0 to 2^32-1).
+- Waiters (servers) and guests (data) are both positioned around the circular table.
+- Each guest sits beside the nearest waiter in the clockwise direction.
+- When waiters are added or removed, only adjacent guests need to change positions.
 
-##### 4.3.3.3 一致性哈希的工作原理
+##### 4.3.3.3 Operating Principles of Consistent Hashing
 
-**实现步骤**：
+**Implementation steps**:
 
-1. 构建哈希环：
-   - 将0到2^32-1的哈希空间想象成一个圆环
-   - 服务器节点通过哈希函数映射到环上的某个位置
+1. Construct the hash ring:
+   - Visualize the hash space from 0 to 2^32-1 as a circular ring.
+   - Map server nodes to positions on the ring using a hash function.
 
-2. 数据定位：
-   - 数据键通过相同的哈希函数映射到环上
-   - 顺时针查找第一个服务器节点，该节点负责存储这个数据
+2. Locate data:
+   - Map data keys onto the ring using the same hash function.
+   - Search clockwise for the first server node, which is responsible for storing the data.
 
-3. 虚拟节点：
-   - 每个物理服务器创建多个虚拟节点（如 server1:0, server1:1, server1:2）
-   - 虚拟节点均匀分布在环上，解决负载不均问题
+3. Virtual nodes:
+   - Create multiple virtual nodes for each physical server (such as server1:0, server1:1, server1:2).
+   - Distribute virtual nodes evenly around the ring to address load imbalance.
 
-4. 节点变化：
-   - 添加节点：只影响新节点到前一个节点之间的数据
-   - 删除节点：只需将该节点的数据迁移到下一个节点
+4. Node changes:
+   - Adding a node: Only data between the new node and its preceding node is affected.
+   - Removing a node: Only the data belonging to that node needs to be migrated to the next node.
 
-**核心机制总结**：
+**Summary of core mechanisms**:
 
-| 步骤 | 操作 | 目的 |
+| Step | Operation | Purpose |
 |------|------|------|
-| **哈希环构建** | 将服务器节点映射到哈希环上的固定位置 | 建立数据分布基础 |
-| **虚拟节点** | 每个物理服务器创建多个虚拟节点 | 提高负载均衡效果 |
-| **数据定位** | 数据键哈希后，顺时针查找第一个服务器节点 | 确定数据存储位置 |
-| **动态扩缩容** | 添加或删除节点时，只影响相邻节点的数据迁移 | 最小化数据迁移成本 |
+| **Hash ring construction** | Map server nodes to fixed positions on the hash ring | Establish the foundation for data distribution |
+| **Virtual nodes** | Create multiple virtual nodes for each physical server | Improve load balancing effectiveness |
+| **Data location** | After hashing the data key, search clockwise for the first server node | Determine the data storage location |
+| **Dynamic scaling** | When adding or removing nodes, only data migration involving adjacent nodes is affected | Minimize data migration costs |
 
-##### 4.3.3.4 一致性哈希的优势对比
+##### 4.3.3.4 Comparison of the Advantages of Consistent Hashing
 
-| 特性 | 传统哈希 | 一致性哈希 |
+| Characteristic | Traditional Hashing | Consistent Hashing |
 |------|----------|------------|
-| **数据迁移量** | 节点变化时几乎所有数据需要迁移 | 只有相邻节点的数据需要迁移 |
-| **负载均衡** | 节点数量固定时分布均匀 | 通过虚拟节点实现均匀分布 |
-| **扩展性** | 扩容时系统影响大 | 扩容时影响最小 |
-| **容错性** | 节点故障影响大 | 节点故障只影响相邻数据 |
+| **Data migration volume** | Almost all data needs to be migrated when nodes change | Only data associated with adjacent nodes needs to be migrated |
+| **Load balancing** | Uniform distribution when the number of nodes is fixed | Uniform distribution through virtual nodes |
+| **Scalability** | Scaling out has a substantial impact on the system | Scaling out has minimal impact |
+| **Fault tolerance** | Node failures have a substantial impact | Node failures affect only adjacent data |
 
-##### 4.3.3.5 实际应用场景
+##### 4.3.3.5 Practical Application Scenarios
 
-| 场景 | 应用 | 优势 |
+| Scenario | Application | Advantage |
 |------|------|------|
-| **分布式缓存** | Redis Cluster、Memcached | 节点扩容时缓存命中率影响最小 |
-| **分布式存储** | Cassandra、DynamoDB | 数据分片和迁移成本低 |
-| **负载均衡** | 一致性哈希负载均衡器 | 后端服务器变化时会话保持 |
-| **CDN** | 内容分发网络 | 缓存节点变化时内容重新分布最少 |
+| **Distributed caching** | Redis Cluster, Memcached | Minimal impact on cache hit rates when nodes are added |
+| **Distributed storage** | Cassandra, DynamoDB | Low data sharding and migration costs |
+| **Load balancing** | Consistent hashing load balancers | Session persistence when backend servers change |
+| **CDN** | Content delivery networks | Minimal redistribution of content when cache nodes change |
 
-#### 4.3.4 故障处理挑战
+#### 4.3.4 Failure Handling Challenges
 
-分布式系统中的故障处理是一个复杂的挑战，涉及故障检测、故障隔离和故障恢复等多个环节。在网络分区、时钟偏差等基础挑战的影响下，如何准确识别故障、避免误判，并快速恢复服务，是分布式系统设计必须解决的核心问题。
+Failure handling in distributed systems is a complex challenge involving multiple stages, including failure detection, failure isolation, and failure recovery. Given fundamental challenges such as network partitions and clock skew, accurately identifying failures, avoiding false detections, and rapidly restoring services are core problems that distributed system design must address.
 
-##### 4.3.4.1 问题描述与机制对比
+##### 4.3.4.1 Problem Description and Mechanism Comparison
 
-**核心问题**：在分布式系统中，如何及时发现节点故障并采取相应措施。
+**Core problem**: How to detect node failures promptly in distributed systems and take appropriate action.
 
-**故障检测机制对比**：
+**Comparison of failure detection mechanisms**:
 
-| 机制 | 原理 | 优点 | 缺点 | 适用场景 |
+| Mechanism | Principle | Advantages | Disadvantages | Suitable Scenarios |
 |------|------|------|------|----------|
-| **心跳检测** | 定期发送心跳消息 | 简单、实时性好 | 网络抖动可能误判 | 集群管理 |
-| **租约机制** | 基于时间的故障检测 | 减少网络开销 | 时钟同步要求高 | 分布式锁 |
-| **Gossip 协议** | 节点间传播状态信息 | 去中心化、容错性强 | 收敛时间较长 | 大规模集群 |
-| **故障检测器** | 基于超时和怀疑机制 | 理论基础完备 | 实现复杂 | 共识算法 |
+| **Heartbeat detection** | Periodically send heartbeat messages | Simple, good real-time responsiveness | Network jitter may cause false detections | Cluster management |
+| **Lease mechanism** | Time-based failure detection | Reduces network overhead | Stringent clock synchronization requirements | Distributed locks |
+| **Gossip protocol** | Propagate state information between nodes | Decentralized, strong fault tolerance | Longer convergence time | Large-scale clusters |
+| **Failure detector** | Based on timeouts and suspicion mechanisms | Comprehensive theoretical foundations | Complex implementation | Consensus algorithms |
 
-##### 4.3.4.2 故障检测的核心思想
+##### 4.3.4.2 Fundamental Idea of Failure Detection
 
-故障检测就像现实生活中的"点名签到"系统：
+Failure detection resembles a real-world roll-call attendance system:
 
-传统点名 = 集中式故障检测：
-- 老师定期点名，学生回应"到"
-- 如果某个学生没有回应，就认为缺席
-- 简单直接，但老师压力大
+Traditional roll call = Centralized failure detection:
+- The teacher periodically calls students' names, and students respond "present."
+- If a student does not respond, the student is considered absent.
+- This is simple and straightforward, but places a heavy burden on the teacher.
 
-分布式点名 = 分布式故障检测：
-- 学生之间互相监督，定期互相"打招呼"
-- 如果某个学生长时间没有回应，邻座报告给老师
-- 减轻老师负担，但需要协调机制来确保准确发现故障节点
+Distributed roll call = Distributed failure detection:
+- Students monitor one another and periodically exchange greetings.
+- If a student does not respond for an extended period, neighboring students report this to the teacher.
+- This reduces the teacher's workload but requires a coordination mechanism to ensure that failed nodes are identified accurately.
 
-##### 4.3.4.3 故障检测的工作原理
+##### 4.3.4.3 Operating Principles of Failure Detection
 
-**基本实现步骤**：
+**Fundamental implementation steps**:
 
-1. 心跳机制：
-   - 每个节点定期发送"我还活着"的信号
-   - 其他节点记录收到心跳的时间
-   - 如果超过预设时间没收到心跳，判定为故障
+1. Heartbeat mechanism:
+   - Each node periodically sends an "I am still alive" signal.
+   - Other nodes record the time at which a heartbeat is received.
+   - If no heartbeat arrives within a predefined interval, a failure is inferred.
 
-2. 超时判断：
-   - 设置合理的超时阈值（如5秒）
-   - 太短：网络延迟可能导致误判
-   - 太长：故障发现时间过长
+2. Timeout determination:
+   - Set a reasonable timeout threshold (such as 5 seconds).
+   - Too short: Network delays may cause false detections.
+   - Too long: Failure detection takes excessively long.
 
-3. 故障通知：
-   - 发现故障后，通知相关组件
-   - 触发故障恢复机制（如重新选举、数据迁移）
+3. Failure notification:
+   - After detecting a failure, notify the relevant components.
+   - Trigger failure recovery mechanisms (such as a new election or data migration).
 
-**核心机制总结**：
+**Summary of core mechanisms**:
 
-| 步骤 | 操作 | 目的 |
+| Step | Operation | Purpose |
 |------|------|------|
-| **心跳发送** | 各节点定期向监控中心发送存活信号 | 证明节点正常运行 |
-| **超时检测** | 监控中心检查节点心跳是否超过预设阈值 | 识别可能的故障节点 |
-| **故障判定** | 超时节点被标记为故障状态 | 确认故障并启动恢复流程 |
-| **恢复检测** | 故障节点重新发送心跳时自动恢复状态 | 支持节点自动恢复 |
+| **Heartbeat transmission** | Each node periodically sends a liveness signal to the monitoring center | Demonstrate that the node is operating normally |
+| **Timeout detection** | The monitoring center checks whether the elapsed time since a node's heartbeat exceeds the predefined threshold | Identify potentially failed nodes |
+| **Failure determination** | Nodes that time out are marked as failed | Confirm failures and initiate the recovery process |
+| **Recovery detection** | Automatically restore the status of failed nodes when they resume sending heartbeats | Support automatic node recovery |
 
-##### 4.3.4.4 故障检测的挑战与解决方案
+##### 4.3.4.4 Failure Detection Challenges and Solutions
 
-| 挑战 | 问题描述 | 解决方案 |
+| Challenge | Problem Description | Solution |
 |------|----------|----------|
-| **网络分区** | 网络断开导致误判节点故障 | 使用多路径检测、仲裁机制 |
-| **时钟偏差** | 不同节点时钟不同步 | 使用相对时间间隔而非绝对时间 |
-| **负载影响** | 高负载时心跳延迟 | 动态调整超时阈值 |
-| **脑裂问题** | 网络分区导致多个"活跃"集群 | 使用奇数节点、仲裁投票 |
+| **Network partitions** | Network disconnections cause false detection of node failures | Use multipath detection and quorum mechanisms |
+| **Clock skew** | Clocks on different nodes are not synchronized | Use relative time intervals rather than absolute time |
+| **Load impact** | Heartbeats are delayed under heavy workloads | Dynamically adjust timeout thresholds |
+| **Split-brain problem** | Network partitions result in multiple "active" clusters | Use an odd number of nodes and quorum voting |
 
-**实际应用场景**：
+**Practical application scenarios**:
 
-| 场景 | 故障检测方式 | 特点 |
+| Scenario | Failure Detection Method | Characteristics |
 |------|-------------|------|
-| **数据库集群** | 主从心跳检测 | 主节点故障时自动切换到从节点 |
-| **微服务架构** | 服务注册中心健康检查 | 不健康服务自动从负载均衡中移除 |
-| **分布式存储** | 节点间相互监控 | 故障节点的数据自动迁移到其他节点 |
-| **容器编排** | Kubernetes 健康探针 | 故障容器自动重启或重新调度 |
+| **Database clusters** | Primary-replica heartbeat detection | Automatically fail over to a replica when the primary node fails |
+| **Microservices architecture** | Health checks by a service registry | Unhealthy services are automatically removed from load balancing |
+| **Distributed storage** | Mutual monitoring between nodes | Data on failed nodes is automatically migrated to other nodes |
+| **Container orchestration** | Kubernetes health probes | Failed containers are automatically restarted or rescheduled |
 
 ---
 
