@@ -892,139 +892,139 @@ The implementation of "**at-least-once**" semantics is as follows:
 
 ---
 
-## 6. 一致性模型与数据完整性
+## 6. Consistency Model and Data Integrity
 
-本章深入探讨 GFS 的一致性模型设计，这是理解 GFS 核心特性的关键章节。我们将详细分析 GFS 为什么选择宽松一致性模型、如何定义和实现"一致"与"已定义"状态，以及数据完整性保护机制的具体实现。通过对一致性模型的深入理解，读者将掌握分布式系统中一致性与性能之间的权衡艺术，以及如何在实际应用中合理利用宽松一致性模型的特点。
+This chapter examines the design of the GFS consistency model in depth and is essential to understanding the core characteristics of GFS. We analyze in detail why GFS adopts a relaxed consistency model, how it defines and implements the "consistent" and "defined" states, and the specific implementation of data integrity protection mechanisms. Through a thorough understanding of the consistency model, readers will master the art of balancing consistency and performance in distributed systems and learn how to make appropriate use of the characteristics of a relaxed consistency model in practical applications.
 
-### 6.1 GFS 一致性模型概述
+### 6.1 Overview of the GFS Consistency Model
 
-#### 6.1.1 一致性模型设计思想
+#### 6.1.1 Consistency Model Design Philosophy
 
-**为什么 GFS 选择宽松一致性？**
+**Why does GFS adopt relaxed consistency?**
 
-GFS 的一致性模型设计基于以下核心考量：
+The design of the GFS consistency model is based on the following core considerations:
 
-1. **性能优先原则**：强一致性会显著降低系统性能，特别是在大规模分布式环境中 [5]
-2. **应用特性匹配**：Google 的应用主要是批处理和日志处理，对强一致性要求不高
-3. **简化系统设计**：避免复杂的分布式一致性协议，降低系统复杂度 [6,7]
-4. **容错性考虑**：在网络分区和节点故障频发的环境中，强一致性难以保证 [6,7]
+1. **Performance-first principle**: Strong consistency significantly reduces system performance, particularly in large-scale distributed environments [5].
+2. **Alignment with application characteristics**: Google's applications primarily involve batch processing and log processing, with relatively modest requirements for strong consistency.
+3. **Simplified system design**: Avoid complex distributed consistency protocols and reduce system complexity [6,7].
+4. **Fault-tolerance considerations**: Strong consistency is difficult to guarantee in environments where network partitions and node failures occur frequently [6,7].
 
-#### 6.1.2 一致性状态定义
+#### 6.1.2 Definitions of Consistency States
 
-**核心概念**：
+**Core concepts**:
 
-GFS 定义了两个关键的一致性状态：
+GFS defines two key consistency states:
 
-1. **一致（Consistent）**
+1. **Consistent**
 
-   - **定义**：所有客户端无论从哪个副本读取，都能看到相同的数据
-   - **实现**：通过主副本协调写入顺序，确保所有副本按相同顺序应用变更
+   - **Definition**: All clients see the same data regardless of which replica they read from.
+   - **Implementation**: The primary replica coordinates write ordering, ensuring that all replicas apply mutations in the same order.
 
-2. **已定义（Defined）**
-   - **定义**：在一致的基础上，客户端能够看到完整的、未被破坏的写入内容
-   - **实现**：通过原子写入操作和租约机制确保
+2. **Defined**
+   - **Definition**: In addition to consistency, clients can observe the complete, uncorrupted contents of a write.
+   - **Implementation**: Guaranteed through atomic write operations and the lease mechanism.
 
-**一致性状态对比**：
+**Comparison of consistency states**:
 
-| 操作类型       | 串行成功 | 并发成功     | 失败   |
+| Operation Type | Serial Success | Concurrent Success | Failure |
 | -------------- | -------- | ------------ | ------ |
-| **写入操作**   | 已定义   | 一致但未定义 | 不一致 |
-| **记录追加**   | 已定义   | 至少一次追加 | 不一致 |
-| **元数据操作** | 已定义   | 已定义       | 失败   |
+| **Write operations** | Defined | Consistent but undefined | Inconsistent |
+| **Record append** | Defined | At-least-once append | Inconsistent |
+| **Metadata operations** | Defined | Defined | Failed |
 
-#### 6.1.3 与传统文件系统的对比
+#### 6.1.3 Comparison with Traditional File Systems
 
-| 特性           | POSIX 文件系统     | GFS                  |
+| Characteristic | POSIX File Systems | GFS |
 | -------------- | ------------------ | -------------------- |
-| **一致性模型** | 强一致性           | 宽松一致性           |
-| **并发写入**   | 通过锁机制串行化   | 允许并发，结果未定义 |
-| **原子性保证** | 写入操作原子性     | 仅追加操作保证原子性 |
-| **缓存一致性** | 内核保证缓存一致性 | 客户端不缓存数据     |
+| **Consistency model** | Strong consistency | Relaxed consistency |
+| **Concurrent writes** | Serialized through locking mechanisms | Concurrency permitted, with undefined results |
+| **Atomicity guarantees** | Atomicity of write operations | Atomicity guaranteed only for append operations |
+| **Cache consistency** | Cache consistency guaranteed by the kernel | Clients do not cache file data |
 
-### 6.2 租约机制基本原理
+### 6.2 Fundamental Principles of the Lease Mechanism
 
-#### 6.2.1 租约机制的作用
+#### 6.2.1 Role of the Lease Mechanism
 
-**为什么需要租约机制？**
+**Why is the lease mechanism necessary?**
 
-在分布式环境中，确保写入操作的一致性是一个核心挑战。GFS 通过租约机制解决这个问题：
+Ensuring write consistency is a core challenge in distributed environments. GFS addresses this problem through its lease mechanism:
 
-**设计目标**：
+**Design objectives**:
 
-1. **确保写入顺序**：所有副本按相同顺序应用写入操作
-2. **避免脑裂**：防止多个副本同时成为主副本
-3. **简化协调**：减少副本间的复杂协调逻辑
-4. **提高性能**：避免每次写入都需要选举主副本
+1. **Ensure write ordering**: All replicas apply write operations in the same order.
+2. **Prevent split-brain conditions**: Prevent multiple replicas from becoming the primary simultaneously.
+3. **Simplify coordination**: Reduce complex coordination logic among replicas.
+4. **Improve performance**: Avoid electing a primary replica for every write operation.
 
-#### 6.2.2 主副本选择与管理
+#### 6.2.2 Primary Replica Selection and Management
 
-**主副本选择考虑因素**：
+**Factors in primary replica selection**:
 
-- **副本健康状态**：确保主副本稳定可用
-- **数据版本**：确保选择最新版本的副本
-- **负载均衡**：避免热点 ChunkServer
-- **网络延迟**：减少客户端写入延迟
+- **Replica health**: Ensure that the primary replica is stable and available.
+- **Data version**: Ensure that a replica with the latest version is selected.
+- **Load balancing**: Avoid ChunkServer hotspots.
+- **Network latency**: Reduce client write latency.
 
-**租约生命周期**：
+**Lease lifecycle**:
 
-1. **初始授予**：Master 选择合适的副本并授予租约（通常 60 秒）
-2. **自动续期**：主副本正常工作时自动续期
-3. **租约撤销**：主副本故障或数据不一致时撤销租约
+1. **Initial grant**: The Master selects a suitable replica and grants a lease (typically 60 seconds).
+2. **Automatic renewal**: The lease is automatically renewed while the primary replica operates normally.
+3. **Lease revocation**: Revoke the lease when the primary replica fails or data becomes inconsistent.
 
-#### 6.2.3 写入顺序保证
+#### 6.2.3 Write Ordering Guarantees
 
-**全局写入顺序的实现**：
+**Implementation of global write ordering**:
 
-1. **主副本序列化**：
+1. **Serialization by the primary replica**:
 
-   - 客户端将数据推送到所有副本
-   - 客户端向主副本发送写入请求
-   - 主副本分配序列号并按顺序执行写入
-   - 主副本通知从副本按相同顺序执行写入
+   - The client pushes data to all replicas.
+   - The client sends a write request to the primary replica.
+   - The primary replica assigns sequence numbers and executes writes in order.
+   - The primary replica instructs secondary replicas to execute writes in the same order.
 
-2. **序列号机制**：
-   - 主副本为每个写入操作分配递增的序列号
-   - 所有副本按序列号顺序执行操作
+2. **Sequence-number mechanism**:
+   - The primary replica assigns a monotonically increasing sequence number to each write operation.
+   - All replicas execute operations in sequence-number order.
 
-### 6.3 数据完整性保护
+### 6.3 Data Integrity Protection
 
-#### 6.3.1 校验和机制
+#### 6.3.1 Checksum Mechanism
 
-**为什么需要校验和？**
+**Why are checksums necessary?**
 
-在大规模分布式系统中，数据损坏是常见问题：
+Data corruption is a common problem in large-scale distributed systems:
 
-- **硬件故障**：磁盘坏道、内存错误、网络传输错误
-- **软件错误**：文件系统 bug、驱动程序问题
-- **环境因素**：电磁干扰、温度变化
+- **Hardware failures**: Bad disk sectors, memory errors, and network transmission errors.
+- **Software errors**: File system bugs and driver problems.
+- **Environmental factors**: Electromagnetic interference and temperature fluctuations.
 
-**GFS 校验和设计**：
+**GFS checksum design**:
 
-- 每个 64KB 的数据块对应一个 32 位的 CRC32 校验和
-- 每个 64MB 的 chunk 包含 1024 个校验和，额外开销 4KB
-- 选择 CRC32 算法平衡性能和可靠性
+- Each 64KB data block has a corresponding 32-bit CRC32 checksum.
+- Each 64MB chunk contains 1024 checksums, with an additional overhead of 4KB.
+- The CRC32 algorithm is selected to balance performance and reliability.
 
-#### 6.3.2 数据损坏检测与修复
+#### 6.3.2 Data Corruption Detection and Repair
 
-**检测机制**：
+**Detection mechanisms**:
 
-1. **读取时检测**：读取数据时计算校验和并与存储的校验和比较
-2. **后台扫描**：定期扫描所有数据块验证完整性
-3. **写入时验证**：写入时计算并更新校验和
+1. **Read-time detection**: Calculate checksums when reading data and compare them with the stored checksums.
+2. **Background scanning**: Periodically scan all data blocks to verify integrity.
+3. **Write-time verification**: Calculate and update checksums during writes.
 
-**修复流程**：
+**Repair workflow**:
 
-- 检测到损坏时，尝试从其他健康副本读取
-- 从权威副本重新复制损坏的数据
-- 更新校验和并验证修复结果
+- When corruption is detected, attempt to read from another healthy replica.
+- Recopy the corrupted data from an authoritative replica.
+- Update checksums and verify the repair result.
 
-#### 6.3.3 副本一致性验证
+#### 6.3.3 Replica Consistency Verification
 
-**验证策略**：
+**Verification strategies**:
 
-1. **版本号机制**：标识 chunk 的修改历史，检测过期副本
-2. **定期一致性检查**：比较校验和、版本号和文件大小
-3. **不一致处理**：从权威副本重新复制或更新过期副本
+1. **Version-number mechanism**: Identify the modification history of chunks and detect stale replicas.
+2. **Periodic consistency checks**: Compare checksums, version numbers, and file sizes.
+3. **Inconsistency handling**: Recopy data from an authoritative replica or update stale replicas.
 
 ### 6.4 应用程序编程模式
 
