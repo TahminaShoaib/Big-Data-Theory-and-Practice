@@ -610,97 +610,97 @@ if (isShortCircuitReadEnabled() && isLocalDataNode(datanode)) {
 
 ---
 
-## 3. HDFS 写入流程详解
+## 3. Detailed HDFS Writing Workflow
 
-> **本章导读**
+> **Chapter overview**
 >
-> 写入流程是 HDFS 的核心功能之一，它体现了分布式系统的复杂性：如何确保数据在多个节点间可靠、高效地复制，同时保持一致性。
+> The write workflow is one of the core functions of HDFS and illustrates the complexity of distributed systems: how to replicate data reliably and efficiently across multiple nodes while maintaining consistency.
 >
-> **学习价值**：
+> **Learning value**:
 >
-> - **数据可靠性保障**：理解 HDFS 如何保证数据不丢失
-> - **性能优化思路**：掌握写入流程有助于优化写入性能
-> - **故障恢复机制**：学习系统在写入过程中如何处理各种故障
+> - **Data reliability guarantees**: Understand how HDFS prevents data loss.
+> - **Performance optimization approaches**: Mastering the write workflow helps optimize write performance.
+> - **Failure recovery mechanisms**: Learn how the system handles various failures during write operations.
 >
-> **学习挑战**：
-> 写入流程比读取流程更复杂，因为它涉及到数据复制、一致性保证、故障恢复等多个方面。建议学习者：
+> **Learning challenges**:
+> The write workflow is more complex than the read workflow because it involves data replication, consistency guarantees, failure recovery, and other aspects. Learners are advised to:
 >
-> 1. **分阶段学习**：将复杂的写入流程分解为多个小步骤
-> 2. **关注关键决策点**：理解每个关键决策背后的原因
-> 3. **对比单机系统**：思考分布式写入与单机写入的本质区别
+> 1. **Study in stages**: Break the complex write workflow down into smaller steps.
+> 2. **Focus on key decision points**: Understand the rationale behind each key decision.
+> 3. **Compare with single-machine systems**: Consider the fundamental differences between distributed writes and writes on a single machine.
 >
-> **实践建议**：
+> **Practical recommendations**:
 >
-> - 使用 HDFS 提供的工具观察写入过程
-> - 尝试修改副本因子，观察对写入性能的影响
-> - 模拟节点故障，验证系统的容错能力
+> - Use the tools provided by HDFS to observe the write process.
+> - Experiment with changing the replication factor and observe its effect on write performance.
+> - Simulate node failures to verify the system's fault tolerance.
 
-### 3.1 写入流程概览
+### 3.1 Write Workflow Overview
 
-> **概念导入**
+> **Concept introduction**
 >
-> 在分布式系统中，**写入操作比读取操作复杂得多**。让我们思考几个关键问题：
+> In distributed systems, **write operations are considerably more complex than read operations**. Consider several key questions:
 >
-> **核心挑战**：
+> **Core challenges**:
 >
-> 1. **数据一致性**：如何确保所有副本的数据是一致的？
-> 2. **故障处理**：写入过程中某个节点故障怎么办？
-> 3. **性能平衡**：如何在数据可靠性和写入性能之间取得平衡？
-> 4. **网络效率**：如何最小化网络传输开销？
+> 1. **Data consistency**: How can data consistency across all replicas be ensured?
+> 2. **Failure handling**: What happens if a node fails during a write operation?
+> 3. **Performance balance**: How can data reliability and write performance be balanced?
+> 4. **Network efficiency**: How can network transmission overhead be minimized?
 >
-> **HDFS 的解决思路**：
+> **HDFS solutions**:
 >
-> - **管道式写入**：数据像流水一样在多个节点间传递
-> - **副本机制**：通过多副本保证数据可靠性
-> - **租约机制**：防止多个客户端同时修改同一个文件
-> - **校验和**：确保数据传输的正确性
+> - **Pipelined writes**: Data flows through multiple nodes in a pipeline.
+> - **Replication mechanism**: Ensure data reliability through multiple replicas.
+> - **Lease mechanism**: Prevent multiple clients from modifying the same file simultaneously.
+> - **Checksums**: Ensure the correctness of data transmission.
 >
-> **学习重点**：理解每个设计决策背后的权衡考虑。
+> **Learning priorities**: Understand the trade-offs underlying each design decision.
 
-HDFS 的写入流程比读取流程更为复杂，涉及文件创建、块分配、副本管道建立和数据传输等多个阶段。
+The HDFS write workflow is more complex than the read workflow, involving multiple stages such as file creation, block allocation, replica pipeline establishment, and data transmission.
 
-### 3.2 写入流程详细步骤
+### 3.2 Detailed Write Workflow Steps
 
-**图 3-1 HDFS 写入流程时序图**:
+**Figure 3-1 HDFS Write Workflow Sequence Diagram**:
 
 ```mermaid
 %%{init: {'theme':'default', 'themeVariables': {'actorBorder':'#0277bd','actorBkg':'#e1f5fe','actorTextColor':'#01579b','actorLineColor':'#424242','signalColor':'#424242','signalTextColor':'#212121','c0':'#e8f5e8','c1':'#fff3e0','c2':'#fce4ec','c3':'#f3e5f5'}}}%%
 sequenceDiagram
-    participant Client as 客户端
+    participant Client as Client
     participant NN as NameNode
     participant DN1 as DataNode1
     participant DN2 as DataNode2
     participant DN3 as DataNode3
 
-    Note over Client,NN: 阶段1：文件创建
+    Note over Client,NN: Phase 1: File creation
     Client->>NN: create(/user/output/result.txt)
-    NN-->>Client: 创建确认 & 文件租约
+    NN-->>Client: Creation acknowledgment & file lease
 
-    Note over Client,NN: 阶段2：块分配
+    Note over Client,NN: Phase 2: Block allocation
     Client->>NN: addBlock(fileId)
-    NN-->>Client: 块ID: blk_1001<br/>副本位置: [DN1,DN2,DN3]
+    NN-->>Client: Block ID: blk_1001<br/>Replica locations: [DN1,DN2,DN3]
 
-    Note over Client,DN3: 阶段3：管道建立
+    Note over Client,DN3: Phase 3: Pipeline establishment
     Client->>DN1: writeBlock(blk_1001, pipeline=[DN1,DN2,DN3])
     DN1->>DN2: writeBlock(blk_1001, pipeline=[DN2,DN3])
     DN2->>DN3: writeBlock(blk_1001, pipeline=[DN3])
-    DN3-->>DN2: 管道建立确认
-    DN2-->>DN1: 管道建立确认
-    DN1-->>Client: 管道就绪
+    DN3-->>DN2: Pipeline establishment acknowledgment
+    DN2-->>DN1: Pipeline establishment acknowledgment
+    DN1-->>Client: Pipeline ready
 
-    Note over Client,DN3: 阶段4：数据传输
-    Client->>DN1: 数据包(packet_1)
-    DN1->>DN2: 数据包(packet_1)
-    DN2->>DN3: 数据包(packet_1)
+    Note over Client,DN3: Phase 4: Data transmission
+    Client->>DN1: Data packet(packet_1)
+    DN1->>DN2: Data packet(packet_1)
+    DN2->>DN3: Data packet(packet_1)
 
-    Note over Client,DN3: 阶段5：确认机制
+    Note over Client,DN3: Phase 5: Acknowledgment mechanism
     DN3-->>DN2: ACK(packet_1)
     DN2-->>DN1: ACK(packet_1)
     DN1-->>Client: ACK(packet_1)
 
-    Note over Client,NN: 阶段6：完成写入
+    Note over Client,NN: Phase 6: Write completion
     Client->>NN: complete(fileId)
-    NN-->>Client: 写入完成确认
+    NN-->>Client: Write completion acknowledgment
 ```
 
 #### 3.2.1 文件创建阶段
