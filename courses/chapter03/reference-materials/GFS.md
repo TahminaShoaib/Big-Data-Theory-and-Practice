@@ -444,94 +444,94 @@ Benefits of this separation:
 - **Communication optimization**: Connection pool management, error retries, and load balancing.
 - **Operation workflow**: Separate data flow from control flow and access multiple ChunkServers in parallel.
 
-### 4.3 关键设计决策
+### 4.3 Key Design Decisions
 
-#### 4.3.1 单 Master 设计
+#### 4.3.1 Single-Master Design
 
-为什么选择单 Master 呢？让我们做一下深入分析。
+Why choose a single Master? Let us examine this design in depth.
 
-##### 4.3.1.1 设计优势
+##### 4.3.1.1 Design Advantages
 
-**单 Master 的核心优势**：
+**Core advantages of a single Master**:
 
-1. **全局优化决策**：Master 拥有全局视图，能够做出最优的 chunk 放置和负载均衡决策
-2. **简化一致性保证**：避免分布式共识协议，元数据操作天然原子性
-3. **运维简化**：单点调试和配置管理，降低系统复杂度
+1. **Globally optimized decisions**: The Master has a global view, enabling optimal chunk placement and load balancing decisions.
+2. **Simplified consistency guarantees**: Avoids distributed consensus protocols; metadata operations are inherently atomic.
+3. **Simplified operations and maintenance**: Centralized debugging and configuration management reduce system complexity.
 
-##### 4.3.1.2 瓶颈避免策略
+##### 4.3.1.2 Bottleneck Avoidance Strategies
 
-GFS 通过精心设计的架构策略，有效避免了单 Master 成为系统瓶颈。这些策略的核心思想是**最小化 Master 的工作负载**，同时**最大化系统整体性能**。
+Through carefully designed architectural strategies, GFS effectively prevents the single Master from becoming a system bottleneck. The central idea of these strategies is to **minimize the Master's workload** while **maximizing overall system performance**.
 
-**1. 架构层面的分离策略**：
+**1. Architectural separation strategies**:
 
-- **数据流与控制流分离**
+- **Separation of data and control flows**
 
-  - **设计原理**：将元数据管理与数据传输完全分离，Master 只负责"指挥"，不参与"搬运"
-  - **实现机制**：Client 从 Master 获取 chunk 位置信息后，直接与 ChunkServer 建立连接进行数据传输
-  - **性能收益**：Master 的网络带宽和 CPU 资源得到充分释放，可专注于元数据管理
+  - **Design principle**: Completely separate metadata management from data transfer; the Master is responsible only for coordination, not for moving data.
+  - **Implementation mechanism**: After obtaining chunk location information from the Master, the Client establishes direct connections with ChunkServers for data transfer.
+  - **Performance benefits**: The Master's network bandwidth and CPU resources are freed up, allowing it to focus on metadata management.
 
-- **读写路径优化**
-  - **读操作**：Client → Master（获取位置） → ChunkServer（读取数据）
-  - **写操作**：Client → Master（获取租约） → 所有副本（并行写入）
-  - **关键优势**：Master 只参与控制决策，不处理大量数据流
+- **Read and write path optimization**
+  - **Read operations**: Client → Master (obtain locations) → ChunkServer (read data)
+  - **Write operations**: Client → Master (obtain lease) → All replicas (parallel writes)
+  - **Key advantage**: The Master participates only in control decisions and does not handle large volumes of data traffic.
 
-**2. 客户端缓存策略**：
+**2. Client-side caching strategies**:
 
-- **元数据缓存机制**
+- **Metadata caching mechanism**
 
-  - **缓存内容**：文件到 chunk 的映射、chunk 位置信息、租约状态
-  - **缓存策略**：LRU 替换 + TTL 过期机制（默认 5 分钟）
-  - **一致性保证**：通过版本号机制确保缓存数据的有效性
+  - **Cached information**: File-to-chunk mappings, chunk location information, and lease status.
+  - **Caching strategy**: LRU replacement + TTL expiration mechanism (5 minutes by default).
+  - **Consistency guarantees**: Use a version-number mechanism to ensure the validity of cached data.
 
-- **智能预取优化**
-  - **预取策略**：基于访问模式预测，批量获取相邻 chunk 信息
-  - **预取范围**：通常预取 64MB 对齐的连续 chunk 信息
-  - **命中率提升**：通过智能预取策略显著提升缓存命中率（典型提升幅度 20-30%）
+- **Intelligent prefetching optimization**
+  - **Prefetching strategy**: Predict access patterns and retrieve information about adjacent chunks in batches.
+  - **Prefetching range**: Typically prefetch information about contiguous chunks aligned to 64MB boundaries.
+  - **Improved hit rate**: Intelligent prefetching significantly increases the cache hit rate (typical improvement of 20-30%).
 
-**3. Master 内部性能优化**：
+**3. Internal Master performance optimization**:
 
-- **内存数据结构优化**
+- **In-memory data structure optimization**
 
-  - **哈希表索引**：文件路径到元数据的 O(1) 查找
-  - **B+ 树结构**：chunk 到位置信息的高效范围查询
-  - **内存池管理**：减少频繁的内存分配和释放开销
+  - **Hash table indexing**: O(1) lookup of metadata by file path.
+  - **B+ tree structure**: Efficient range queries for chunk location information.
+  - **Memory pool management**: Reduce the overhead of frequent memory allocation and deallocation.
 
-- **批量处理机制**
-  - **请求聚合**：将多个客户端的相似请求合并处理
-  - **批量响应**：一次网络往返返回多个查询结果
-  - **异步处理**：非关键路径操作采用异步模式
+- **Batch processing mechanism**
+  - **Request aggregation**: Combine similar requests from multiple clients for processing.
+  - **Batch responses**: Return multiple query results in a single network round trip.
+  - **Asynchronous processing**: Use asynchronous execution for operations outside the critical path.
 
-**4. 系统级容错与恢复优化**：
+**4. System-level fault tolerance and recovery optimization**:
 
-- **影子 Master 机制**
+- **Shadow Master mechanism**
 
-  - **实时同步**：通过操作日志实时同步元数据状态
-  - **读负载分担**：只读查询可由影子 Master 处理
-  - **快速切换**：主 Master 故障时秒级切换
+  - **Real-time synchronization**: Synchronize metadata state in real time through the operation log.
+  - **Read workload sharing**: Read-only queries can be handled by the Shadow Master.
+  - **Rapid failover**: Switch over within seconds when the primary Master fails.
 
-- **检查点与日志优化**
-  - **增量检查点**：只记录变化的元数据，减少 I/O 开销
-  - **日志压缩**：定期合并和压缩操作日志
-  - **并行恢复**：多线程并行重建内存状态
+- **Checkpoint and log optimization**
+  - **Incremental checkpoints**: Record only changed metadata to reduce I/O overhead.
+  - **Log compression**: Periodically consolidate and compress operation logs.
+  - **Parallel recovery**: Reconstruct in-memory state in parallel using multiple threads.
 
-GFS 的设计权衡分析：
+Analysis of GFS design trade-offs:
 
-- **一致性 vs 性能**：通过缓存和异步机制提升性能，但需要处理数据一致性问题
-- **复杂性 vs 效率**：增加了客户端和系统的复杂性，但显著提升了整体效率
-- **内存 vs 延迟**：使用更多内存换取更低的访问延迟，符合大规模系统的设计理念
+- **Consistency vs. performance**: Caching and asynchronous mechanisms improve performance, but data consistency issues must be addressed.
+- **Complexity vs. efficiency**: Client and system complexity increases, but overall efficiency improves significantly.
+- **Memory vs. latency**: Use more memory in exchange for lower access latency, consistent with the design philosophy of large-scale systems.
 
-##### 4.3.1.3 可扩展性考量
+##### 4.3.1.3 Scalability Considerations
 
-**Master 扩展策略**：
+**Master scaling strategies**:
 
-| 扩展类型     | 扩展方法 | 具体措施               | 效果说明                     |
+| Scaling Type | Scaling Method | Specific Measures | Expected Effects |
 | ------------ | -------- | ---------------------- | ---------------------------- |
-| **垂直扩展** | 硬件升级 | 增加内存容量           | 支持更多元数据全内存存储     |
-|              |          | 提升 CPU 性能          | 加速元数据操作和查询响应     |
-|              |          | 优化存储设备           | SSD 加速检查点和操作日志写入 |
-| **水平扩展** | 负载分担 | 影子 Master 分担读负载 | 提高读操作并发能力           |
-|              | 数据分片 | 按命名空间分片         | 分布式元数据管理（后续版本） |
-|              | 架构优化 | 层次化元数据管理       | 减少单点压力，提升可扩展性   |
+| **Vertical scaling** | Hardware upgrades | Increase memory capacity | Support storage of more metadata entirely in memory |
+|              |          | Improve CPU performance | Accelerate metadata operations and query responses |
+|              |          | Optimize storage devices | SSDs accelerate checkpoint and operation log writes |
+| **Horizontal scaling** | Workload sharing | Shadow Masters share the read workload | Increase concurrency of read operations |
+|              | Data sharding | Shard by namespace | Distributed metadata management (subsequent versions) |
+|              | Architectural optimization | Hierarchical metadata management | Reduce pressure on a single node and improve scalability |
 
 ---
 
