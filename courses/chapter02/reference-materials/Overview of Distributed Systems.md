@@ -670,200 +670,200 @@ By analyzing different application scenarios, we can derive general principles f
 
 ---
 
-## 4. 分布式系统的核心挑战
+## 4. Core Challenges of Distributed Systems
 
-**章节导言**：
+**Chapter introduction**:
 
-在理解了分布式系统的基本概念后，我们需要深入了解分布式系统面临的核心挑战。这些挑战不仅是技术问题，更是分布式系统设计的根本约束。理解这些挑战有助于我们在后续章节中更好地理解各种理论和技术方案的设计动机。
+Having understood the fundamental concepts of distributed systems, we need to examine their core challenges in greater depth. These challenges are not merely technical problems but fundamental constraints on distributed system design. Understanding them helps us appreciate the design motivations behind the theories and technical solutions in subsequent chapters.
 
-**学习目标**：
+**Learning objectives**:
 
-- 理解网络不可靠性带来的根本性挑战
-- 掌握时钟同步问题及其解决方案
-- 了解分布式系统中的典型问题及其复杂性
-- 为学习 CAP 定理等理论奠定问题基础
+- Understand the fundamental challenges arising from network unreliability.
+- Master clock synchronization problems and their solutions.
+- Understand representative problems in distributed systems and their complexity.
+- Establish a problem-oriented foundation for studying theories such as the CAP theorem.
 
-**内容概览**：
+**Content overview**:
 
-- 3.1 网络不可靠性：网络延迟、分区、消息丢失等基础设施挑战
-- 3.2 时钟同步问题：物理时钟与逻辑时钟的同步挑战
-- 3.3 应用层核心挑战：分布式事务、分布式锁、负载分布、故障处理等应用层挑战
+- 3.1 Network unreliability: Infrastructure challenges such as network latency, partitions, and message loss.
+- 3.2 Clock synchronization problems: Synchronization challenges involving physical and logical clocks.
+- 3.3 Core application-layer challenges: Distributed transactions, distributed locks, load distribution, failure handling, and other application-layer challenges.
 
-分布式系统虽然能够解决单机系统的局限性，但同时也引入了新的复杂性。这些挑战是分布式系统设计和实现过程中必须面对的核心问题。
+Although distributed systems can overcome the limitations of single-machine systems, they also introduce new complexities. These challenges are fundamental problems that must be addressed in distributed system design and implementation.
 
-### 4.1 网络不可靠性
+### 4.1 Network Unreliability
 
-网络是分布式系统的基础，但网络本身是不可靠的，这给系统设计带来了根本性挑战。
+Networks are the foundation of distributed systems, but networks themselves are unreliable, creating fundamental challenges for system design.
 
-#### 4.1.1 网络问题类型
+#### 4.1.1 Types of Network Problems
 
-| 问题类型 | 具体表现 | 影响 | 解决策略 |
+| Problem Type | Specific Manifestation | Impact | Mitigation Strategy |
 |----------|----------|------|----------|
-| **网络延迟** | 消息传输时间不确定 | 响应时间不可预测 | 超时机制、异步处理 |
-| **网络分区** | 节点间无法通信 | 系统被分割为多个子系统 | 分区容错设计 |
-| **消息丢失** | 网络包在传输过程中丢失 | 数据不一致、操作失败 | 重传机制、确认机制 |
-| **消息乱序** | 消息到达顺序与发送顺序不同 | 状态不一致 | 序列号、向量时钟 |
-| **消息重复** | 同一消息被多次接收 | 重复操作、数据错误 | 幂等性设计、去重机制 |
+| **Network latency** | Uncertain message transmission times | Unpredictable response times | Timeout mechanisms, asynchronous processing |
+| **Network partitions** | Nodes cannot communicate with one another | The system is divided into multiple subsystems | Partition-tolerant design |
+| **Message loss** | Network packets are lost during transmission | Data inconsistency, failed operations | Retransmission mechanisms, acknowledgment mechanisms |
+| **Message reordering** | Messages arrive in a different order from that in which they were sent | State inconsistency | Sequence numbers, vector clocks |
+| **Message duplication** | The same message is received multiple times | Duplicate operations, data errors | Idempotent design, deduplication mechanisms |
 
-#### 4.1.2 网络分区的深入分析
+#### 4.1.2 In-Depth Analysis of Network Partitions
 
-**网络分区场景图示**：
+**Illustration of a network partition scenario**:
 
-**正常网络状态:**
-
-```text
-    数据中心A          数据中心B          数据中心C
-   ┌─────────┐       ┌─────────┐       ┌─────────┐
-   │ 节点A1  │←——————→│ 节点B1  │←—————→│ 节点C1   │
-   │ 节点A2  │        │ 节点B2  │       │ 节点C2   │
-   └─────────┘       └─────────┘       └─────────┘
-        ↑                 ↑                 ↑
-        └─────────────────┼─────────────────┘
-                     全网互通
-```
-
-**网络分区发生:**
+**Normal network state:**
 
 ```text
-    数据中心A          数据中心B          数据中心C
-   ┌─────────┐       ┌─────────┐       ┌─────────┐
-   │ 节点A1   │   ✗   │ 节点B1  │←—————→│ 节点C1   │
-   │ 节点A2   │       │ 节点B2  │       │ 节点C2   │
-   └─────────┘       └─────────┘       └─────────┘
-        ↑                 ↑                 ↑
-        │                 └─────────────────┘
-        │                    分区2 (B-C)
-        │
-     分区1 (A)
+     Data Center A          Data Center B          Data Center C
+   ┌──────────────┐       ┌──────────────┐       ┌──────────────┐
+   │   Node A1    │←—————→│   Node B1    │←—————→│   Node C1    │
+   │   Node A2    │       │   Node B2    │       │   Node C2    │
+   └──────────────┘       └──────────────┘       └──────────────┘
+           ↑                      ↑                      ↑
+           └──────────────────────┼──────────────────────┘
+                    Full network connectivity
 ```
 
-**结果**：系统被分割为两个独立的分区
+**Occurrence of a network partition:**
 
-- **分区1**：只有数据中心 A，无法与其他节点通信
-- **分区2**：数据中心 B 和 C，它们之间可以正常通信
+```text
+     Data Center A          Data Center B          Data Center C
+   ┌──────────────┐       ┌──────────────┐       ┌──────────────┐
+   │   Node A1    │   ✗   │   Node B1    │←—————→│   Node C1    │
+   │   Node A2    │       │   Node B2    │       │   Node C2    │
+   └──────────────┘       └──────────────┘       └──────────────┘
+           ↑                      ↑                      ↑
+           │                      └──────────────────────┘
+           │                          Partition 2 (B-C)
+           │
+     Partition 1 (A)
+```
 
-**分区容错策略对比**：
+**Result**: The system is divided into two independent partitions.
 
-| 策略类型 | 分区1 (A) | 分区2 (B-C) | 优点 | 缺点 |
+- **Partition 1**: Contains only Data Center A, which cannot communicate with other nodes.
+- **Partition 2**: Contains Data Centers B and C, which can communicate normally with each other.
+
+**Comparison of partition-tolerance strategies**:
+
+| Strategy Type | Partition 1 (A) | Partition 2 (B-C) | Advantages | Disadvantages |
 |----------|-----------|-------------|------|------|
-| **策略1：停止服务（CP策略）** | ❌ 停止所有服务 | ❌ 停止所有服务 | ✅ 保证数据一致性 | ❌ 整个系统不可用 |
-| **策略2：继续服务（AP策略）** |✅ 继续提供服务 |✅ 继续提供服务 |✅ 系统保持可用 | ❌ 可能出现数据不一致 |
-| **策略3：多数派策略（实用CP）** | ❌ 节点数不足，停止服务 |✅ 节点数过半，继续服务 |✅ 平衡一致性和可用性 | ⚠️ 少数派分区不可用 |
+| **Strategy 1: Suspend service (CP strategy)** | ❌ Suspend all services | ❌ Suspend all services | ✅ Guarantees data consistency | ❌ The entire system becomes unavailable |
+| **Strategy 2: Continue service (AP strategy)** |✅ Continue providing service |✅ Continue providing service |✅ The system remains available | ❌ Data inconsistency may occur |
+| **Strategy 3: Majority strategy (practical CP)** | ❌ Insufficient nodes; suspend service |✅ More than half of the nodes; continue service |✅ Balances consistency and availability | ⚠️ The minority partition becomes unavailable |
 
-**分区对系统的影响**：
+**Impact of partitions on the system**:
 
-1. **数据一致性问题**：分区两侧可能产生不同的数据版本，这可能导致数据不一致性。
-2. **服务可用性问题**：需要决定哪些服务继续提供，哪些暂停。
-3. **脑裂问题**：多个分区都认为自己是主分区，这可能导致系统进入不一致状态。
+1. **Data consistency problems**: Different data versions may emerge on opposite sides of a partition, potentially causing data inconsistency.
+2. **Service availability problems**: Decisions must be made about which services continue operating and which are suspended.
+3. **Split-brain problems**: Multiple partitions may each consider themselves the primary partition, potentially causing the system to enter an inconsistent state.
 
-### 4.2 时钟同步问题
+### 4.2 Clock Synchronization Problems
 
-在分布式系统中，不同节点的时钟可能不同步，这给事件排序和一致性保证带来挑战。
+In distributed systems, the clocks of different nodes may not be synchronized, creating challenges for event ordering and consistency guarantees.
 
-#### 4.2.1 时钟类型与问题
+#### 4.2.1 Clock Types and Associated Problems
 
-| 时钟类型 | 特点 | 问题 | 应用场景 |
+| Clock Type | Characteristics | Problems | Application Scenarios |
 |----------|------|------|----------|
-| **物理时钟** | 反映真实时间 | 漂移、不同步 | 日志记录、性能监控 |
-| **逻辑时钟** | 反映事件顺序 | 无法确定真实时间间隔 | 因果关系、事件排序 |
-| **向量时钟** | 捕获并发关系 | 空间开销大 | 版本控制、冲突检测 |
+| **Physical clock** | Reflects actual time | Clock drift, lack of synchronization | Logging, performance monitoring |
+| **Logical clock** | Reflects event ordering | Cannot determine actual time intervals | Causal relationships, event ordering |
+| **Vector clock** | Captures concurrency relationships | High space overhead | Version control, conflict detection |
 
-#### 4.2.2 Lamport 逻辑时钟
+#### 4.2.2 Lamport Logical Clocks
 
-Lamport 逻辑时钟是分布式系统中用于建立事件因果关系的重要机制[4]，通过为每个事件分配逻辑时间戳来满足因果顺序，而无需依赖物理时间同步。
+Lamport logical clocks are an important mechanism for establishing causal relationships between events in distributed systems [4]. They assign logical timestamps to events to satisfy causal ordering without relying on physical clock synchronization.
 
-##### 4.2.2.1 算法规则与基本原理
+##### 4.2.2.1 Algorithm Rules and Fundamental Principles
 
-**核心思想**：使用逻辑时间戳捕获分布式系统中事件的因果关系，确保因果相关的事件具有递增的时间戳。
+**Core idea**: Use logical timestamps to capture causal relationships between events in distributed systems, ensuring that causally related events have increasing timestamps.
 
-**算法规则**：
+**Algorithm rules**:
 
-| 事件类型 | 更新规则 | 数学表达 | 作用机制 |
+| Event Type | Update Rule | Mathematical Expression | Operating Mechanism |
 |----------|----------|----------|----------|
-| **本地事件** | 时钟递增 | `LC_i = LC_i + 1` | 记录进程内部状态变化 |
-| **发送消息** | 时钟递增并附加时间戳 | `LC_i = LC_i + 1; msg.ts = LC_i` | 传播发送方的逻辑时间 |
-| **接收消息** | 同步时钟并递增 | `LC_i = max(LC_i, msg.ts) + 1` | 同步接收方与发送方的时间 |
+| **Local event** | Increment the clock | `LC_i = LC_i + 1` | Records internal process state changes |
+| **Send message** | Increment the clock and attach a timestamp | `LC_i = LC_i + 1; msg.ts = LC_i` | Propagates the sender's logical time |
+| **Receive message** | Synchronize and increment the clock | `LC_i = max(LC_i, msg.ts) + 1` | Synchronizes the receiver's time with the sender's time |
 
-##### 4.2.2.2 工作原理示例
+##### 4.2.2.2 Worked Example of the Operating Principle
 
-**场景描述**：三个进程 P1、P2、P3 之间的消息传递与时钟同步过程
+**Scenario description**: Message passing and clock synchronization among three processes, P1, P2, and P3.
 
-| 时间点 | 进程 P1 | 进程 P2 | 进程 P3 | 消息传递 |
+| Time Point | Process P1 | Process P2 | Process P3 | Message Passing |
 |--------|---------|---------|---------|----------|
-| t1     | [1] 本地事件 | [1] 本地事件 | [1] 本地事件 | - |
-| t2     | [2] 发送 m1 | - | - | P1 → P2 (m1, ts=2) |
-| t3     | - | [3] 接收 m1 | [2] 本地事件 | - |
-| t4     | [4] 本地事件 | [3] 发送 m2 | [4] 接收 m2 | P2 → P3 (m2, ts=3) |
-| t5     | [5] 发送 m3 | - | - | P1 → P3 (m3, ts=5) |
-| t6     | - | - | [6] 接收 m3 | - |
+| t1     | [1] Local event | [1] Local event | [1] Local event | - |
+| t2     | [2] Send m1 | - | - | P1 → P2 (m1, ts=2) |
+| t3     | - | [3] Receive m1 | [2] Local event | - |
+| t4     | [4] Local event | [3] Send m2 | [4] Receive m2 | P2 → P3 (m2, ts=3) |
+| t5     | [5] Send m3 | - | - | P1 → P3 (m3, ts=5) |
+| t6     | - | - | [6] Receive m3 | - |
 
-**关键观察**：
+**Key observations**:
 
-- P2 接收 m1 时：`LC_2 = max(1, 2) + 1 = 3`
-- P3 接收 m2 时：`LC_3 = max(2, 3) + 1 = 4`  
-- P3 接收 m3 时：`LC_3 = max(4, 5) + 1 = 6`
+- When P2 receives m1: `LC_2 = max(1, 2) + 1 = 3`
+- When P3 receives m2: `LC_3 = max(2, 3) + 1 = 4`  
+- When P3 receives m3: `LC_3 = max(4, 5) + 1 = 6`
 
-##### 4.2.2.3 因果关系分析
+##### 4.2.2.3 Analysis of Causal Relationships
 
-**Happens-Before 关系验证**：
+**Verification of the Happens-Before relationship**:
 
-| 事件对 | 关系类型 | 时钟验证 | 因果性质 |
+| Event Pair | Relationship Type | Clock Verification | Causal Property |
 |--------|----------|----------|----------|
-| P1[1] → P1[2] | 同进程顺序 | 1 < 2 ✅ | 进程内因果关系 |
-| P1[2] → P2[3] | 消息传递 | 2 < 3 ✅ | 跨进程因果关系 |
-| P2[3] → P3[4] | 消息传递 | 3 < 4 ✅ | 跨进程因果关系 |
-| P1[4] → P1[5] | 同进程顺序 | 4 < 5 ✅ | 进程内因果关系 |
-| P1[5] → P3[6] | 消息传递 | 5 < 6 ✅ | 跨进程因果关系 |
+| P1[1] → P1[2] | Same-process ordering | 1 < 2 ✅ | Intra-process causality |
+| P1[2] → P2[3] | Message passing | 2 < 3 ✅ | Cross-process causality |
+| P2[3] → P3[4] | Message passing | 3 < 4 ✅ | Cross-process causality |
+| P1[4] → P1[5] | Same-process ordering | 4 < 5 ✅ | Intra-process causality |
+| P1[5] → P3[6] | Message passing | 5 < 6 ✅ | Cross-process causality |
 
-**并发事件识别**：
+**Identification of concurrent events**:
 
-| 事件对 | 并发关系 | 时钟值比较 | 判断依据 |
+| Event Pair | Concurrency Relationship | Clock Value Comparison | Basis for Determination |
 |--------|----------|------------|----------|
-| P1[1] ‖ P2[1] ‖ P3[1] | 并发 | 均为 1 | 初始状态，无因果关系 |
-| P1[4] ‖ P2[3] | 并发 | 4 vs 3 | 不同进程，无消息传递 |
-| P2[3] ‖ P3[2] | 并发 | 3 vs 2 | 不同进程，无消息传递 |
+| P1[1] ‖ P2[1] ‖ P3[1] | Concurrent | All equal to 1 | Initial state, no causal relationship |
+| P1[4] ‖ P2[3] | Concurrent | 4 vs 3 | Different processes, no message passing |
+| P2[3] ‖ P3[2] | Concurrent | 3 vs 2 | Different processes, no message passing |
 
-**⚠️ 重要提示**：时钟值相同不等价于并发关系。例如 P1[4] 和 P3[4] 时钟值相同但仍为并发事件。
+**⚠️ Important note**: Equality of clock values is not equivalent to concurrency. For example, P1[4] and P3[4] have identical clock values but are still concurrent events.
 
-##### 4.2.2.4 数学形式化定义
+##### 4.2.2.4 Formal Mathematical Definitions
 
-**定义 1（Happens-Before 关系）**：
-对于事件 $a$ 和 $b$，$a \rightarrow b$（$a$ happens-before $b$）当且仅当：
+**Definition 1 (Happens-Before Relationship)**:
+For events $a$ and $b$, $a \rightarrow b$ ($a$ happens-before $b$) if and only if:
 
-1. **进程内顺序**：$a$ 和 $b$ 在同一进程中，且 $a$ 在 $b$ 之前发生
-2. **消息传递**：$a$ 是发送事件，$b$ 是对应的接收事件  
-3. **传递性**：存在事件 $c$ 使得 $a \rightarrow c$ 且 $c \rightarrow b$
+1. **Intra-process ordering**: $a$ and $b$ occur within the same process, and $a$ occurs before $b$.
+2. **Message passing**: $a$ is a send event and $b$ is the corresponding receive event.  
+3. **Transitivity**: There exists an event $c$ such that $a \rightarrow c$ and $c \rightarrow b$.
 
-**定义 2（Lamport 时间戳性质）**：
-逻辑时钟函数 $C$ 将每个事件 $e$ 映射到一个时间戳 $C(e)$，满足时钟条件：
+**Definition 2 (Lamport Timestamp Property)**:
+The logical clock function $C$ maps each event $e$ to a timestamp $C(e)$, satisfying the clock condition:
 $$a \rightarrow b \Rightarrow C(a) < C(b)$$
 
-**定义 3（并发关系）**：
-两个事件 $a$ 和 $b$ 是并发的（记作 $a \parallel b$）当且仅当：
+**Definition 3 (Concurrency Relationship)**:
+Two events $a$ and $b$ are concurrent (denoted by $a \parallel b$) if and only if:
 $$\neg(a \rightarrow b) \land \neg(b \rightarrow a)$$
 
-**算法实现**：
+**Algorithm implementation**:
 
-| 操作类型 | 算法步骤 | 数学表达式 |
+| Operation Type | Algorithm Step | Mathematical Expression |
 |----------|----------|------------|
-| **初始化** | 每个进程 $P_i$ 维护逻辑时钟 | $LC_i = 0$ |
-| **本地事件** | 时钟递增 | $LC_i := LC_i + 1$ |
-| **发送消息** | 递增并附加时间戳 | $LC_i := LC_i + 1; \mathrm{send}(m, LC_i)$ |
-| **接收消息** | 同步时钟 | $LC_i := \max(LC_i, LC_m) + 1$ |
+| **Initialization** | Each process $P_i$ maintains a logical clock | $LC_i = 0$ |
+| **Local event** | Increment the clock | $LC_i := LC_i + 1$ |
+| **Send message** | Increment the clock and attach a timestamp | $LC_i := LC_i + 1; \mathrm{send}(m, LC_i)$ |
+| **Receive message** | Synchronize the clock | $LC_i := \max(LC_i, LC_m) + 1$ |
 
-**定理（时钟正确性）**：
-如果事件 $a$ happens-before 事件 $b$，则 $C(a) < C(b)$。
+**Theorem (Clock Correctness)**:
+If event $a$ happens-before event $b$, then $C(a) < C(b)$.
 
-**注意**：逆命题不成立，即 $C(a) < C(b)$ 不能推出 $a \rightarrow b$。
+**Note**: The converse does not hold; that is, $C(a) < C(b)$ does not imply $a \rightarrow b$.
 
-**时钟条件（Clock Condition）**：
+**Clock Condition**:
 $$\forall a, b: a \rightarrow b \Rightarrow C(a) < C(b)$$
 
-**注意**：逆命题不成立，即 $C(a) < C(b)$ 不能推出 $a \rightarrow b$
+**Note**: The converse does not hold; that is, $C(a) < C(b)$ does not imply $a \rightarrow b$.
 
 ---
 
-网络不可靠性和时钟同步问题构成了分布式系统的基础设施挑战，它们是分布式环境固有的、不可避免的问题。在这些基础挑战之上，分布式系统在应用层面临着更加复杂和多样化的挑战。
+Network unreliability and clock synchronization problems constitute the infrastructure-level challenges of distributed systems. They are inherent and unavoidable problems in distributed environments. Beyond these fundamental challenges, distributed systems face increasingly complex and diverse challenges at the application layer.
 
 ### 4.3 应用层核心挑战
 
