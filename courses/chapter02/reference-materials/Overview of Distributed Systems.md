@@ -1596,158 +1596,158 @@ $$\lim_{t \to \infty} \max_{i,j} |\mathrm{state}(n_i, t) - \mathrm{state}(n_j, t
 | **Soft state** | System states may remain inconsistent for a period of time | Asynchronous processing, message queues | Asynchronous updates to order status | Improves system performance | Increases complexity |
 | **Eventually consistent** | The system ultimately reaches a consistent state | Compensation mechanisms, periodic synchronization | Eventual synchronization of a distributed cache | Balances performance and consistency | Requires conflict resolution |
 
-### 5.3 一致性模型
+### 5.3 Consistency Models
 
-在分布式系统中，一致性有多种不同的级别和模型，每种模型都有其特定的应用场景和实现复杂度。
+Distributed systems have various levels and models of consistency, each with its own application scenarios and implementation complexity.
 
-#### 5.3.1 一致性模型层次图示
+#### 5.3.1 Illustration of the Consistency Model Hierarchy
 
-**一致性强度层次：**
+**Hierarchy of consistency strength:**
 
 ```text
-强一致性 ←————————————————————————————————————————→ 弱一致性
-(高延迟，低可用)                                    (低延迟，高可用)
+Strong consistency ←————————————————————————————————————→ Weak consistency
+(High latency, low availability)              (Low latency, high availability)
 ```
 
-**一致性模型光谱:**
+**Consistency model spectrum:**
 
-| 一致性模型 | 线性一致性<br/>(Linearizable) | 顺序一致性<br/>(Sequential) | 因果一致性<br/>(Causal) | 会话一致性<br/>(Session) | 最终一致性<br/>(Eventual) |
+| Consistency Model | Linearizability<br/>(Linearizable) | Sequential Consistency<br/>(Sequential) | Causal Consistency<br/>(Causal) | Session Consistency<br/>(Session) | Eventual Consistency<br/>(Eventual) |
 |-----------|------------------------------|----------------------------|------------------------|-------------------------|---------------------------|
-| **保证强度** | 最强保证 | 全局顺序 | 因果关系 | 单会话 | 最弱保证 |
-| **特性** | 实时性要求 | 无实时性 | 局部顺序 | 个人视角 | 最终收敛 |
+| **Strength of guarantee** | Strongest guarantee | Global ordering | Causal relationships | Single session | Weakest guarantee |
+| **Characteristics** | Real-time requirements | No real-time requirement | Local ordering | Individual perspective | Eventual convergence |
 
-**实现复杂度 vs 性能对比:**
+**Implementation complexity versus performance:**
 
 ```text
-复杂度高 ↑                                        ↑ 性能低
-        │                                        │
-        │ 线性一致性 ●                             │
-        │           │                            │
-        │ 顺序一致性   ●                           │
-        │             │                          │
-        │ 因果一致性     ●                         │
-        │               │                        │
-        │ 会话一致性       ●                       │
-        │                 │                      │
-        │ 最终一致性         ●                     │
-        │                                        │
-复杂度低 └────────────────────────────────────────→ 性能高
+High complexity ↑                                      ↑ Low performance
+                │                                      │
+                │ Linearizability ●                    │
+                │                 │                    │
+                │ Sequential consistency ●             │
+                │                        │             │
+                │ Causal consistency       ●           │
+                │                          │           │
+                │ Session consistency        ●         │
+                │                            │         │
+                │ Eventual consistency          ●       │
+                │                                      │
+ Low complexity └──────────────────────────────────────→ High performance
 ```
-**应用场景映射:**
+**Mapping to application scenarios:**
 
-| 一致性模型 | 线性一致性 | 顺序一致性 | 因果一致性 | 最终一致性 |
+| Consistency Model | Linearizability | Sequential Consistency | Causal Consistency | Eventual Consistency |
 |-----------|-----------|-----------|-----------|-----------|
-| **典型应用** | • 银行转账<br/>• 库存扣减<br/>• 抢票系统<br/>• 秒杀活动 | • 股票交易<br/>• 游戏排行榜<br/>• 协作编辑<br/>• 分布式锁 | • 社交媒体<br/>• 评论回复<br/>• 消息系统<br/>• 新闻推送 | • DNS 系统<br/>• CDN 缓存<br/>• 用户画像<br/>• 推荐系统 |
+| **Typical applications** | • Bank transfers<br/>• Inventory decrements<br/>• Competitive ticket booking systems<br/>• Flash sales | • Stock trading<br/>• Game leaderboards<br/>• Collaborative editing<br/>• Distributed locks | • Social media<br/>• Comment replies<br/>• Messaging systems<br/>• News notifications | • DNS systems<br/>• CDN caches<br/>• User profiling<br/>• Recommendation systems |
 
-#### 5.3.2 一致性模型的数学定义
+#### 5.3.2 Mathematical Definitions of Consistency Models
 
-**定义 8（线性一致性 Linearizability）**：
-对于任意操作序列，存在一个全局时间顺序，使得：
+**Definition 8 (Linearizability)**:
+For any sequence of operations, there exists a global temporal ordering such that:
 $$\forall op_i, op_j: \mathrm{real_time}(op_i) < \mathrm{real_time}(op_j) \Rightarrow \mathrm{order}(op_i) < \mathrm{order}(op_j)$$
 
-**通俗解释**：线性一致性就像所有操作都在一条"时间线"上按真实时间顺序排列。如果操作 A 在现实中先于操作 B 完成，那么系统中所有节点看到的效果也必须是 A 先于 B。这是最强的一致性保证，就像所有节点共享同一个"全局时钟"。
+**Intuitive explanation**: Linearizability is like arranging all operations along a single timeline in real-time order. If operation A completes before operation B in the real world, the effects observed by all nodes in the system must also place A before B. This is the strongest consistency guarantee, as though all nodes shared a single global clock.
 
-**定义 9（顺序一致性 Sequential Consistency）**：
-所有节点观察到相同的操作顺序，但不要求与实际时间一致：
+**Definition 9 (Sequential Consistency)**:
+All nodes observe the same order of operations, but that order need not agree with actual time:
 $$\exists \text{ global order } \sigma: \forall n_i \in N, \mathrm{view}(n_i) = \sigma$$
 
-**通俗解释**：顺序一致性就像所有人看同一场电影，虽然可能不是实时直播，但每个人看到的剧情顺序都是一样的。系统可以重新排列操作的顺序，但所有节点必须看到相同的"剧情"。
+**Intuitive explanation**: Sequential consistency is like everyone watching the same film. Although it may not be a live broadcast, everyone sees the events of the story in the same order. The system may rearrange operations, but all nodes must observe the same storyline.
 
-**定义 10（因果一致性 Causal Consistency）**：
-如果操作 $a$ 因果先于操作 $b$（记作 $a \rightarrow b$），则所有节点都先看到 $a$ 再看到 $b$：
+**Definition 10 (Causal Consistency)**:
+If operation $a$ causally precedes operation $b$ (denoted by $a \rightarrow b$), all nodes observe $a$ before $b$:
 $$a \rightarrow b \Rightarrow \forall n_i \in N: \text{order}_i(a) < \text{order}_i(b)$$
 
-**通俗解释**：因果一致性就像"因果报应"的逻辑。如果事件 A 导致了事件 B（比如先发消息再收到回复），那么所有节点都必须先看到 A 再看到 B。但如果两个事件没有因果关系（比如两个人同时发朋友圈），那么不同节点看到的顺序可以不同。
+**Intuitive explanation**: Causal consistency follows the logic of cause and effect. If event A causes event B (for example, sending a message before receiving its reply), all nodes must observe A before B. However, if two events have no causal relationship (for example, two people posting on WeChat Moments simultaneously), different nodes may observe them in different orders.
 
-**定义 11（会话一致性 Session Consistency）**：
-在单个会话 $s$ 内保证一致性：
+**Definition 11 (Session Consistency)**:
+Consistency is guaranteed within an individual session $s$:
 $$\forall op_i, op_j \in \mathrm{session}(s): \mathrm{order}_s(op_i) = \mathrm{order}_s(op_j)$$
 
-**通俗解释**：会话一致性就像"个人专属服务"。在你的会话期间（比如登录购物网站到退出），你看到的数据变化是有序的、合理的。但不同用户之间可能看到不同的数据状态，就像每个人都有自己的"个人视角"。
+**Intuitive explanation**: Session consistency resembles a personalized service. During your session (for example, from logging into a shopping website until logging out), the data changes you observe are ordered and coherent. Different users, however, may observe different data states, as though everyone had an individual perspective.
 
-#### 5.3.3 一致性模型分类
+#### 5.3.3 Classification of Consistency Models
 
-| 一致性模型 | 强度 | 特点 | 实现复杂度 | 性能影响 | 应用场景 |
+| Consistency Model | Strength | Characteristics | Implementation Complexity | Performance Impact | Application Scenarios |
 |------------|------|------|------------|----------|----------|
-| **强一致性** | 最强 | 所有节点同时看到相同数据 | 高 | 大 | 金融交易、库存管理 |
-| **顺序一致性** | 强 | 所有节点看到相同的操作顺序 | 高 | 大 | 分布式数据库 |
-| **因果一致性** | 中等 | 保证因果关系的操作顺序 | 中等 | 中等 | 社交网络、协作系统 |
-| **会话一致性** | 中等 | 单个会话内保证一致性 | 中等 | 小 | Web 应用、购物车 |
-| **最终一致性** | 弱 | 最终所有节点数据一致 | 低 | 小 | DNS、CDN、缓存系统 |
-| **弱一致性** | 最弱 | 不保证何时达到一致 | 低 | 小 | 实时游戏、视频直播 |
+| **Strong consistency** | Strongest | All nodes observe the same data simultaneously | High | Large | Financial transactions, inventory management |
+| **Sequential consistency** | Strong | All nodes observe the same order of operations | High | Large | Distributed databases |
+| **Causal consistency** | Moderate | Guarantees the ordering of causally related operations | Moderate | Moderate | Social networks, collaborative systems |
+| **Session consistency** | Moderate | Guarantees consistency within an individual session | Moderate | Small | Web applications, shopping carts |
+| **Eventual consistency** | Weak | Data eventually becomes consistent across all nodes | Low | Small | DNS, CDN, caching systems |
+| **Weak consistency** | Weakest | Does not guarantee when consistency will be achieved | Low | Small | Real-time games, live video streaming |
 
-#### 5.3.4 因果一致性与向量时钟
+#### 5.3.4 Causal Consistency and Vector Clocks
 
-##### 5.3.4.1 因果一致性详解
+##### 5.3.4.1 Detailed Explanation of Causal Consistency
 
-**定义**：如果操作 A 在逻辑上发生在操作 B 之前，那么所有节点都应该先看到 A 的效果，再看到 B 的效果。
+**Definition**: If operation A logically occurs before operation B, all nodes should observe the effects of A before the effects of B.
 
-**核心特点**：
-- **因果关系保持**：有因果关系的操作必须按顺序执行
-- **并发操作自由**：无因果关系的操作可以任意顺序执行
-- **局部一致性**：只需要保证局部的因果顺序，不需要全局顺序
+**Core characteristics**:
+- **Preservation of causal relationships**: Causally related operations must be executed in order.
+- **Freedom of concurrent operations**: Operations without causal relationships may be executed in any order.
+- **Local consistency**: Only local causal ordering needs to be guaranteed; global ordering is not required.
 
-##### 5.3.4.2 向量时钟的数学定义
+##### 5.3.4.2 Mathematical Definition of Vector Clocks
 
-**定义 12（向量时钟 Vector Clock）**[8]：
-对于 $n$ 个节点的系统，节点 $i$ 的向量时钟定义为：
+**Definition 12 (Vector Clock)**[8]:
+For a system with $n$ nodes, the vector clock of node $i$ is defined as:
 $$VC_i = [c_1, c_2, \ldots, c_n]$$
-其中 $c_j$ 表示节点 $i$ 知道的节点 $j$ 的逻辑时间。
+where $c_j$ represents the logical time known to node $i$ for node $j$.
 
-**直观理解**：向量时钟就像每个节点都有一个"记录本"，记录着自己和其他所有节点的"事件计数器"。比如在 3 个节点的系统中，节点 A 的向量时钟 `[3, 1, 2]` 表示：
+**Intuitive understanding**: A vector clock is like a notebook maintained by each node, recording the event counters of itself and all other nodes. For example, in a system with 3 nodes, node A's vector clock `[3, 1, 2]` indicates that:
 
-- 节点 A 自己发生了 3 个事件
-- 节点 A 知道节点 B 发生了 1 个事件  
-- 节点 A 知道节点 C 发生了 2 个事件
+- Node A itself has experienced 3 events.
+- Node A knows that node B has experienced 1 event.  
+- Node A knows that node C has experienced 2 events.
 
-**向量时钟更新规则**：
+**Vector clock update rules**:
 
-1. **本地事件**：$VC_i[i] = VC_i[i] + 1$
-   - **通俗解释**：当节点做了某件事（如计算、存储），就把自己的计数器加1
+1. **Local event**: $VC_i[i] = VC_i[i] + 1$
+   - **Intuitive explanation**: When a node performs an action (such as computation or storage), it increments its own counter by 1.
 
-2. **发送消息**：将 $VC_i$ 附加到消息中
-   - **通俗解释**：发消息时，把自己的"记录本"复印一份附在消息里
+2. **Message transmission**: Attach $VC_i$ to the message.
+   - **Intuitive explanation**: When sending a message, make a copy of the node's notebook and attach it to the message.
 
-3. **接收消息**：$VC_i[j] = \max(VC_i[j], VC_{msg}[j]), \forall j$，然后 $VC_i[i] = VC_i[i] + 1$
-   - **通俗解释**：收到消息后，对比消息里的"记录本"和自己的，每个节点都取较大的数字（表示更新的信息），最后把自己的计数器加1
+3. **Message reception**: $VC_i[j] = \max(VC_i[j], VC_{msg}[j]), \forall j$, then $VC_i[i] = VC_i[i] + 1$
+   - **Intuitive explanation**: After receiving a message, compare the notebook attached to the message with the node's own notebook. Take the larger number for each node (representing more recent information), and finally increment the node's own counter by 1.
 
-**因果关系判断**：
+**Determining causal relationships**:
 
-- $VC_a < VC_b \iff \forall i: VC_a[i] \leq VC_b[i] \land \exists j: VC_a[j] < VC_b[j]$（$a$ 因果先于 $b$）
-  - **通俗解释**：如果事件 a 的"记录本"在每一项上都不大于事件 b 的，且至少有一项严格小于，那么 a 发生在 b 之前
+- $VC_a < VC_b \iff \forall i: VC_a[i] \leq VC_b[i] \land \exists j: VC_a[j] < VC_b[j]$ ($a$ causally precedes $b$)
+  - **Intuitive explanation**: If every entry in event a's notebook is no greater than the corresponding entry in event b's notebook, and at least one entry is strictly smaller, then a occurs before b.
   
-- $VC_a \parallel VC_b \iff VC_a \not< VC_b \land VC_b \not< VC_a$（$a$ 和 $b$ 并发）
-  - **通俗解释**：如果两个事件的"记录本"无法比较大小（有的项 a 大，有的项 b 大），说明它们是同时发生的，没有先后关系
+- $VC_a \parallel VC_b \iff VC_a \not< VC_b \land VC_b \not< VC_a$ ($a$ and $b$ are concurrent)
+  - **Intuitive explanation**: If the notebooks of two events cannot be ordered (some entries are larger for a and others are larger for b), the events occur concurrently, with no precedence relationship.
 
-##### 5.3.4.3 向量时钟的工作机制
+##### 5.3.4.3 Operating Mechanism of Vector Clocks
 
-**核心思想**：向量时钟就像每个节点都有一个"记录本"，记录自己和其他节点的事件计数。
+**Core idea**: A vector clock is like a notebook maintained by each node, recording the event counts of itself and other nodes.
 
-**工作流程**：
+**Workflow**:
 
-1. **初始化**：每个节点维护长度为 N 的向量（N 为节点总数）
-2. **本地事件**：$VC_i[i] = VC_i[i] + 1$
-3. **发送消息**：将当前向量时钟附加到消息中
-4. **接收消息**：$VC_i[j] = \max(VC_i[j], VC_{msg}[j]), \forall j$，然后 $VC_i[i] = VC_i[i] + 1$
-5. **因果判断**：通过比较向量时钟确定事件间的因果关系
+1. **Initialization**: Each node maintains a vector of length N (where N is the total number of nodes).
+2. **Local event**: $VC_i[i] = VC_i[i] + 1$
+3. **Message transmission**: Attach the current vector clock to the message.
+4. **Message reception**: $VC_i[j] = \max(VC_i[j], VC_{msg}[j]), \forall j$, then $VC_i[i] = VC_i[i] + 1$
+5. **Causality determination**: Determine causal relationships between events by comparing vector clocks.
 
-##### 5.3.4.4 向量时钟的应用与对比
+##### 5.3.4.4 Applications and Comparison of Vector Clocks
 
-**主要应用场景**：
+**Principal application scenarios**:
 
-| 应用领域 | 典型系统 | 作用 |
+| Application Domain | Representative Systems | Purpose |
 |----------|----------|------|
-| **分布式数据库** | CouchDB、Riak | 检测数据冲突，实现最终一致性 |
-| **版本控制系统** | Git、SVN | 确定提交的先后关系和合并策略 |
-| **分布式调试** | 系统监控工具 | 重建分布式事件的因果关系链 |
+| **Distributed databases** | CouchDB, Riak | Detect data conflicts and achieve eventual consistency |
+| **Version control systems** | Git, SVN | Determine commit ordering and merge strategies |
+| **Distributed debugging** | System monitoring tools | Reconstruct causal chains of distributed events |
 
-**时钟机制对比**：
+**Comparison of clock mechanisms**:
 
-| 时钟类型 | 空间复杂度 | 因果检测 | 并发检测 | 适用场景 |
+| Clock Type | Space Complexity | Causality Detection | Concurrency Detection | Application Scenarios |
 |----------|------------|----------|----------|----------|
-| **物理时钟** | O(1) | ❌ | ❌ | 单机系统 |
-| **逻辑时钟** | O(1) | 部分 | ❌ | 简单分布式系统 |
-| **向量时钟** | O(N) | ✅ | ✅ | 复杂分布式系统 |
+| **Physical clock** | O(1) | ❌ | ❌ | Single-machine systems |
+| **Logical clock** | O(1) | Partial | ❌ | Simple distributed systems |
+| **Vector clock** | O(N) | ✅ | ✅ | Complex distributed systems |
 
 ---
 
