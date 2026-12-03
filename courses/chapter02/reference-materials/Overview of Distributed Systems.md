@@ -2789,215 +2789,215 @@ MapReduce fault-tolerance workflow:
 - **Cloud-native computing**: Serverless computing reduces operational and maintenance costs.
 - **AI integration**: Intelligent scheduling optimization improves system performance.
 
-### 7.3 分布式一致性与协调
+### 7.3 Distributed Consistency and Coordination
 
-**分布式一致性与协调** 是分布式系统的核心挑战之一，涉及如何在多个节点间保持数据一致性、实现分布式锁、服务发现等关键功能。本节以 ZooKeeper 为主要案例，深入探讨分布式一致性算法、协调机制的设计原理与实践。
+**Distributed consistency and coordination** constitutes one of the core challenges of distributed systems, involving the maintenance of data consistency across multiple nodes and the implementation of essential functions such as distributed locks and service discovery. Using ZooKeeper as the principal case study, this section examines the design principles and practical implementation of distributed consistency algorithms and coordination mechanisms.
 
-#### 7.3.1 分布式一致性理论基础
+#### 7.3.1 Theoretical Foundations of Distributed Consistency
 
-**分布式一致性问题的本质**：在分布式环境中，多个节点需要对某个值或状态达成一致，这涉及网络延迟、节点故障、消息丢失等复杂因素。
+**Nature of the distributed consistency problem**: In a distributed environment, multiple nodes need to agree on a particular value or state, involving complex factors such as network latency, node failures, and message loss.
 
-**一致性模型分类**：
+**Classification of consistency models**:
 
-| 一致性级别 | 特点 | 性能 | 典型应用 |
+| Consistency Level | Characteristics | Performance | Typical Applications |
 |------------|------|------|----------|
-| **强一致性** | 所有节点同时看到相同数据 | 低 | 金融交易、配置管理 |
-| **最终一致性** | 系统最终会达到一致状态 | 高 | 社交媒体、内容分发 |
-| **弱一致性** | 不保证何时达到一致 | 很高 | 缓存、日志收集 |
+| **Strong consistency** | All nodes observe the same data simultaneously | Low | Financial transactions, configuration management |
+| **Eventual consistency** | The system eventually reaches a consistent state | High | Social media, content delivery |
+| **Weak consistency** | No guarantee of when consistency will be achieved | Very high | Caching, log collection |
 
-**CAP 定理**：在分布式系统中，一致性（Consistency）、可用性（Availability）、分区容错性（Partition Tolerance）三者不可兼得。
+**CAP theorem**: In distributed systems, consistency (Consistency), availability (Availability), and partition tolerance (Partition Tolerance) cannot all be achieved simultaneously.
 
-| CAP 组合 | 特点 | 典型系统 | 权衡策略 |
+| CAP Combination | Characteristics | Representative Systems | Trade-off Strategy |
 |----------|------|----------|----------|
-| **CP 系统** | 强一致性 + 分区容错 | ZooKeeper、etcd | 牺牲可用性 |
-| **AP 系统** | 高可用 + 分区容错 | Cassandra、DynamoDB | 牺牲一致性 |
-| **CA 系统** | 一致性 + 可用性 | 传统 RDBMS | 无分区容错 |
+| **CP systems** | Strong consistency + partition tolerance | ZooKeeper, etcd | Sacrifice availability |
+| **AP systems** | High availability + partition tolerance | Cassandra, DynamoDB | Sacrifice consistency |
+| **CA systems** | Consistency + availability | Traditional RDBMS | No partition tolerance |
 
-**主要一致性算法**：
+**Principal consistency algorithms**:
 
-| 算法 | 类型 | 容错能力 | 复杂度 | 应用系统 |
+| Algorithm | Type | Fault Tolerance | Complexity | Application Systems |
 |------|------|----------|--------|----------|
-| **Paxos** | 共识算法 | f < n/2 | 复杂 | Chubby、Megastore |
-| **Raft** | 共识算法 | f < n/2 | 简单 | etcd、TiKV |
-| **ZAB** | 原子广播 | f < n/2 | 中等 | ZooKeeper |
-| **Gossip** | 最终一致性 | 高容错 | 简单 | Cassandra、Consul |
+| **Paxos** | Consensus algorithm | f < n/2 | Complex | Chubby, Megastore |
+| **Raft** | Consensus algorithm | f < n/2 | Simple | etcd, TiKV |
+| **ZAB** | Atomic broadcast | f < n/2 | Moderate | ZooKeeper |
+| **Gossip** | Eventual consistency | High fault tolerance | Simple | Cassandra, Consul |
 
-**ZooKeeper 的 ZAB 协议**[11]：
+**ZooKeeper's ZAB protocol**[11]:
 
-ZAB（ZooKeeper Atomic Broadcast）协议是 ZooKeeper 实现强一致性的核心算法，包含四个阶段：
+The ZAB (ZooKeeper Atomic Broadcast) protocol is the core algorithm through which ZooKeeper achieves strong consistency. It comprises four phases:
 
-- **选举阶段**：选出 Leader，通过过半数投票机制
-- **发现阶段**：收集 Follower 状态，确定最新数据
-- **同步阶段**：Leader 同步数据到所有 Follower
-- **广播阶段**：正常服务，通过两阶段提交处理请求
+- **Election phase**: Elect a Leader through a majority voting mechanism.
+- **Discovery phase**: Collect Follower states and determine the most recent data.
+- **Synchronization phase**: The Leader synchronizes data to all Followers.
+- **Broadcast phase**: During normal service operation, requests are processed through two-phase commit.
 
-**分布式协调的核心抽象**：
+**Core abstractions of distributed coordination**:
 
-ZooKeeper 提供层次化命名空间，支持多种节点类型：
+ZooKeeper provides a hierarchical namespace and supports several node types:
 
-- **持久节点**：手动删除，用于配置信息
-- **临时节点**：会话结束自动删除，用于服务注册
-- **顺序节点**：自动编号，用于分布式锁
-- **容器节点**：子节点为空时删除，用于动态分组
+- **Persistent nodes**: Manually deleted; used for configuration information.
+- **Ephemeral nodes**: Automatically deleted when the session ends; used for service registration.
+- **Sequential nodes**: Automatically numbered; used for distributed locks.
+- **Container nodes**: Deleted when they have no child nodes; used for dynamic grouping.
 
-#### 7.3.2 分布式协调架构模式
+#### 7.3.2 Distributed Coordination Architecture Patterns
 
-**分布式协调系统的架构挑战**：在分布式环境中，协调服务需要平衡一致性、可用性、性能等多个维度，不同的架构模式适用于不同的应用场景。
+**Architectural challenges of distributed coordination systems**: In distributed environments, coordination services must balance multiple dimensions, including consistency, availability, and performance. Different architectural patterns suit different application scenarios.
 
-**主流分布式协调架构对比**：
+**Comparison of mainstream distributed coordination architectures**:
 
-| 架构模式 | 代表系统 | 一致性级别 | 可用性 | 适用场景 |
+| Architecture Pattern | Representative System | Consistency Level | Availability | Application Scenarios |
 |----------|----------|------------|--------|----------|
-| **主从架构** | ZooKeeper | 强一致性 | 中等 | 配置管理、分布式锁 |
-| **对等架构** | Consul | 强一致性 | 高 | 服务发现、健康检查 |
-| **分层架构** | etcd | 强一致性 | 高 | Kubernetes、容器编排 |
-| **联邦架构** | Eureka | 最终一致性 | 很高 | 微服务注册发现 |
+| **Primary-replica architecture** | ZooKeeper | Strong consistency | Moderate | Configuration management, distributed locks |
+| **Peer-to-peer architecture** | Consul | Strong consistency | High | Service discovery, health checks |
+| **Hierarchical architecture** | etcd | Strong consistency | High | Kubernetes, container orchestration |
+| **Federated architecture** | Eureka | Eventual consistency | Very high | Microservice registration and discovery |
 
-**ZooKeeper 主从架构设计**：
+**ZooKeeper primary-replica architecture design**:
 
-ZooKeeper 采用主从架构，通过投票机制确保数据一致性和系统可用性。
+ZooKeeper adopts a primary-replica architecture and ensures data consistency and system availability through a voting mechanism.
 
-**节点角色与职责**：
+**Node roles and responsibilities**:
 
-| 节点角色 | 主要职责 | 投票权 | 扩展策略 |
+| Node Role | Primary Responsibilities | Voting Rights | Scaling Strategy |
 |----------|----------|--------|----------|
-| **Leader** | 写请求处理、事务协调 | 有 | 单点，不可扩展 |
-| **Follower** | 读请求处理、投票参与 | 有 | 水平扩展 |
-| **Observer** | 读请求处理、数据同步 | 无 | 水平扩展 |
+| **Leader** | Write request processing, transaction coordination | Yes | Single node, not scalable |
+| **Follower** | Read request processing, voting participation | Yes | Horizontal scaling |
+| **Observer** | Read request processing, data synchronization | No | Horizontal scaling |
 
-**集群规模设计**：
+**Cluster size design**:
 
-| 集群规模 | 容错能力 | 适用场景 |
+| Cluster Size | Fault Tolerance | Application Scenarios |
 |----------|----------|----------|
-| **3 节点** | 容忍 1 个故障 | 开发测试环境 |
-| **5 节点** | 容忍 2 个故障 | 生产环境 |
-| **7 节点** | 容忍 3 个故障 | 高可用要求 |
+| **3 nodes** | Tolerates 1 failure | Development and testing environments |
+| **5 nodes** | Tolerates 2 failures | Production environments |
+| **7 nodes** | Tolerates 3 failures | High-availability requirements |
 
-**Leader 选举机制**：
+**Leader election mechanism**:
 
-选举过程包含四个关键状态：
+The election process comprises four key states:
 
-- **LOOKING**：启动或 Leader 故障时，发送投票、接收投票
-- **FOLLOWING**：发现有效 Leader 后，同步数据、处理读请求
-- **LEADING**：获得过半数投票后，协调事务、处理写请求
-- **OBSERVING**：配置为 Observer，同步数据、处理读请求
+- **LOOKING**: Upon startup or Leader failure, send and receive votes.
+- **FOLLOWING**: After discovering a valid Leader, synchronize data and process read requests.
+- **LEADING**: After obtaining a majority of votes, coordinate transactions and process write requests.
+- **OBSERVING**: When configured as an Observer, synchronize data and process read requests.
 
-**选举决策因素**（按优先级排序）：
+**Election decision factors** (in order of priority):
 
-1. **epoch**：数值越大越优先，防止脑裂
-2. **zxid**：事务 ID 越大越优先，保证数据最新性
-3. **myid**：节点 ID 越大越优先，打破平局
+1. **epoch**: Higher values receive priority, preventing split-brain scenarios.
+2. **zxid**: Higher transaction IDs receive priority, ensuring data freshness.
+3. **myid**: Higher node IDs receive priority, breaking ties.
 
-**不同协调系统对比**：
+**Comparison of different coordination systems**:
 
-| 特性 | ZooKeeper (ZAB) | etcd (Raft) | Consul (Raft+Gossip) |
+| Characteristic | ZooKeeper (ZAB) | etcd (Raft) | Consul (Raft+Gossip) |
 |------|-----------------|-------------|----------------------|
-| **选举机制** | 比较 zxid + myid | 随机超时 + 投票 | Raft + 节点发现 |
-| **一致性** | 顺序一致性 | 线性化读 | 强一致性 |
-| **性能特点** | 读性能好 | 写性能好 | 平衡性能 |
-| **适用场景** | Hadoop 生态 | Kubernetes | 服务发现 |
+| **Election mechanism** | Compare zxid + myid | Randomized timeout + voting | Raft + node discovery |
+| **Consistency** | Sequential consistency | Linearizable reads | Strong consistency |
+| **Performance characteristics** | Good read performance | Good write performance | Balanced performance |
+| **Application scenarios** | Hadoop ecosystem | Kubernetes | Service discovery |
 
-**架构选择决策**：
+**Architecture selection decisions**:
 
-| 决策维度 | ZooKeeper | etcd | Consul | Eureka |
+| Decision Dimension | ZooKeeper | etcd | Consul | Eureka |
 |----------|-----------|------|--------|--------|
-| **一致性要求** | 强一致性 | 强一致性 | 强一致性 | 最终一致性 |
-| **运维复杂度** | 中等 | 低 | 低 | 很低 |
-| **生态集成** | Hadoop 生态 | Kubernetes | HashiCorp 栈 | Spring Cloud |
+| **Consistency requirements** | Strong consistency | Strong consistency | Strong consistency | Eventual consistency |
+| **Operational complexity** | Moderate | Low | Low | Very low |
+| **Ecosystem integration** | Hadoop ecosystem | Kubernetes | HashiCorp stack | Spring Cloud |
 
-#### 7.3.3 分布式协调应用模式
+#### 7.3.3 Distributed Coordination Application Patterns
 
-**分布式协调的核心应用模式**：分布式协调服务在实际系统中有多种应用模式，每种模式解决特定的分布式系统问题。
+**Core application patterns of distributed coordination**: Distributed coordination services have various application patterns in practical systems, each addressing a specific distributed systems problem.
 
-**1. 分布式锁模式**：
+**1. Distributed lock pattern**:
 
-分布式锁是分布式协调最经典的应用模式，类似"排队取号系统"，确保分布式环境下的资源互斥访问。
+Distributed locking is the classic application pattern of distributed coordination. It resembles a queue ticketing system, ensuring mutually exclusive access to resources in a distributed environment.
 
-**主要实现方式**：
-- **基于 ZooKeeper**：临时有序节点，强一致性，适用于强一致性要求场景
-- **基于 Redis**：SET NX EX 命令，高性能，适用于高性能要求场景
-- **基于数据库**：唯一索引，简单可靠，适用于简单场景
-- **基于 etcd**：租约机制，云原生友好，适用于 Kubernetes 环境
+**Principal implementation methods**:
+- **ZooKeeper-based**: Ephemeral sequential nodes, strong consistency; suitable for scenarios requiring strong consistency.
+- **Redis-based**: SET NX EX command, high performance; suitable for scenarios with stringent performance requirements.
+- **Database-based**: Unique indexes, simplicity and reliability; suitable for simple scenarios.
+- **etcd-based**: Lease mechanism, cloud-native compatibility; suitable for Kubernetes environments.
 
-**ZooKeeper 分布式锁实现原理**：
-1. 获取锁：客户端创建临时顺序节点，如果是最小节点则获得锁，否则监听前一个节点
-2. 释放锁：删除临时节点，后续节点收到通知重新竞争
-3. 故障处理：临时节点在会话断开时自动删除，避免死锁
+**Implementation principles of ZooKeeper distributed locks**:
+1. Acquire the lock: The client creates an ephemeral sequential node. If it is the smallest node, the client acquires the lock; otherwise, it watches the preceding node.
+2. Release the lock: Delete the ephemeral node. Subsequent nodes receive notifications and contend for the lock again.
+3. Failure handling: Ephemeral nodes are automatically deleted when the session disconnects, avoiding deadlocks.
 
-**2. 配置管理模式**：
+**2. Configuration management pattern**:
 
-配置管理模式将分布式协调服务作为"配置中心"，实现统一的配置管理和动态配置推送。
+The configuration management pattern uses a distributed coordination service as a configuration center, enabling unified configuration management and dynamic configuration delivery.
 
-**配置管理架构模式**：
-- **推模式**：事件监听，强一致性，毫秒级更新，适用于实时配置更新
-- **拉模式**：定期轮询，最终一致性，秒级更新，适用于批量配置同步
-- **混合模式**：推拉结合，可调节一致性和延迟，适用于复杂配置场景
+**Configuration management architecture patterns**:
+- **Push model**: Event watching, strong consistency, millisecond-scale updates; suitable for real-time configuration updates.
+- **Pull model**: Periodic polling, eventual consistency, second-scale updates; suitable for batch configuration synchronization.
+- **Hybrid model**: Combines push and pull approaches, with tunable consistency and latency; suitable for complex configuration scenarios.
 
-**配置分层管理**：
-- **全局配置**：影响所有服务，低频更新，集中管理
-- **服务配置**：单个服务专用，中频更新，服务自治
-- **实例配置**：单个实例专用，高频更新，实例级别管理
+**Hierarchical configuration management**:
+- **Global configuration**: Affects all services, updated infrequently, centrally managed.
+- **Service configuration**: Dedicated to an individual service, updated at a moderate frequency, with service autonomy.
+- **Instance configuration**: Dedicated to an individual instance, updated frequently, managed at the instance level.
 
-**3. 服务注册与发现模式**：
+**3. Service registration and discovery pattern**:
 
-服务注册与发现模式实现分布式系统中服务的自动注册、发现和健康管理。
+The service registration and discovery pattern enables automatic service registration, discovery, and health management in distributed systems.
 
-**主要架构模式**：
-- **客户端发现**：ZooKeeper 等，客户端直接查询，适用于传统分布式系统
-- **服务端发现**：负载均衡器代理，适用于云环境
-- **服务网格**：边车代理模式，适用于微服务架构
-- **DNS 发现**：基于 DNS 查询，适用于简单场景
+**Principal architecture patterns**:
+- **Client-side discovery**: Systems such as ZooKeeper; clients query directly, suitable for traditional distributed systems.
+- **Server-side discovery**: Load balancer proxy, suitable for cloud environments.
+- **Service mesh**: Sidecar proxy pattern, suitable for microservice architectures.
+- **DNS-based discovery**: Based on DNS queries, suitable for simple scenarios.
 
-**ZooKeeper 服务注册发现实现**：
-1. 服务注册：服务启动时创建临时节点，包含服务元信息
-2. 服务发现：客户端监听服务目录，获取可用服务实例列表
-3. 健康检查：利用临时节点特性，服务宕机时节点自动删除
+**Implementation of ZooKeeper service registration and discovery**:
+1. Service registration: When a service starts, it creates an ephemeral node containing service metadata.
+2. Service discovery: The client watches the service directory and obtains a list of available service instances.
+3. Health checks: Utilize the properties of ephemeral nodes so that a node is automatically deleted when its service crashes.
 
-#### 7.3.4 分布式协调技术对比与选择
+#### 7.3.4 Comparison and Selection of Distributed Coordination Technologies
 
-**分布式协调技术选择的关键因素**：在选择分布式协调技术时，需要综合考虑一致性要求、性能需求、运维复杂度、生态兼容性等多个维度。
+**Key factors in selecting distributed coordination technologies**: When selecting distributed coordination technologies, multiple dimensions must be considered comprehensively, including consistency requirements, performance needs, operational complexity, and ecosystem compatibility.
 
-**主流分布式协调技术对比**：
+**Comparison of mainstream distributed coordination technologies**:
 
-| 技术 | 当前版本 | 一致性算法 | 性能特点 | 部署复杂度 | 生态支持 | 适用场景 |
+| Technology | Current Version | Consistency Algorithm | Performance Characteristics | Deployment Complexity | Ecosystem Support | Application Scenarios |
 |------|----------|------------|----------|------------|----------|----------|
-| **ZooKeeper** | 3.9.x | ZAB | 读性能好，写性能中等 | 中等 | 成熟丰富 | 传统分布式系统 |
-| **etcd** | 3.5.x | Raft | 读写性能均衡 | 低 | 云原生生态 | Kubernetes、容器编排 |
-| **Consul** | 1.17.x | Raft + Gossip | 高可用性 | 低 | 服务网格 | 微服务架构 |
-| **Eureka** | 2.0.x | AP 模型 | 高性能 | 低 | Spring 生态 | 微服务注册发现 |
-| **Nacos** | 2.3.x | Raft + Distro | 性能优秀 | 低 | 阿里生态 | 云原生微服务 |
+| **ZooKeeper** | 3.9.x | ZAB | Good read performance, moderate write performance | Moderate | Mature and extensive | Traditional distributed systems |
+| **etcd** | 3.5.x | Raft | Balanced read and write performance | Low | Cloud-native ecosystem | Kubernetes, container orchestration |
+| **Consul** | 1.17.x | Raft + Gossip | High availability | Low | Service mesh | Microservice architectures |
+| **Eureka** | 2.0.x | AP model | High performance | Low | Spring ecosystem | Microservice registration and discovery |
+| **Nacos** | 2.3.x | Raft + Distro | Excellent performance | Low | Alibaba ecosystem | Cloud-native microservices |
 
-**技术选择指南**：
+**Technology selection guide**:
 
-**配置管理场景**：
-- **强一致性要求**：ZooKeeper/etcd，提供强一致性保证
-- **高性能要求**：Nacos/Apollo，优化的读写性能
-- **云原生环境**：etcd/Consul，容器化友好
-- **Spring 生态**：Nacos/Config Server，生态集成度高
+**Configuration management scenarios**:
+- **Strong consistency requirements**: ZooKeeper/etcd, providing strong consistency guarantees.
+- **High-performance requirements**: Nacos/Apollo, with optimized read and write performance.
+- **Cloud-native environments**: etcd/Consul, with containerization-friendly designs.
+- **Spring ecosystem**: Nacos/Config Server, with a high degree of ecosystem integration.
 
-**服务注册发现场景**：
-- **小规模（< 100 服务）**：ZooKeeper，强一致性，3 节点集群
-- **中等规模（100-1000 服务）**：Consul/Nacos，平衡性能和一致性，5 节点集群
-- **大规模（> 1000 服务）**：Eureka/Nacos，高可用性，多数据中心部署
-- **云原生环境**：etcd + Kubernetes，强一致性，托管服务
+**Service registration and discovery scenarios**:
+- **Small scale (< 100 services)**: ZooKeeper, strong consistency, 3-node cluster.
+- **Medium scale (100-1000 services)**: Consul/Nacos, balancing performance and consistency, 5-node cluster.
+- **Large scale (> 1000 services)**: Eureka/Nacos, high availability, multi-data-center deployment.
+- **Cloud-native environments**: etcd + Kubernetes, strong consistency, managed services.
 
-**技术选型决策框架**：
+**Technology selection decision framework**:
 
-**评估维度权重**：
-- **一致性保证**（25%）：业务对数据一致性的要求
-- **性能表现**（20%）：吞吐量和延迟要求
-- **运维复杂度**（15%）：部署和维护成本
-- **生态兼容性**（20%）：与现有技术栈的集成度
-- **社区活跃度**（10%）：技术发展和支持情况
-- **文档完善度**（10%）：学习和使用成本
+**Evaluation dimension weights**:
+- **Consistency guarantees** (25%): Business requirements for data consistency.
+- **Performance** (20%): Throughput and latency requirements.
+- **Operational complexity** (15%): Deployment and maintenance costs.
+- **Ecosystem compatibility** (20%): Degree of integration with the existing technology stack.
+- **Community activity** (10%): Technology development and support.
+- **Documentation completeness** (10%): Learning and usage costs.
 
-**最佳实践总结**：
-- **架构设计**：简单可靠，避免过度设计
-- **性能优化**：渐进优化，基准测试驱动
-- **运维管理**：自动化运维，监控告警完善
-- **容量规划**：预留冗余，压力测试验证
+**Summary of best practices**:
+- **Architecture design**: Keep designs simple and reliable, avoiding overengineering.
+- **Performance optimization**: Optimize incrementally, guided by benchmarking.
+- **Operations management**: Automate operations and establish comprehensive monitoring and alerting.
+- **Capacity planning**: Reserve redundant capacity and validate through stress testing.
 
-在掌握了分布式存储、计算和一致性协调的核心技术后，分布式系统还需要解决节点间的通信和消息传递问题。有效的通信机制是分布式系统协调工作的基础，它不仅要保证消息的可靠传递，还要处理网络延迟、节点故障等复杂情况。
+Having mastered the core technologies of distributed storage, computing, and consistency coordination, distributed systems must also address communication and messaging between nodes. Effective communication mechanisms form the foundation of coordinated operation in distributed systems. They must not only ensure reliable message delivery but also handle complex conditions such as network latency and node failures.
 
 ### 7.4 分布式通信与消息传递
 
