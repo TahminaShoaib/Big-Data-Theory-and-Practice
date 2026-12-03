@@ -204,136 +204,136 @@ These design differences enable GFS to better accommodate Google's specific requ
 
 ---
 
-## 4. GFS 架构设计
+## 4. GFS Architecture Design
 
-本章是 GFS 技术核心的详细剖析，将全面介绍 GFS 的创新架构设计。我们将深入探讨 Master-ChunkServer 主从架构的设计思考、三大核心组件（Master、ChunkServer、Client）的职责分工与实现机制，以及单 Master 设计、数据流与控制流分离等关键设计决策的技术原理。通过对架构细节的深入分析，读者将理解 GFS 如何通过巧妙的设计平衡性能、可靠性和可扩展性，为构建大规模分布式存储系统提供重要的设计思路和实践指导。
+This chapter presents a detailed analysis of the core technologies of GFS and comprehensively introduces its innovative architectural design. We examine the design rationale behind the Master-ChunkServer primary-worker architecture, the division of responsibilities and implementation mechanisms of its three core components (Master, ChunkServer, and Client), and the technical principles underlying key design decisions such as the single-Master design and separation of data and control flows. Through an in-depth analysis of architectural details, readers will understand how GFS balances performance, reliability, and scalability through carefully considered design choices, providing important design insights and practical guidance for constructing large-scale distributed storage systems.
 
-### 4.1 整体架构
+### 4.1 Overall Architecture
 
-#### 4.1.1 架构选择的设计思考
+#### 4.1.1 Architectural Design Rationale
 
-GFS 采用主从架构（Master-Slave Architecture），这个选择基于以下设计考虑：
+GFS adopts a primary-worker architecture (Master-Slave Architecture), a choice based on the following design considerations:
 
-**为什么选择主从架构？**
+**Why choose a primary-worker architecture?**
 
-1. **简化一致性管理**：单一的元数据管理节点避免了分布式一致性的复杂性
-2. **全局优化决策**：Master 拥有全局视图，能够做出最优的数据放置和负载均衡决策
-3. **降低设计复杂度**：相比分布式元数据管理，主从架构更容易实现和维护
-4. **符合 Google 应用特点**：大多数操作是大文件的顺序读写，元数据访问相对较少
+1. **Simplified consistency management**: A single metadata management node avoids the complexity of distributed consistency.
+2. **Globally optimized decisions**: The Master has a global view, enabling optimal data placement and load balancing decisions.
+3. **Reduced design complexity**: Compared with distributed metadata management, the primary-worker architecture is easier to implement and maintain.
+4. **Alignment with Google's application characteristics**: Most operations involve sequential reads and writes of large files, with relatively infrequent metadata access.
 
-**架构权衡分析**：
+**Architectural trade-off analysis**:
 
-| 优势       | 劣势                | 解决方案                   |
+| Advantages | Disadvantages | Solutions |
 | ---------- | ------------------- | -------------------------- |
-| 设计简单   | Master 可能成为瓶颈 | 最小化 Master 参与数据传输 |
-| 全局优化   | 单点故障风险        | 操作日志 + 影子 Master     |
-| 一致性保证 | 扩展性限制          | 元数据缓存 + 批量操作      |
+| Simple design | The Master may become a bottleneck | Minimize Master involvement in data transfer |
+| Global optimization | Risk of a single point of failure | Operation log + Shadow Master |
+| Consistency guarantees | Scalability limitations | Metadata caching + batch operations |
 
-#### 4.1.2 三层架构组件
+#### 4.1.2 Three-Tier Architecture Components
 
-GFS 主要包含三类组件 [1]：
+GFS principally comprises three types of components [1]:
 
-1. **GFS Master**：单个主节点，负责元数据管理
-2. **GFS ChunkServer**：多个数据节点，负责实际数据存储
-3. **GFS Client**：客户端库，为应用程序提供文件系统接口
+1. **GFS Master**: A single primary node responsible for metadata management.
+2. **GFS ChunkServer**: Multiple data nodes responsible for actual data storage.
+3. **GFS Client**: A client library that provides applications with a file system interface.
 
 ```bash
-应用程序
+Application
     ↓
-[GFS Client] ←─── 元数据请求 ───→ [GFS Master]
-    ↓                                ↓
-    └─── 数据读写 ───→ [ChunkServer 1] ←─── 心跳/状态报告
-                      [ChunkServer 2]
-                      [ChunkServer 3]
-                      [ChunkServer N]
+[GFS Client] ←─── Metadata requests ───→ [GFS Master]
+    ↓                                       ↓
+    └─── Data reads/writes ───→ [ChunkServer 1] ←─── Heartbeats/status reports
+                               [ChunkServer 2]
+                               [ChunkServer 3]
+                               [ChunkServer N]
 ```
 
-**数据流与控制流分离**：
+**Separation of data and control flows**:
 
-- **控制流**：Client ↔ Master（元数据操作）
-- **数据流**：Client ↔ ChunkServer（实际数据传输）
+- **Control flow**: Client ↔ Master (metadata operations)
+- **Data flow**: Client ↔ ChunkServer (actual data transfer)
 
-这种分离设计的好处：
+Benefits of this separation:
 
-1. **避免 Master 成为数据传输瓶颈**
-2. **提高系统整体吞吐量**
-3. **简化 Master 的设计和实现**
+1. **Prevents the Master from becoming a data transfer bottleneck**
+2. **Improves overall system throughput**
+3. **Simplifies Master design and implementation**
 
-### 4.2 核心组件详解
+### 4.2 Detailed Analysis of Core Components
 
 #### 4.2.1 GFS Master
 
-**设计原理**：Master 是整个 GFS 的"大脑"，负责所有元数据管理和系统协调工作。
+**Design principles**: The Master is the "brain" of the entire GFS system, responsible for all metadata management and system coordination.
 
-##### 4.2.1.1 核心职责
+##### 4.2.1.1 Core Responsibilities
 
-**为什么 Master 要承担这些职责？**
+**Why does the Master assume these responsibilities?**
 
-1. **维护文件系统元数据**
+1. **Maintain file system metadata**
 
-   - **原因**：集中管理避免数据不一致，简化系统设计
-   - **内容**：文件名、目录结构、文件属性、访问权限等
+   - **Rationale**: Centralized management avoids data inconsistencies and simplifies system design.
+   - **Contents**: File names, directory structure, file attributes, access permissions, and related information.
 
-2. **管理 chunk 租约（lease）**
+2. **Manage chunk leases (lease)**
 
-   - **原因**：确保写操作的一致性，避免并发写冲突
-   - **机制**：为每个 chunk 指定一个主副本（Primary），授予写租约
+   - **Rationale**: Ensure write consistency and avoid concurrent write conflicts.
+   - **Mechanism**: Designate a primary replica (Primary) for each chunk and grant it a write lease.
 
-3. **垃圾回收**
+3. **Garbage collection**
 
-   - **原因**：简化删除操作，提高系统可靠性
-   - **策略**：延迟删除，先标记后回收，避免误删除
+   - **Rationale**: Simplify deletion operations and improve system reliability.
+   - **Strategy**: Delayed deletion; mark data before reclaiming it to prevent accidental deletion.
 
-4. **chunk 迁移和负载均衡**
-   - **原因**：优化存储利用率和访问性能
-   - **策略**：基于磁盘使用率、网络流量、故障恢复需求
+4. **Chunk migration and load balancing**
+   - **Rationale**: Optimize storage utilization and access performance.
+   - **Strategy**: Based on disk utilization, network traffic, and failure recovery requirements.
 
-##### 4.2.1.2 元数据管理策略
+##### 4.2.1.2 Metadata Management Strategies
 
-**三类元数据的不同存储策略**：
+**Different storage strategies for the three types of metadata**:
 
-| 元数据类型                | 存储位置    | 持久化 | 获取方式         | 设计原因                   |
+| Metadata Type | Storage Location | Persistent | Acquisition Method | Design Rationale |
 | ------------------------- | ----------- | ------ | ---------------- | -------------------------- |
-| **文件和 chunk 命名空间** | 内存 + 磁盘 | 是     | 操作日志         | 关键数据，必须持久化       |
-| **文件到 chunk 映射**     | 内存 + 磁盘 | 是     | 操作日志         | 关键数据，必须持久化       |
-| **chunk 副本位置**        | 仅内存      | 否     | ChunkServer 心跳 | 动态变化，重启时重建更简单 |
+| **File and chunk namespaces** | Memory + disk | Yes | Operation log | Critical data that must be persisted |
+| **File-to-chunk mapping** | Memory + disk | Yes | Operation log | Critical data that must be persisted |
+| **Chunk replica locations** | Memory only | No | ChunkServer heartbeats | Changes dynamically; simpler to reconstruct upon restart |
 
-**为什么 chunk 位置信息不持久化？**
+**Why is chunk location information not persisted?**
 
-1. **简化一致性维护**：避免 Master 和 ChunkServer 之间的状态同步问题
-2. **提高系统灵活性**：ChunkServer 可以自由加入和离开集群
-3. **减少存储开销**：位置信息变化频繁，持久化成本高
-4. **快速故障恢复**：Master 重启时通过心跳快速重建位置信息
+1. **Simplified consistency maintenance**: Avoid state synchronization problems between the Master and ChunkServers.
+2. **Improved system flexibility**: ChunkServers can freely join and leave the cluster.
+3. **Reduced storage overhead**: Location information changes frequently, making persistence costly.
+4. **Rapid failure recovery**: When the Master restarts, it quickly reconstructs location information through heartbeats.
 
-##### 4.2.1.3 高可用性设计
+##### 4.2.1.3 High-Availability Design
 
-**多层次的可靠性保障**：
+**Multi-layered reliability guarantees**:
 
-1. **操作日志（Operation Log）**
+1. **Operation Log**
 
-   - **作用**：记录所有元数据变更操作，支持故障恢复
-   - **内容**：包含操作类型、文件路径、chunk 标识等关键信息
-   - **持久化**：写入本地磁盘和远程副本，确保数据安全
+   - **Purpose**: Record all metadata modification operations to support failure recovery.
+   - **Contents**: Essential information such as operation type, file path, and chunk identifier.
+   - **Persistence**: Write to local disks and remote replicas to ensure data safety.
 
-2. **检查点（Checkpoint）机制**
+2. **Checkpoint mechanism**
 
-   - **目的**：加速恢复过程，避免重放过长的操作日志
-   - **策略**：定期创建内存状态快照，压缩存储
-   - **恢复过程**：加载最新检查点 + 重放后续操作日志
+   - **Purpose**: Accelerate recovery and avoid replaying excessively long operation logs.
+   - **Strategy**: Periodically create snapshots of the in-memory state and store them in compressed form.
+   - **Recovery procedure**: Load the latest checkpoint + replay subsequent operation logs.
 
-3. **影子主节点（Shadow Master）**
-   - **功能**：提供只读访问，分担 Master 负载
-   - **数据同步**：实时同步操作日志，略有延迟
-   - **使用场景**：读密集型应用、Master 故障时的临时服务
+3. **Shadow Master**
+   - **Function**: Provide read-only access and distribute the Master's workload.
+   - **Data synchronization**: Synchronize operation logs in real time, with a slight delay.
+   - **Application scenarios**: Read-intensive applications and temporary service during Master failures.
 
-**Master 故障恢复流程**：
+**Master failure recovery workflow**:
 
-1. **故障检测**: 检测 Master 故障（心跳超时）
-2. **实例启动**: 启动新的 Master 实例
-3. **状态恢复**: 加载最新的检查点文件
-4. **日志重放**: 重放检查点之后的操作日志
-5. **位置重建**: 接收 ChunkServer 心跳，重建位置信息
-6. **服务恢复**: 恢复正常服务
+1. **Failure detection**: Detect Master failure (heartbeat timeout).
+2. **Instance startup**: Start a new Master instance.
+3. **State recovery**: Load the latest checkpoint file.
+4. **Log replay**: Replay operation logs recorded after the checkpoint.
+5. **Location reconstruction**: Receive ChunkServer heartbeats and reconstruct location information.
+6. **Service recovery**: Resume normal service.
 
 #### 4.2.2 GFS ChunkServer
 
