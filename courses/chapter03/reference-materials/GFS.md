@@ -1289,214 +1289,214 @@ The heartbeat mechanism is central to GFS failure detection, using periodic hear
 
 ---
 
-## 8. 性能优化
+## 8. Performance Optimization
 
-本章专注于 GFS 的性能优化策略和扩展性设计，展示了如何在大规模分布式环境中实现高性能数据访问。我们将深入分析网络优化技术（包括数据流水线和拓扑感知）、缓存策略、负载均衡机制，以及系统扩展性的设计考量。通过学习这些优化技术，读者将理解分布式系统性能调优的核心原理，以及如何在保证系统可靠性的前提下最大化系统吞吐量和响应速度。
+This chapter focuses on GFS performance optimization strategies and scalability design, demonstrating how high-performance data access can be achieved in large-scale distributed environments. We examine network optimization techniques (including data pipelining and topology awareness), caching strategies, load balancing mechanisms, and system scalability considerations. By studying these optimization techniques, readers will understand the core principles of distributed system performance tuning and learn how to maximize system throughput and responsiveness while ensuring system reliability.
 
-### 8.1 网络优化设计理念
+### 8.1 Network Optimization Design Philosophy
 
-#### 8.1.1 数据流水线机制
+#### 8.1.1 Data Pipelining Mechanism
 
-**核心设计思想**：
+**Core design ideas**:
 
-- **链式传输**：数据沿着 ChunkServer 链传输，而非星型传输
-- **带宽优化**：充分利用每个节点的网络带宽
-- **延迟控制**：减少数据传输的总体延迟
+- **Chained transmission**: Data is transmitted along a chain of ChunkServers rather than using a star topology.
+- **Bandwidth optimization**: Fully utilize the network bandwidth of each node.
+- **Latency control**: Reduce overall data transmission latency.
 
-**设计优势**：
+**Design advantages**:
 
-- 避免单点网络瓶颈
-- 提高网络资源利用率
-- 支持大规模并发写入
+- Avoid single-point network bottlenecks.
+- Improve network resource utilization.
+- Support large-scale concurrent writes.
 
-#### 8.1.2 网络拓扑感知策略
+#### 8.1.2 Network Topology Awareness Strategies
 
-**设计原则**：
+**Design principles**:
 
-- **就近原则**：优先选择网络距离近的副本进行读取
-- **可靠性保证**：跨机架分布副本，避免单点故障
-- **负载分散**：在多个网络路径间分散流量
+- **Proximity principle**: Prioritize replicas with shorter network distances for reads.
+- **Reliability guarantees**: Distribute replicas across racks to avoid single points of failure.
+- **Load distribution**: Distribute traffic across multiple network paths.
 
-**实现策略**：
+**Implementation strategies**:
 
-- 维护网络拓扑信息
-- 动态选择最优副本
-- 平衡性能与可靠性
+- Maintain network topology information.
+- Dynamically select the optimal replica.
+- Balance performance and reliability.
 
-### 8.2 负载均衡机制
+### 8.2 Load Balancing Mechanisms
 
-#### 8.2.1 Chunk 放置策略
+#### 8.2.1 Chunk Placement Strategies
 
-**设计目标**：
+**Design objectives**:
 
-1. **存储均衡**：在所有 ChunkServer 间均匀分布数据
-2. **负载分散**：避免热点 ChunkServer 的产生
-3. **可靠性保证**：确保副本的地理分布
+1. **Storage balance**: Distribute data evenly across all ChunkServers.
+2. **Load distribution**: Avoid the emergence of ChunkServer hotspots.
+3. **Reliability guarantees**: Ensure geographic distribution of replicas.
 
-**核心策略**：
+**Core strategies**:
 
-- 基于磁盘利用率和负载状态进行智能放置
-- 实现跨机架的副本分布以提高容错能力
-- 动态调整放置策略以适应系统负载变化
+- Perform intelligent placement based on disk utilization and workload conditions.
+- Distribute replicas across racks to improve fault tolerance.
+- Dynamically adjust placement strategies to accommodate changes in system workload.
 
-#### 8.2.2 动态负载均衡
+#### 8.2.2 Dynamic Load Balancing
 
-**设计理念**：
+**Design ideas**:
 
-- **主动平衡**：系统主动监控和调整负载分布
-- **智能迁移**：根据访问模式和负载情况进行 chunk 迁移
-- **最小影响**：在保证服务可用性的前提下进行负载调整
+- **Proactive balancing**: The system actively monitors and adjusts workload distribution.
+- **Intelligent migration**: Migrate chunks according to access patterns and workload conditions.
+- **Minimal impact**: Adjust workload distribution while maintaining service availability.
 
-**设计哲学**：
+**Design philosophy**:
 
-> "通过主动的负载均衡，确保系统资源的最优利用，避免局部热点影响整体性能。"
+> "Through proactive load balancing, ensure optimal utilization of system resources and prevent localized hotspots from affecting overall performance."
 
-## 9. GFS 的影响和局限性
+## 9. Impact and Limitations of GFS
 
-本章从历史发展的角度审视 GFS 的深远影响和固有局限性，为读者提供全面而客观的技术评价。我们将分析 GFS 如何影响了后续分布式存储系统的发展（如 HDFS、Ceph 等），同时深入探讨其设计局限性和适用边界。通过对比分析，读者将理解技术演进的脉络，学会在系统设计中权衡各种因素，并为选择合适的分布式存储方案提供决策依据。
+This chapter examines the profound influence and inherent limitations of GFS from a historical perspective, providing readers with a comprehensive and objective technical assessment. We analyze how GFS influenced the development of subsequent distributed storage systems (such as HDFS and Ceph), while examining its design limitations and applicability boundaries in depth. Through comparative analysis, readers will understand the evolution of these technologies, learn to evaluate trade-offs in system design, and establish a basis for selecting suitable distributed storage solutions.
 
-### 9.1 对后续系统的影响
+### 9.1 Influence on Subsequent Systems
 
-**开源实现**：
+**Open-source implementations**:
 
-- **Hadoop HDFS**：基于 GFS 设计理念 [1]
-- **其他分布式文件系统**：借鉴了 GFS 的核心思想
+- **Hadoop HDFS**: Based on the GFS design philosophy [1]
+- **Other distributed file systems**: Draw on the core ideas of GFS.
 
-**设计理念传承**：
+**Inheritance of design principles**:
 
-1. **主从架构**：简化设计的有效方式
-2. **大块存储**：减少元数据开销
-3. **多副本机制**：保证数据可靠性
-4. **应用特定优化**：针对特定工作负载优化
+1. **Primary-worker architecture**: An effective approach to simplifying design.
+2. **Large-block storage**: Reduce metadata overhead.
+3. **Multi-replica mechanism**: Ensure data reliability.
+4. **Application-specific optimization**: Optimize for particular workloads.
 
-### 9.2 系统局限性
+### 9.2 System Limitations
 
-**设计限制**：
+**Design limitations**:
 
-1. **单 Master 瓶颈**：元数据操作的性能上限
-2. **一致性模型**：宽松的一致性可能不适合所有应用
-3. **小文件性能**：对小文件支持不够优化
+1. **Single-Master bottleneck**: An upper bound on metadata operation performance.
+2. **Consistency model**: Relaxed consistency may not suit every application.
+3. **Small-file performance**: Support for small files is insufficiently optimized.
 
-**适用场景限制**：
+**Limitations on applicable scenarios**:
 
-- 主要适用于大文件的批处理工作负载
-- 不适合需要强一致性的应用
-- 不适合大量小文件的场景
+- Primarily suitable for batch processing workloads involving large files.
+- Unsuitable for applications requiring strong consistency.
+- Unsuitable for scenarios involving large numbers of small files.
 
-### 9.3 从 GFS 到 HDFS：设计演进与学习准备
+### 9.3 From GFS to HDFS: Design Evolution and Learning Preparation
 
-#### 9.3.1 核心概念传承
+#### 9.3.1 Inheritance of Core Concepts
 
-**架构设计传承**：
+**Inheritance of architectural design**:
 
-1. **Master-Slave 架构**：HDFS 的 NameNode-DataNode 架构直接继承了 GFS 的设计思想
-2. **大块存储策略**：HDFS 默认 128MB 块大小，延续了 GFS 的大块设计理念
-3. **多副本机制**：HDFS 的三副本策略与 GFS 保持一致
-4. **数据与元数据分离**：清晰的职责分工在 HDFS 中得到进一步强化
+1. **Master-Slave architecture**: The NameNode-DataNode architecture of HDFS directly inherits the design ideas of GFS.
+2. **Large-block storage strategy**: The default HDFS block size of 128MB continues the GFS large-block design philosophy.
+3. **Multi-replica mechanism**: The three-replica strategy of HDFS is consistent with that of GFS.
+4. **Separation of data and metadata**: The clear division of responsibilities is further reinforced in HDFS.
 
-**设计原则传承**：
+**Inheritance of design principles**:
 
-- **故障容错优先**：假设硬件故障是常态，设计容错机制
-- **简单性原则**：避免过度复杂的设计，保持系统可维护性
-- **应用导向优化**：针对大数据批处理场景进行专门优化
+- **Fault tolerance first**: Assume that hardware failures are the norm and design fault-tolerance mechanisms accordingly.
+- **Simplicity principle**: Avoid excessively complex designs and maintain system maintainability.
+- **Application-oriented optimization**: Optimize specifically for big data batch processing scenarios.
 
-#### 9.3.2 HDFS 的关键改进方向
+#### 9.3.2 Key Areas of Improvement in HDFS
 
-**GFS 与 HDFS 详细对比**：
+**Detailed comparison of GFS and HDFS**:
 
-| 特性维度     | GFS (2003)              | HDFS (2006-至今)                 | 改进意义                     |
+| Feature Dimension | GFS (2003) | HDFS (2006-present) | Significance of Improvement |
 | ------------ | ----------------------- | -------------------------------- | ---------------------------- |
-| **架构设计** | 单 Master + ChunkServer | NameNode + DataNode              | 术语更清晰，概念更标准化     |
-| **高可用性** | 影子 Master（只读）     | Secondary NameNode + HA NameNode | 真正的主备切换，消除单点故障 |
-| **块大小**   | 64MB                    | 128MB（可配置）                  | 更大块减少元数据压力         |
-| **一致性**   | 宽松一致性              | 强一致性                         | 适应更广泛的应用场景         |
-| **小文件**   | 性能较差                | Federation + Archive             | 专门优化小文件处理           |
-| **生态集成** | Google 内部             | Hadoop 生态系统                  | 开源生态，广泛应用           |
-| **API 接口** | 专有接口                | POSIX-like + Java API            | 更标准化的接口设计           |
-| **权限管理** | 简单权限                | 完整的 POSIX 权限 + ACL          | 企业级权限管理               |
+| **Architectural design** | Single Master + ChunkServer | NameNode + DataNode | Clearer terminology and more standardized concepts |
+| **High availability** | Shadow Master (read-only) | Secondary NameNode + HA NameNode | Genuine active-standby failover, eliminating single points of failure |
+| **Block size** | 64MB | 128MB (configurable) | Larger blocks reduce metadata pressure |
+| **Consistency** | Relaxed consistency | Strong consistency | Accommodates a wider range of application scenarios |
+| **Small files** | Relatively poor performance | Federation + Archive | Dedicated optimization for small-file processing |
+| **Ecosystem integration** | Internal to Google | Hadoop ecosystem | Open-source ecosystem and widespread adoption |
+| **API interfaces** | Proprietary interfaces | POSIX-like + Java API | More standardized interface design |
+| **Permission management** | Simple permissions | Full POSIX permissions + ACL | Enterprise-grade permission management |
 
-**解决 GFS 局限性的改进**：
+**Improvements addressing GFS limitations**:
 
-1. **NameNode 高可用性**：
+1. **NameNode high availability**:
 
-   - **问题**：GFS 单 Master 存在单点故障风险
-   - **HDFS 解决方案**：
-     - Secondary NameNode：定期备份元数据
-     - HA NameNode：主备自动切换
-     - Federation：多 NameNode 分担负载
-   - **技术实现**：基于共享存储（QJM）或 NFS 的元数据同步
+   - **Problem**: The single GFS Master presents a single-point-of-failure risk.
+   - **HDFS solutions**:
+     - Secondary NameNode: Periodically back up metadata.
+     - HA NameNode: Automatic active-standby failover.
+     - Federation: Multiple NameNodes share the workload.
+   - **Technical implementation**: Metadata synchronization based on shared storage (QJM) or NFS.
 
-2. **小文件处理优化**：
+2. **Small-file processing optimization**:
 
-   - **问题**：GFS 对小文件处理效率低下
-   - **HDFS 改进**：
-     - HAR (Hadoop Archive)：将小文件打包
-     - Federation：命名空间分片
-     - Erasure Coding：降低存储开销
-   - **性能提升**：减少 NameNode 内存压力，提高小文件访问效率
+   - **Problem**: GFS processes small files inefficiently.
+   - **HDFS improvements**:
+     - HAR (Hadoop Archive): Package small files together.
+     - Federation: Namespace sharding.
+     - Erasure Coding: Reduce storage overhead.
+   - **Performance improvements**: Reduce NameNode memory pressure and improve small-file access efficiency.
 
-3. **一致性模型增强**：
-   - **问题**：GFS 宽松一致性模型限制应用场景（详见第 6 章）
-   - **HDFS 改进**：
-     - 写入一致性：文件关闭后立即可见
-     - 读取一致性：所有客户端看到相同数据
-     - 元数据一致性：强一致性保证
-   - **应用价值**：支持更多类型的应用，如数据库、实时计算
+3. **Enhanced consistency model**:
+   - **Problem**: The relaxed GFS consistency model restricts application scenarios (see Chapter 6 for details).
+   - **HDFS improvements**:
+     - Write consistency: Data becomes immediately visible after the file is closed.
+     - Read consistency: All clients observe the same data.
+     - Metadata consistency: Strong consistency guarantees.
+   - **Application value**: Support more types of applications, such as databases and real-time computing.
 
-#### 9.3.3 学习 HDFS 的知识准备
+#### 9.3.3 Knowledge Preparation for Learning HDFS
 
-> **学习建议**：在学习 HDFS 时，应始终将其与 GFS 进行对比，理解设计演进的逻辑和改进的动机，这样能够更深入地掌握分布式存储系统的设计精髓。重点关注核心设计理念如何在不同系统中得到体现和发展。
+> **Learning recommendation**: When studying HDFS, consistently compare it with GFS to understand the rationale behind design evolution and the motivations for improvements. This will enable a deeper understanding of the essential design principles of distributed storage systems. Focus on how core design ideas are embodied and developed in different systems.
 
-#### 9.3.3.1 从 GFS 学习中获得的基础
+#### 9.3.3.1 Foundations Acquired from Studying GFS
 
-1. **分布式存储核心概念**：
+1. **Core distributed storage concepts**:
 
-   - 元数据管理策略
-   - 数据分布与副本策略
-   - 故障检测与恢复机制
+   - Metadata management strategies.
+   - Data distribution and replication strategies.
+   - Failure detection and recovery mechanisms.
 
-2. **系统设计思维**：
+2. **System design thinking**:
 
-   - 大规模系统的架构设计原则
-   - 性能与可靠性的权衡思考
-   - 针对特定场景的优化策略
+   - Architectural design principles for large-scale systems.
+   - Consideration of trade-offs between performance and reliability.
+   - Optimization strategies for specific scenarios.
 
-3. **技术实现细节**：
-   - 网络通信机制
-   - 数据一致性保证
-   - 负载均衡策略
+3. **Technical implementation details**:
+   - Network communication mechanisms.
+   - Data consistency guarantees.
+   - Load balancing strategies.
 
-#### 9.3.3.2 学习 HDFS 时的关注重点
+#### 9.3.3.2 Key Areas of Focus When Studying HDFS
 
-1. **对比分析**：GFS 与 HDFS 在具体实现上的异同
+1. **Comparative analysis**: Similarities and differences in the specific implementations of GFS and HDFS.
 
-   - 架构对比：Master/ChunkServer vs NameNode/DataNode
-   - 协议对比：GFS 专有协议 vs HDFS 标准化接口
-   - 一致性对比：宽松一致性 vs 强一致性模型
+   - Architecture comparison: Master/ChunkServer vs NameNode/DataNode.
+   - Protocol comparison: GFS proprietary protocols vs HDFS standardized interfaces.
+   - Consistency comparison: Relaxed consistency vs strong consistency model.
 
-2. **演进理解**：HDFS 如何解决 GFS 的已知局限性
+2. **Understanding evolution**: How HDFS addresses the known limitations of GFS.
 
-   - 高可用性：从单点故障到 HA 架构
-   - 扩展性：从单 Master 到 Federation
-   - 兼容性：从专有系统到开源标准
+   - High availability: From a single point of failure to an HA architecture.
+   - Scalability: From a single Master to Federation.
+   - Compatibility: From proprietary systems to open-source standards.
 
-3. **生态集成**：HDFS 与 Hadoop 生态系统的整合设计
+3. **Ecosystem integration**: Integration design of HDFS within the Hadoop ecosystem.
 
-   - MapReduce：计算与存储的紧密结合
-   - YARN：资源管理与存储的协调
-   - Spark/Hive：上层应用对 HDFS 的依赖
+   - MapReduce: Close integration of computation and storage.
+   - YARN: Coordination of resource management and storage.
+   - Spark/Hive: Dependence of higher-level applications on HDFS.
 
-4. **实际应用**：HDFS 在真实大数据场景中的应用实践
-   - 数据湖架构：HDFS 作为统一存储层
-   - 实时计算：流批一体化存储支持
-   - 多租户：企业级部署的权限和隔离
+4. **Practical applications**: Application of HDFS in real-world big data scenarios.
+   - Data lake architecture: HDFS as a unified storage layer.
+   - Real-time computing: Storage support for integrated stream and batch processing.
+   - Multi-tenancy: Permissions and isolation in enterprise-grade deployments.
 
-#### 9.3.3.3 核心设计理念的传承与发展
+#### 9.3.3.3 Inheritance and Development of Core Design Principles
 
-- **简单性原则**：从 GFS 的单 Master 到 HDFS 的 NameNode，保持架构简洁性
-- **容错优先**：从假设故障常态到构建完整的故障恢复体系
-- **应用导向**：从 Google 内部应用到开源大数据生态的适配
-- **性能权衡**：从追求极致性能到平衡性能、可靠性和易用性
+- **Simplicity principle**: From the single GFS Master to the HDFS NameNode, preserve architectural simplicity.
+- **Fault tolerance first**: From assuming failures are routine to establishing a comprehensive failure recovery framework.
+- **Application orientation**: From Google's internal applications to adaptation for the open-source big data ecosystem.
+- **Performance trade-offs**: From pursuing maximum performance to balancing performance, reliability, and ease of use.
 
 ---
 
