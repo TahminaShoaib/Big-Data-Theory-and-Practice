@@ -3140,202 +3140,202 @@ Communication and messaging in distributed systems are core mechanisms for syste
 - **Microservice communication**: RabbitMQ/Pulsar, reliability configuration, asynchronous decoupling, and retries on errors.
 - **Event sourcing**: Event Store/Kafka, persistence configuration, event versioning, and snapshot mechanisms.
 
-### 7.5 分布式系统设计模式总结
+### 7.5 Summary of Distributed System Design Patterns
 
-本节总结分布式系统设计中的核心模式和最佳实践，为实际系统设计提供指导框架。
+This section summarizes the core patterns and best practices in distributed system design, providing a guiding framework for practical system design.
 
-#### 7.5.1 分布式系统架构模式
+#### 7.5.1 Distributed System Architecture Patterns
 
-**分层架构模式（Layered Architecture）**：
-- **表示层**：用户交互、API 网关，无状态设计、水平扩展
-- **业务层**：业务逻辑、服务编排，服务拆分、接口设计
-- **数据层**：数据存储、缓存管理，数据分片、一致性保证
-- **基础设施层**：网络、存储、计算，资源抽象、弹性伸缩
+**Layered Architecture**:
+- **Presentation layer**: User interaction, API gateways, stateless design, horizontal scaling.
+- **Business layer**: Business logic, service orchestration, service decomposition, interface design.
+- **Data layer**: Data storage, cache management, data sharding, consistency guarantees.
+- **Infrastructure layer**: Networking, storage, computing, resource abstraction, elastic scaling.
 
-**微服务架构模式（Microservices Architecture）**：
-- **核心设计原则**：单一职责、自治性、去中心化、容错性
-- **服务拆分策略**：
-  - **业务领域**：领域驱动设计（DDD），识别限界上下文，避免过度拆分
-  - **数据模型**：数据库分离，每服务独立数据库，处理数据一致性
-  - **团队结构**：康威定律，团队与服务对应，组织架构匹配
-  - **技术栈**：技术异构，选择最适合的技术，维护复杂度控制
+**Microservices Architecture**:
+- **Core design principles**: Single responsibility, autonomy, decentralization, fault tolerance.
+- **Service decomposition strategies**:
+  - **Business domain**: Domain-driven design (DDD), identify bounded contexts, avoid excessive decomposition.
+  - **Data model**: Database separation, an independent database per service, address data consistency.
+  - **Team structure**: Conway's law, align teams with services and organizational structure.
+  - **Technology stack**: Technology heterogeneity, select the most suitable technologies, control maintenance complexity.
 
-**事件驱动架构模式（Event-Driven Architecture）**：
-- **事件生产者**：用户服务（用户注册事件）、订单服务（订单创建事件）、支付服务（支付完成事件）
-- **事件总线**：消息代理（Kafka/RabbitMQ）、事件存储、路由规则
-- **事件消费者**：通知服务（发送通知）、分析服务（数据分析）、审计服务（审计日志）
+**Event-Driven Architecture**:
+- **Event producers**: User service (user registration events), order service (order creation events), payment service (payment completion events).
+- **Event bus**: Message brokers (Kafka/RabbitMQ), event storage, routing rules.
+- **Event consumers**: Notification service (send notifications), analytics service (data analytics), audit service (audit logs).
 
-#### 7.5.2 分布式数据管理模式
+#### 7.5.2 Distributed Data Management Patterns
 
-**数据分片模式（Data Sharding）**：
-- **水平分片**：按行分割数据，扩展性好、负载均衡，适用于大数据量、高并发
-- **垂直分片**：按列分割数据，减少 I/O、提高缓存效率，适用于宽表优化、读写分离
-- **功能分片**：按业务功能分割，业务隔离、独立扩展，适用于微服务架构
-- **混合分片**：多种策略组合，灵活性高、性能优化，适用于复杂业务场景
+**Data Sharding**:
+- **Horizontal sharding**: Partition data by rows; good scalability and load balancing; suitable for large data volumes and high concurrency.
+- **Vertical sharding**: Partition data by columns; reduces I/O and improves cache efficiency; suitable for wide-table optimization and read-write separation.
+- **Functional sharding**: Partition by business function; business isolation and independent scaling; suitable for microservices architectures.
+- **Hybrid sharding**: Combine multiple strategies; high flexibility and performance optimization; suitable for complex business scenarios.
 
-**数据复制模式（Data Replication）**：
-- **主从复制**：强一致性，写性能受限，适用于传统数据库
-- **主主复制**：最终一致性，写性能好，适用于分布式缓存
-- **多主复制**：冲突解决，高可用性，适用于全球分布系统
+**Data Replication**:
+- **Primary-replica replication**: Strong consistency, limited write performance; suitable for traditional databases.
+- **Dual-primary replication**: Eventual consistency, good write performance; suitable for distributed caches.
+- **Multi-primary replication**: Conflict resolution, high availability; suitable for globally distributed systems.
 
-#### 7.5.3 分布式一致性模式
+#### 7.5.3 Distributed Consistency Patterns
 
-**共识算法模式**：
-- **Paxos**：拜占庭容错，复杂度高，适用于强一致性要求
-- **Raft**：故障停止，易于理解，适用于配置管理、日志复制
-- **PBFT**：拜占庭容错，性能开销大，适用于区块链、金融系统
+**Consensus algorithm patterns**:
+- **Paxos**: Byzantine fault tolerance, high complexity; suitable for strong consistency requirements.
+- **Raft**: Fail-stop failures, easy to understand; suitable for configuration management and log replication.
+- **PBFT**: Byzantine fault tolerance, high performance overhead; suitable for blockchain and financial systems.
 
-**分布式事务模式**：
-- **2PC**：中等复杂度，阻塞性高，强一致性，适用于传统分布式数据库
-- **3PC**：高复杂度，非阻塞，强一致性，适用于高可用性要求
-- **Saga**：低复杂度，性能好，最终一致性，适用于微服务长事务
-- **TCC**：中等复杂度，补偿开销，最终一致性，适用于业务补偿场景
+**Distributed transaction patterns**:
+- **2PC**: Moderate complexity, high degree of blocking, strong consistency; suitable for traditional distributed databases.
+- **3PC**: High complexity, non-blocking, strong consistency; suitable for high-availability requirements.
+- **Saga**: Low complexity, good performance, eventual consistency; suitable for long-running microservice transactions.
+- **TCC**: Moderate complexity, compensation overhead, eventual consistency; suitable for business compensation scenarios.
 
-#### 7.5.4 分布式系统可靠性模式
+#### 7.5.4 Distributed System Reliability Patterns
 
-**容错设计模式**：
-- **熔断器**：快速失败，状态机控制，适用于服务调用保护
-- **重试机制**：自动恢复，指数退避，适用于临时故障处理
-- **降级策略**：功能简化，备用方案，适用于系统过载保护
-- **隔离机制**：故障隔离，资源分离，适用于多租户系统
+**Fault-tolerant design patterns**:
+- **Circuit breaker**: Fail fast, state-machine control; suitable for protecting service calls.
+- **Retry mechanism**: Automatic recovery, exponential backoff; suitable for handling transient failures.
+- **Degradation strategy**: Simplified functionality, fallback alternatives; suitable for protecting systems against overload.
+- **Isolation mechanism**: Fault isolation, resource separation; suitable for multi-tenant systems.
 
-**监控与观测模式**：
-- **指标监控**：系统指标（CPU、内存、网络、磁盘）、业务指标（QPS、延迟、错误率、饱和度）、自定义指标（业务指标、SLA 指标）
-- **日志管理**：结构化日志格式、集中式日志收集、日志关联分析
-- **链路追踪**：分布式链路追踪、调用链关联、性能瓶颈分析
+**Monitoring and observability patterns**:
+- **Metrics monitoring**: System metrics (CPU, memory, network, disk), business metrics (QPS, latency, error rate, saturation), custom metrics (business metrics, SLA metrics).
+- **Log management**: Structured log formats, centralized log collection, log correlation analysis.
+- **Distributed tracing**: Distributed tracing, call-chain correlation, performance bottleneck analysis.
 
-#### 7.5.5 分布式系统设计决策框架
+#### 7.5.5 Distributed System Design Decision Framework
 
-**需求分析框架**：
-- **功能需求**：业务功能、用户场景，影响架构边界、服务划分
-- **性能需求**：QPS、延迟、吞吐量，影响技术选型、架构设计
-- **可靠性需求**：可用性、一致性、容错性，影响冗余设计、容错机制
-- **扩展性需求**：用户增长、数据增长，影响分片策略、弹性设计
-- **安全需求**：认证、授权、加密，影响安全架构、访问控制
+**Requirements analysis framework**:
+- **Functional requirements**: Business functions and user scenarios influence architectural boundaries and service decomposition.
+- **Performance requirements**: QPS, latency, and throughput influence technology selection and architecture design.
+- **Reliability requirements**: Availability, consistency, and fault tolerance influence redundancy design and fault-tolerance mechanisms.
+- **Scalability requirements**: User growth and data growth influence sharding strategies and elastic design.
+- **Security requirements**: Authentication, authorization, and encryption influence security architecture and access control.
 
-**技术选型决策矩阵**：
-- **评估标准**：性能表现、扩展能力、可靠性、复杂度、成本、生态系统、团队能力
-- **评分方法**：权重分配（1-10）、评分（1-5）、加权得分、最终排名
+**Technology selection decision matrix**:
+- **Evaluation criteria**: Performance, scalability, reliability, complexity, cost, ecosystem, team capabilities.
+- **Scoring method**: Weight allocation (1-10), scoring (1-5), weighted scores, final ranking.
 
-**架构权衡分析**：
-- **一致性 vs 可用性**：根据业务优先级选择，遵循 CAP 定理约束
-- **性能 vs 复杂度**：平衡性能需求和团队能力，考虑开发维护成本
-- **功能 vs 时间**：MVP 策略，迭代完善，把握市场时机
-- **自建 vs 采购**：核心竞争力分析，权衡控制力与成本
+**Architectural trade-off analysis**:
+- **Consistency versus availability**: Select according to business priorities, respecting CAP theorem constraints.
+- **Performance versus complexity**: Balance performance requirements and team capabilities, considering development and maintenance costs.
+- **Functionality versus time**: Adopt an MVP strategy, refine iteratively, and capitalize on market timing.
+- **Build versus buy**: Analyze core competencies and balance control against cost.
 
-**风险评估与缓解**：
-- **技术债务**：代码审查、重构计划
-- **单点故障**：冗余设计、故障转移
-- **性能瓶颈**：性能测试、容量规划
-- **数据丢失**：备份策略、多副本
-- **安全漏洞**：安全审计、渗透测试
+**Risk assessment and mitigation**:
+- **Technical debt**: Code reviews, refactoring plans.
+- **Single points of failure**: Redundant design, failover.
+- **Performance bottlenecks**: Performance testing, capacity planning.
+- **Data loss**: Backup strategies, multiple replicas.
+- **Security vulnerabilities**: Security audits, penetration testing.
 
-**实施路径规划**：
-- **第一阶段（3-6个月）**：核心功能、基础架构，可用的最小系统
-- **第二阶段（6-12个月）**：性能优化、功能完善，生产就绪系统
-- **第三阶段（12+个月）**：大规模扩展、高级特性，企业级系统
+**Implementation roadmap**:
+- **First phase (3-6 months)**: Core functionality, infrastructure, a minimum viable system.
+- **Second phase (6-12 months)**: Performance optimization, functionality refinement, a production-ready system.
+- **Third phase (12+ months)**: Large-scale expansion, advanced features, an enterprise-grade system.
 
-**成功指标与监控**：
-- **性能指标**：响应时间 < 100ms，吞吐量 > 10K QPS
-- **可靠性指标**：可用性 99.9%，错误率 < 0.1%
-- **业务指标**：用户满意度 > 4.5/5，ROI > 20%
-- **运维指标**：日部署，MTTR < 1h
+**Success metrics and monitoring**:
+- **Performance metrics**: Response time < 100ms, throughput > 10K QPS.
+- **Reliability metrics**: Availability 99.9%, error rate < 0.1%.
+- **Business metrics**: User satisfaction > 4.5/5, ROI > 20%.
+- **Operational metrics**: Daily deployments, MTTR < 1h.
 
-**持续改进机制**：
-- 定期架构评审、技术债务管理、性能基准测试、故障复盘分析、技术趋势跟踪
+**Continuous improvement mechanisms**:
+- Regular architecture reviews, technical debt management, performance benchmarking, post-incident analysis, and technology trend tracking.
 
 ---
 
-## 8. 核心知识点总结
+## 8. Summary of Core Knowledge
 
-通过本文的学习，我们系统地探讨了分布式系统的核心概念、理论基础和实践应用：
+Throughout this document, we have systematically examined the core concepts, theoretical foundations, and practical applications of distributed systems:
 
-### 8.1 基础概念
+### 8.1 Fundamental Concepts
 
-| 概念 | 核心特征 | 关键价值 |
+| Concept | Core Characteristics | Key Value |
 |------|----------|----------|
-| **分布式系统定义** | 多个独立计算机协作完成任务 | 提供单一系统视图和服务 |
-| **透明性** | 隐藏分布式复杂性，提供统一接口 | 简化用户使用，降低开发复杂度 |
-| **可扩展性** | 水平扩展能力，支持负载增长 | 适应业务发展，提高系统容量 |
-| **架构模式** | 客户端-服务器、P2P、混合架构 | 根据应用场景选择合适架构 |
+| **Definition of a distributed system** | Multiple independent computers collaborate to complete tasks | Provides a unified system view and services |
+| **Transparency** | Hides distributed complexity and provides a unified interface | Simplifies user interaction and reduces development complexity |
+| **Scalability** | Horizontal scaling capability, support for workload growth | Accommodates business growth and increases system capacity |
+| **Architecture patterns** | Client-server, P2P, hybrid architectures | Select an appropriate architecture according to application scenarios |
 
-### 8.2 核心挑战
+### 8.2 Core Challenges
 
-| 挑战 | 问题本质 | 解决思路 |
+| Challenge | Nature of the Problem | Solution Approach |
 |------|----------|----------|
-| **网络不可靠性** | 网络分区、延迟、丢包问题 | 超时重试、冗余通信、故障检测 |
-| **时钟同步** | 物理时钟偏差、事件排序困难 | 逻辑时钟、向量时钟、NTP 同步 |
-| **分布式事务** | 跨节点 ACID 特性保证困难 | 两阶段提交、补偿事务、最终一致性 |
-| **负载分布** | 数据和请求的均匀分布挑战 | 一致性哈希、负载均衡、动态分片 |
+| **Network unreliability** | Network partitions, latency, and packet loss | Timeout retries, redundant communication, failure detection |
+| **Clock synchronization** | Physical clock discrepancies and difficulties in event ordering | Logical clocks, vector clocks, NTP synchronization |
+| **Distributed transactions** | Difficulty guaranteeing ACID properties across nodes | Two-phase commit, compensating transactions, eventual consistency |
+| **Load distribution** | Challenges in distributing data and requests uniformly | Consistent hashing, load balancing, dynamic sharding |
 
-### 8.3 理论基础
+### 8.3 Theoretical Foundations
 
-| 理论 | 核心内容 | 实践价值 |
+| Theory | Core Content | Practical Value |
 |------|----------|----------|
-| **CAP 定理** | 一致性、可用性、分区容错性三选二 | 指导系统架构设计的权衡决策 |
-| **BASE 理论** | 基本可用、软状态、最终一致性 | 提供大规模系统的实现策略 |
-| **一致性模型** | 从强一致性到最终一致性的层次 | 根据业务需求选择合适的一致性级别 |
+| **CAP theorem** | Choose two of consistency, availability, and partition tolerance | Guides trade-off decisions in system architecture design |
+| **BASE theory** | Basically available, soft state, eventually consistent | Provides implementation strategies for large-scale systems |
+| **Consistency models** | Hierarchy from strong consistency to eventual consistency | Select an appropriate consistency level according to business requirements |
 
-### 8.4 核心机制
+### 8.4 Core Mechanisms
 
-| 机制 | 作用 | 典型实现 |
+| Mechanism | Purpose | Typical Implementations |
 |------|------|----------|
-| **共识算法** | 保证多节点数据一致性 | Raft、Paxos、PBFT |
-| **数据分片** | 实现系统水平扩展 | 一致性哈希、范围分片 |
-| **故障检测** | 及时发现和处理故障 | 心跳机制、租约机制 |
-| **幂等性处理** | 保证操作可重复执行 | 唯一键、版本控制 |
+| **Consensus algorithms** | Ensure data consistency across multiple nodes | Raft, Paxos, PBFT |
+| **Data sharding** | Enable horizontal system scaling | Consistent hashing, range sharding |
+| **Failure detection** | Detect and handle failures promptly | Heartbeat mechanisms, lease mechanisms |
+| **Idempotency** | Ensure operations can be executed repeatedly | Unique keys, version control |
 
-### 8.5 技术实践领域
+### 8.5 Areas of Technical Practice
 
-| 技术领域 | 核心技术 | 典型应用 |
+| Technical Area | Core Technologies | Typical Applications |
 |----------|----------|----------|
-| **分布式存储** | 数据分片、副本管理、元数据服务 | HDFS、GFS、Ceph |
-| **分布式计算** | 任务调度、资源管理、容错恢复 | MapReduce、Spark、Flink |
-| **分布式一致性** | 共识算法、协调服务、配置管理 | ZooKeeper、etcd、Consul |
-| **分布式通信** | 消息队列、发布订阅、流处理 | Kafka、RabbitMQ、Pulsar |
-| **系统设计模式** | 架构模式、数据模式、可靠性模式 | 微服务、事件驱动、CQRS |
+| **Distributed storage** | Data sharding, replica management, metadata services | HDFS, GFS, Ceph |
+| **Distributed computing** | Task scheduling, resource management, fault recovery | MapReduce, Spark, Flink |
+| **Distributed consistency** | Consensus algorithms, coordination services, configuration management | ZooKeeper, etcd, Consul |
+| **Distributed communication** | Message queues, publish-subscribe, stream processing | Kafka, RabbitMQ, Pulsar |
+| **System design patterns** | Architecture patterns, data patterns, reliability patterns | Microservices, event-driven design, CQRS |
 
-### 8.6 总结与下一步学习建议
+### 8.6 Summary and Recommendations for Further Study
 
-通过本讲义的学习，我们系统掌握了分布式系统的完整知识体系：从基础概念到核心挑战，从理论基础到实践技术。这为后续深入研究和实际应用奠定了坚实基础。
+Through studying these lecture notes, we have systematically mastered the complete body of distributed systems knowledge: from fundamental concepts to core challenges, and from theoretical foundations to practical technologies. This establishes a solid foundation for subsequent in-depth research and practical applications.
 
-#### 8.6.1 学习收获总结
+#### 8.6.1 Summary of Learning Outcomes
 
-通过本课程学习，您应该已经掌握：
+After studying this course, you should have mastered:
 
-1. **理论基础**：CAP 定理、BASE 理论、一致性模型等核心理论
-2. **关键机制**：共识算法、数据分片、故障检测、幂等性处理等技术机制
-3. **实践技能**：分布式存储、计算、一致性、通信等领域的核心技术
-4. **系统思维**：能够从整体角度分析和设计分布式系统架构
+1. **Theoretical foundations**: Core theories such as the CAP theorem, BASE theory, and consistency models.
+2. **Key mechanisms**: Technical mechanisms such as consensus algorithms, data sharding, failure detection, and idempotency.
+3. **Practical skills**: Core technologies in distributed storage, computing, consistency, and communication.
+4. **Systems thinking**: The ability to analyze and design distributed system architectures from a holistic perspective.
 
-#### 8.6.2 下一步学习建议
+#### 8.6.2 Recommendations for Further Study
 
-为了进一步提升分布式系统的理论水平和实践能力，建议按以下路径深入学习：
+To further develop theoretical knowledge and practical capabilities in distributed systems, the following learning path is recommended:
 
-**1. 理论深化**
-- 深入研读经典论文：GFS、MapReduce、Raft、Paxos 等
-- 学习高级一致性理论：线性一致性、因果一致性、最终一致性的数学证明
-- 掌握分布式系统的形式化验证方法
+**1. Deepen theoretical knowledge**
+- Study classic papers in depth: GFS, MapReduce, Raft, Paxos, and others.
+- Study advanced consistency theory: Mathematical proofs of linearizability, causal consistency, and eventual consistency.
+- Master formal verification methods for distributed systems.
 
-**2. 实践项目**
-- 实现简化版的分布式存储系统（如 Mini-HDFS）
-- 开发基于 Raft 算法的分布式共识系统
-- 构建微服务架构的完整应用系统
+**2. Practical projects**
+- Implement a simplified distributed storage system (such as Mini-HDFS).
+- Develop a distributed consensus system based on the Raft algorithm.
+- Build a complete application system using a microservices architecture.
 
-**3. 前沿技术**
-- 云原生技术栈：Kubernetes、Docker、Service Mesh
-- 流计算系统：Apache Flink、Apache Storm 的深入应用
-- 区块链技术：分布式账本和智能合约
+**3. Frontier technologies**
+- Cloud-native technology stack: Kubernetes, Docker, Service Mesh.
+- Stream computing systems: Advanced applications of Apache Flink and Apache Storm.
+- Blockchain technology: Distributed ledgers and smart contracts.
 
-**4. 学术研究方向**
-- 分布式机器学习系统优化
-- 边缘计算与云计算协同
-- 分布式系统安全与隐私保护
-- 新型硬件（如 NVM、RDMA）在分布式系统中的应用
+**4. Academic research directions**
+- Optimization of distributed machine learning systems.
+- Collaboration between edge computing and cloud computing.
+- Distributed system security and privacy protection.
+- Applications of emerging hardware (such as NVM and RDMA) in distributed systems.
 
 ---
 
-## 参考文献
+## References
 
 [1] Tanenbaum, A. S., & Van Steen, M. (2017). *Distributed Systems: Principles and Paradigms* (3rd ed.). Pearson Education.
 
