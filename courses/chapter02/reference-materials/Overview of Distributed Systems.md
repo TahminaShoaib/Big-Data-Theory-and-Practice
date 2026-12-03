@@ -2999,146 +2999,146 @@ The service registration and discovery pattern enables automatic service registr
 
 Having mastered the core technologies of distributed storage, computing, and consistency coordination, distributed systems must also address communication and messaging between nodes. Effective communication mechanisms form the foundation of coordinated operation in distributed systems. They must not only ensure reliable message delivery but also handle complex conditions such as network latency and node failures.
 
-### 7.4 分布式通信与消息传递
+### 7.4 Distributed Communication and Messaging
 
-分布式系统中的通信与消息传递是实现系统协调、数据交换和事件驱动架构的核心机制。本节将深入探讨分布式通信模式、消息传递机制，并以 **Apache Kafka** 为主要案例，分析现代分布式消息系统的设计原理和实践应用。
+Communication and messaging in distributed systems are core mechanisms for system coordination, data exchange, and event-driven architectures. This section examines distributed communication models and messaging mechanisms in depth, using **Apache Kafka** as the principal case study to analyze the design principles and practical applications of modern distributed messaging systems.
 
-#### 7.4.1 分布式通信模式
+#### 7.4.1 Distributed Communication Models
 
-**分布式通信的核心挑战**：网络延迟、节点故障、消息丢失、重复传递等。
+**Core challenges of distributed communication**: Network latency, node failures, message loss, duplicate delivery, and related issues.
 
-**主要通信模式**：
-- **同步通信**：请求-响应模式，简单直观但有阻塞等待问题，适用于 RPC 调用
-- **异步通信**：非阻塞消息传递，高吞吐量但复杂性增加，适用于事件驱动架构
-- **发布-订阅**：多对多消息分发，松耦合可扩展，适用于事件通知
-- **消息队列**：点对点消息传递，可靠传输和负载均衡，适用于任务分发
+**Principal communication models**:
+- **Synchronous communication**: Request-response model; simple and intuitive but involves blocking waits; suitable for RPC calls.
+- **Asynchronous communication**: Non-blocking messaging; high throughput but increased complexity; suitable for event-driven architectures.
+- **Publish-subscribe**: Many-to-many message distribution; loosely coupled and scalable; suitable for event notifications.
+- **Message queues**: Point-to-point messaging, reliable transmission, and load balancing; suitable for task distribution.
 
-**分布式消息传递语义**：
-- **At-Most-Once**：消息可能丢失但不重复，性能最高，适用于可容忍数据丢失场景
-- **At-Least-Once**：消息不丢失但可能重复，需要幂等性处理，适用于大多数业务场景
-- **Exactly-Once**：消息既不丢失也不重复，实现复杂，适用于金融等关键业务
+**Distributed message delivery semantics**:
+- **At-Most-Once**: Messages may be lost but are not duplicated; highest performance; suitable for scenarios that tolerate data loss.
+- **At-Least-Once**: Messages are not lost but may be duplicated; requires idempotent processing; suitable for most business scenarios.
+- **Exactly-Once**: Messages are neither lost nor duplicated; complex to implement; suitable for critical business operations such as financial transactions.
 
-**Kafka 核心组件**：
-- **Producer**：消息生产者，批量发送和压缩优化
-- **Consumer**：消息消费者，拉取模式和偏移量管理
-- **Broker**：消息代理，分区存储和副本机制
-- **ZooKeeper**：协调服务，元数据管理和故障检测
+**Core Kafka components**:
+- **Producer**: Message producer, optimized through batch transmission and compression.
+- **Consumer**: Message consumer, using a pull model and offset management.
+- **Broker**: Message broker, providing partitioned storage and replication mechanisms.
+- **ZooKeeper**: Coordination service for metadata management and failure detection.
 
-**Kafka 分区与复制策略**：
-- **分区机制**：哈希分区（有键消息）、轮询分区（无键消息）、自定义分区
-- **复制策略**：Leader-Follower 模式，ISR 同步副本集合，自动故障转移
-- **核心优势**：并行处理、负载均衡、有序保证、容错性
+**Kafka partitioning and replication strategies**:
+- **Partitioning mechanisms**: Hash partitioning (keyed messages), round-robin partitioning (unkeyed messages), and custom partitioning.
+- **Replication strategy**: Leader-Follower model, in-sync replica (ISR) set, and automatic failover.
+- **Core advantages**: Parallel processing, load balancing, ordering guarantees, and fault tolerance.
 
-#### 7.4.2 消息传递机制与模式
+#### 7.4.2 Messaging Mechanisms and Patterns
 
-**消息传递的核心机制**：解决消息路由、负载均衡、故障恢复、顺序保证等关键问题。
+**Core mechanisms of messaging**: Address key issues such as message routing, load balancing, failure recovery, and ordering guarantees.
 
-**主要消息传递模式**：
-- **点对点队列**：一对一消息传递，简单可靠但扩展性有限，适用于任务分发
-- **发布订阅**：一对多消息广播，解耦合可扩展，适用于事件通知
-- **请求响应**：同步交互模式，强一致性但有阻塞等待问题，适用于 API 调用
-- **流式处理**：连续数据流，高吞吐量实时性但复杂性高，适用于实时分析
+**Principal messaging patterns**:
+- **Point-to-point queues**: One-to-one messaging; simple and reliable but with limited scalability; suitable for task distribution.
+- **Publish-subscribe**: One-to-many message broadcasting; decoupled and scalable; suitable for event notifications.
+- **Request-response**: Synchronous interaction model; strong consistency but involves blocking waits; suitable for API calls.
+- **Stream processing**: Continuous data streams; high throughput and real-time processing but high complexity; suitable for real-time analytics.
 
-**Kafka 消费者组机制**：
-- **分区分配策略**：Range 分配、Round-Robin 分配、Sticky 分配、Custom 分配
-- **负载均衡机制**：分区数与消费者数的最优配置为一对一分配
-- **故障恢复与重平衡**：消费者故障时自动重新分配分区，保证消息不丢失
+**Kafka consumer group mechanism**:
+- **Partition assignment strategies**: Range assignment, Round-Robin assignment, Sticky assignment, and Custom assignment.
+- **Load balancing mechanism**: The optimal configuration of partition count and consumer count is a one-to-one assignment.
+- **Failure recovery and rebalancing**: Automatically reassign partitions when a consumer fails, ensuring that messages are not lost.
 
-**消息传递质量保证**：
-- **并行消费**：分区级并行，多线程/多进程处理，提高吞吐量
-- **故障容错**：自动重平衡，心跳检测和协调器，短暂停顿后恢复
-- **多订阅**：多消费者组，独立偏移量管理，支持多业务场景
-- **顺序保证**：分区内有序，单分区单消费者，限制并行度但保证顺序
+**Message delivery quality guarantees**:
+- **Parallel consumption**: Partition-level parallelism and multithreaded/multiprocess processing improve throughput.
+- **Fault tolerance**: Automatic rebalancing, heartbeat detection, and a coordinator enable recovery after a brief pause.
+- **Multiple subscriptions**: Multiple consumer groups with independent offset management support different business scenarios.
+- **Ordering guarantees**: Ordering within a partition, with a single consumer per partition, limits parallelism but preserves order.
 
-#### 7.4.3 分布式消息系统架构对比
+#### 7.4.3 Comparison of Distributed Messaging System Architectures
 
-**主流分布式消息系统对比**：
+**Comparison of mainstream distributed messaging systems**:
 
-| 消息系统 | 当前版本 | 架构特点 | 一致性模型 | 性能特征 | 适用场景 |
+| Messaging System | Current Version | Architectural Characteristics | Consistency Model | Performance Characteristics | Application Scenarios |
 |----------|----------|----------|------------|----------|----------|
-| **Apache Kafka** | 3.6.x | 分布式日志架构 | 分区内强一致性 | 高吞吐量低延迟 | 流处理和日志聚合 |
-| **RabbitMQ** | 3.12.x | 传统消息队列 | 强一致性 | 中等吞吐量 | 企业集成和 RPC |
-| **Apache Pulsar** | 3.1.x | 分层架构 | 强一致性 | 高吞吐量多租户 | 云原生应用 |
-| **Redis Streams** | 7.2.x | 内存流架构 | 最终一致性 | 极低延迟 | 实时通信 |
-| **Amazon SQS** | 托管服务 | 云服务架构 | 最终一致性 | 弹性扩展 | 云原生应用 |
+| **Apache Kafka** | 3.6.x | Distributed log architecture | Strong consistency within partitions | High throughput and low latency | Stream processing and log aggregation |
+| **RabbitMQ** | 3.12.x | Traditional message queues | Strong consistency | Moderate throughput | Enterprise integration and RPC |
+| **Apache Pulsar** | 3.1.x | Tiered architecture | Strong consistency | High throughput and multi-tenancy | Cloud-native applications |
+| **Redis Streams** | 7.2.x | In-memory stream architecture | Eventual consistency | Extremely low latency | Real-time communication |
+| **Amazon SQS** | Managed service | Cloud service architecture | Eventual consistency | Elastic scaling | Cloud-native applications |
 
-**Kafka 架构核心特性**：
-- **存储架构**：分区日志、段文件、索引机制（偏移量索引和时间戳索引）
-- **复制与一致性**：Leader-Follower 模型、ISR 机制、高水位标记
-- **性能优化**：批量处理、零拷贝、页缓存、压缩算法（LZ4、Snappy、GZIP）
+**Core architectural features of Kafka**:
+- **Storage architecture**: Partition logs, segment files, and indexing mechanisms (offset indexes and timestamp indexes).
+- **Replication and consistency**: Leader-Follower model, ISR mechanism, and high watermark.
+- **Performance optimization**: Batching, zero-copy, page cache, and compression algorithms (LZ4, Snappy, GZIP).
 
-**Kafka 性能调优要点**：
-- **生产者优化**：
-  - 批处理优化：batch.size=16384-65536，linger.ms=5-100
-  - 压缩优化：LZ4（速度优先）、GZIP（压缩率优先）、Snappy（平衡）
-  - 缓冲区优化：buffer.memory=33554432（32MB），max.block.ms=60000
-  - 性能指标：单机可达 100K+ msg/s，网络带宽 1GB/s
-- **消费者优化**：
-  - 拉取优化：fetch.min.bytes=1-1048576，fetch.max.wait.ms=500
-  - 并发优化：每分区一个消费者线程，消费者组内负载均衡
-  - 偏移量管理：enable.auto.commit=false，手动提交保证精确一次
-  - 性能指标：单消费者可达 50K+ msg/s
+**Key Kafka performance tuning considerations**:
+- **Producer optimization**:
+  - Batch optimization: batch.size=16384-65536, linger.ms=5-100
+  - Compression optimization: LZ4 (prioritize speed), GZIP (prioritize compression ratio), Snappy (balance).
+  - Buffer optimization: buffer.memory=33554432 (32MB), max.block.ms=60000
+  - Performance metrics: A single machine can achieve 100K+ msg/s, with network bandwidth of 1GB/s.
+- **Consumer optimization**:
+  - Fetch optimization: fetch.min.bytes=1-1048576, fetch.max.wait.ms=500
+  - Concurrency optimization: One consumer thread per partition, with load balancing within the consumer group.
+  - Offset management: enable.auto.commit=false; manual commits guarantee exactly-once processing.
+  - Performance metrics: A single consumer can achieve 50K+ msg/s.
 
-#### 7.4.4 分布式通信技术选择
+#### 7.4.4 Selection of Distributed Communication Technologies
 
-**技术选择决策框架**：
-- **核心评估维度**：性能需求（吞吐量、延迟、并发数）、一致性要求、可靠性需求、扩展性需求、运维复杂度
-- **评估方法**：压力测试、基准测试、业务场景分析、故障演练、容量规划
+**Technology selection decision framework**:
+- **Core evaluation dimensions**: Performance requirements (throughput, latency, concurrency), consistency requirements, reliability requirements, scalability requirements, and operational complexity.
+- **Evaluation methods**: Stress testing, benchmarking, business scenario analysis, failure drills, and capacity planning.
 
-**不同场景的技术选择指南**：
-- **高吞吐量数据流处理**：Apache Kafka（分区并行、批量处理、持久化存储）
-- **低延迟实时通信**：Redis Streams、Apache Pulsar（内存存储、推送模式、低延迟）
-- **企业级消息集成**：RabbitMQ、Apache ActiveMQ（AMQP 协议、事务支持、路由灵活）
-- **云原生微服务**：Apache Pulsar、云服务（多租户、弹性扩展、托管服务）
+**Technology selection guide for different scenarios**:
+- **High-throughput data stream processing**: Apache Kafka (partition-level parallelism, batching, persistent storage).
+- **Low-latency real-time communication**: Redis Streams, Apache Pulsar (in-memory storage, push model, low latency).
+- **Enterprise messaging integration**: RabbitMQ, Apache ActiveMQ (AMQP protocol, transaction support, flexible routing).
+- **Cloud-native microservices**: Apache Pulsar, cloud services (multi-tenancy, elastic scaling, managed services).
 
-**一致性保证策略**：
-- **最多一次**：发送即忘记，最高性能，可能丢失，适用于日志收集
-- **至少一次**：确认重试机制，中等性能，可能重复，适用于一般业务处理
-- **恰好一次**：幂等性 + 事务，性能开销大，严格保证，适用于金融交易
+**Consistency guarantee strategies**:
+- **At-most-once**: Fire-and-forget, highest performance, possible message loss; suitable for log collection.
+- **At-least-once**: Acknowledgment and retry mechanism, moderate performance, possible duplicates; suitable for general business processing.
+- **Exactly-once**: Idempotency + transactions, high performance overhead, strict guarantees; suitable for financial transactions.
 
-**Kafka 一致性配置要点**：
-- **高性能模式**：acks=0，无确认保证，最高吞吐量
-- **平衡模式**：acks=1，Leader 确认，中等延迟
-- **高可靠模式**：acks=all，全副本确认，最高延迟
+**Key Kafka consistency configuration considerations**:
+- **High-performance mode**: acks=0, no acknowledgment guarantee, highest throughput.
+- **Balanced mode**: acks=1, Leader acknowledgment, moderate latency.
+- **High-reliability mode**: acks=all, acknowledgment from all replicas, highest latency.
 
-#### 7.4.5 分布式通信最佳实践
+#### 7.4.5 Distributed Communication Best Practices
 
-**架构设计最佳实践**：
-- **解耦设计**：异步通信、事件驱动，使用消息队列和发布订阅模式
-- **容错设计**：冗余备份、故障隔离，采用多副本和熔断器机制
-- **弹性设计**：自动扩缩容、负载均衡，通过分区和集群管理应对流量波动
-- **监控设计**：全链路追踪、指标收集，实现日志聚合和监控告警
+**Architecture design best practices**:
+- **Decoupled design**: Asynchronous communication and event-driven design using message queues and publish-subscribe patterns.
+- **Fault-tolerant design**: Redundant backups and failure isolation using multiple replicas and circuit breaker mechanisms.
+- **Elastic design**: Automatic scaling and load balancing, using partitioning and cluster management to handle traffic fluctuations.
+- **Monitoring design**: End-to-end tracing and metric collection to enable log aggregation, monitoring, and alerting.
 
-**消息设计最佳实践**：
-- **标准消息格式**：包含 header（messageId、timestamp、version、source、type、correlationId）、payload（业务数据）、metadata（retryCount、priority、ttl）
-- **消息版本管理**：支持向前兼容和向后兼容
-- **消息幂等性**：确保重复消息不会产生副作用
+**Message design best practices**:
+- **Standard message format**: Includes header (messageId, timestamp, version, source, type, correlationId), payload (business data), and metadata (retryCount, priority, ttl).
+- **Message version management**: Support forward and backward compatibility.
+- **Message idempotency**: Ensure that duplicate messages do not produce additional side effects.
 
-**性能优化最佳实践**：
-- **生产者优化**：批量发送、压缩算法（LZ4、Snappy、GZIP）、分区策略、异步发送
-- **消费者优化**：并行消费、批量拉取、偏移量管理、背压处理
+**Performance optimization best practices**:
+- **Producer optimization**: Batch transmission, compression algorithms (LZ4, Snappy, GZIP), partitioning strategies, and asynchronous transmission.
+- **Consumer optimization**: Parallel consumption, batch fetching, offset management, and backpressure handling.
 
-**可靠性保证策略**：
-- **At-Most-Once**：发送不重试，性能代价最低，适用于日志收集
-- **At-Least-Once**：确认 + 重试，性能代价中等，适用于一般业务处理
-- **Exactly-Once**：幂等 + 事务，性能代价最高，适用于金融交易
+**Reliability guarantee strategies**:
+- **At-Most-Once**: Transmission without retries, lowest performance cost; suitable for log collection.
+- **At-Least-Once**: Acknowledgments + retries, moderate performance cost; suitable for general business processing.
+- **Exactly-Once**: Idempotency + transactions, highest performance cost; suitable for financial transactions.
 
-**运维监控要点**：
-- **性能指标**：吞吐量、延迟、队列积压、错误率
-- **资源指标**：CPU 使用率、内存使用率、磁盘 I/O、网络 I/O
-- **业务指标**：消息数量、消费延迟、分区均衡度、副本因子
+**Key operations and monitoring considerations**:
+- **Performance metrics**: Throughput, latency, queue backlog, and error rate.
+- **Resource metrics**: CPU utilization, memory utilization, disk I/O, and network I/O.
+- **Business metrics**: Message count, consumption lag, partition balance, and replication factor.
 
-**故障处理策略**：
-- **消息丢失**：增加副本、启用确认、持久化配置、监控告警
-- **消息重复**：幂等性设计、去重机制、事务处理
-- **消费延迟**：扩容消费者、优化处理、容量规划、性能测试
-- **分区不均**：重新分区、负载均衡、合理分区键、监控分布
+**Failure handling strategies**:
+- **Message loss**: Increase replication, enable acknowledgments, configure persistence, and establish monitoring and alerting.
+- **Duplicate messages**: Idempotent design, deduplication mechanisms, and transaction processing.
+- **Consumption lag**: Scale out consumers, optimize processing, perform capacity planning, and conduct performance testing.
+- **Partition imbalance**: Repartitioning, load balancing, appropriate partition keys, and distribution monitoring.
 
-**典型应用场景实践**：
-- **日志聚合**：Kafka + ELK，高吞吐量配置，批量处理、压缩存储
-- **实时分析**：Kafka Streams，低延迟配置，流式处理、状态管理
-- **微服务通信**：RabbitMQ/Pulsar，可靠性配置，异步解耦、错误重试
-- **事件溯源**：Event Store/Kafka，持久化配置，事件版本、快照机制
+**Practical examples of typical application scenarios**:
+- **Log aggregation**: Kafka + ELK, high-throughput configuration, batch processing, and compressed storage.
+- **Real-time analytics**: Kafka Streams, low-latency configuration, stream processing, and state management.
+- **Microservice communication**: RabbitMQ/Pulsar, reliability configuration, asynchronous decoupling, and retries on errors.
+- **Event sourcing**: Event Store/Kafka, persistence configuration, event versioning, and snapshot mechanisms.
 
 ### 7.5 分布式系统设计模式总结
 
