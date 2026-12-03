@@ -569,20 +569,20 @@ private byte[] readBlockWithRetry(LocatedBlock block, long offset) {
 3. **Reporting to the NameNode**: Report information about corrupted blocks to the NameNode.
 4. **Client cache updates**: Update locally cached block location information.
 
-### 2.3 读取流程性能优化
+### 2.3 Read Performance Optimization
 
-#### 2.3.1 预读取机制
+#### 2.3.1 Read-Ahead Mechanism
 
-HDFS 客户端实现了**智能预读取**机制，提前获取可能需要的数据：
+The HDFS client implements an **intelligent read-ahead** mechanism to retrieve data that may be needed in advance:
 
 ```java
-// 预读取实现
+// Read-ahead implementation
 public class DFSInputStream {
-    private byte[] buffer;          // 预读取缓冲区
-    private long bufferOffset;      // 缓冲区起始偏移
+    private byte[] buffer;          // Read-ahead buffer
+    private long bufferOffset;      // Starting offset of the buffer
 
     private void prefetch() {
-        // 根据访问模式预测下一个需要读取的块
+        // Predict the next block to read based on access patterns
         long nextBlockOffset = getNextPredictedOffset();
         if (shouldPrefetch(nextBlockOffset)) {
             prefetchBlock(nextBlockOffset);
@@ -591,19 +591,19 @@ public class DFSInputStream {
 }
 ```
 
-#### 2.3.2 数据本地性优化
+#### 2.3.2 Data Locality Optimization
 
-**短路读取（Short-Circuit Read）[3]**：
+**Short-Circuit Read [3]**:
 
-当客户端与 DataNode 在同一节点时，可直接读取本地文件，避免网络传输：
+When the client and DataNode are on the same node, local files can be read directly, avoiding network transmission:
 
 ```java
-// 短路读取实现
+// Short-circuit read implementation
 if (isShortCircuitReadEnabled() && isLocalDataNode(datanode)) {
-    // 直接读取本地文件
+    // Read the local file directly
     return readLocalBlock(block, offset, length);
 } else {
-    // 通过网络读取
+    // Read over the network
     return readRemoteBlock(datanode, block, offset, length);
 }
 ```
