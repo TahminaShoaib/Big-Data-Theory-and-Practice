@@ -1867,128 +1867,128 @@ In environments containing malicious nodes (which may send arbitrary erroneous i
 | **Message complexity** | $O(n)$ | $O(n^2)$ |
 | **Application scenarios** | Internal systems | Open networks, blockchain |
 
-### 6.2 数据分片与复制
+### 6.2 Data Sharding and Replication
 
-仅有共识算法还不足以构建完整的分布式系统。当面对海量数据时，我们需要解决两个核心问题：
+Consensus algorithms alone are insufficient to construct a complete distributed system. When dealing with massive volumes of data, two fundamental problems must be addressed:
 
-1. **数据分片**：如何将大规模数据合理分布到多个节点上？
-2. **数据复制**：如何确保数据的可靠性和可用性？
+1. **Data sharding**: How can large-scale data be distributed appropriately across multiple nodes?
+2. **Data replication**: How can data reliability and availability be ensured?
 
-这两个问题与共识算法密切相关：
-- **分片策略**影响共识算法的执行效率（如 Raft 中的日志复制）
-- **复制机制**需要共识算法保证副本间的一致性
-- **故障恢复**依赖共识算法重新选举和数据同步
+These two problems are closely related to consensus algorithms:
+- **Sharding strategies** affect the execution efficiency of consensus algorithms (such as log replication in Raft).
+- **Replication mechanisms** require consensus algorithms to ensure consistency among replicas.
+- **Failure recovery** relies on consensus algorithms for re-election and data synchronization.
 
-本节将深入探讨数据分片与复制的核心技术，为构建高可用、高性能的分布式系统奠定基础。
+This section examines the core technologies of data sharding and replication in depth, establishing a foundation for constructing highly available, high-performance distributed systems.
 
-#### 6.2.1 数据分片策略
+#### 6.2.1 Data Sharding Strategies
 
-| 分片策略 | 原理 | 优点 | 缺点 | 适用场景 |
+| Sharding Strategy | Principle | Advantages | Disadvantages | Application Scenarios |
 |----------|------|------|------|----------|
-| **范围分片** | 按数据范围分割 | 范围查询效率高 | 可能负载不均 | 时序数据、有序数据 |
-| **哈希分片** | 按哈希值分割 | 负载均衡好 | 范围查询困难 | 随机访问、键值存储 |
-| **目录分片** | 维护分片映射表 | 灵活性高 | 映射表成为瓶颈 | 复杂分片逻辑 |
-| **一致性哈希** | 环形哈希空间 | 节点变化影响小 | 实现复杂 | 分布式缓存 |
+| **Range sharding** | Partition data by range | Efficient range queries | Potential load imbalance | Time-series data, ordered data |
+| **Hash sharding** | Partition data by hash value | Good load balancing | Difficult range queries | Random access, key-value storage |
+| **Directory-based sharding** | Maintain a shard mapping table | High flexibility | The mapping table becomes a bottleneck | Complex sharding logic |
+| **Consistent hashing** | Circular hash space | Minimal impact when nodes change | Complex implementation | Distributed caching |
 
-**一致性哈希分片原理**：
+**Principles of consistent hashing-based sharding**:
 
-一致性哈希分片就像在一个圆形跑道上安排运动员和观众席位。想象一个圆形体育场：
+Consistent hashing-based sharding resembles arranging athletes and spectator seats around a circular running track. Imagine a circular stadium:
 
-- **哈希环**：范围是 0 到 $2^{32}-1$ 的环形空间
-- **存储节点**：分布在环上的不同位置
-- **数据映射**：根据哈希值在环上顺时针找到最近的节点
+- **Hash ring**: A circular space ranging from 0 to $2^{32}-1$.
+- **Storage nodes**: Distributed at different positions on the ring.
+- **Data mapping**: Locate the nearest node clockwise on the ring according to the hash value.
 
-**核心算法**：
+**Core algorithm**:
 
 ```algorithm
-算法：一致性哈希分片
-输入：数据键值 key，节点列表 nodes
-输出：负责存储该数据的节点
+Algorithm: Consistent Hashing-Based Sharding
+Input: Data key key, node list nodes
+Output: Node responsible for storing the data
 
-1. 初始化哈希环
-   FOR 每个节点 node IN nodes:
-       FOR i = 1 TO 虚拟节点数:
-           虚拟节点键 = node + ":" + i
-           哈希值 = hash(虚拟节点键)
-           环[哈希值] = node
+1. Initialize the hash ring
+   FOR each node IN nodes:
+       FOR i = 1 TO number_of_virtual_nodes:
+           virtual_node_key = node + ":" + i
+           hash_value = hash(virtual_node_key)
+           ring[hash_value] = node
 
-2. 数据分片
-   数据哈希值 = hash(key)
-   顺时针查找第一个节点位置
-   RETURN 对应的物理节点
+2. Data sharding
+   data_hash_value = hash(key)
+   Search clockwise for the first node position
+   RETURN the corresponding physical node
 ```
 
-**虚拟节点的作用**：
+**Role of virtual nodes**:
 
-| 特性 | 无虚拟节点 | 有虚拟节点 |
+| Characteristic | Without Virtual Nodes | With Virtual Nodes |
 |------|------------|------------|
-| **负载均衡** | 可能不均匀 | 更加均匀 |
-| **节点变化影响** | 可能影响大 | 影响分散 |
-| **实现复杂度** | 简单 | 稍复杂 |
-| **推荐虚拟节点数** | - | 100-200 个 |
+| **Load balancing** | Potentially uneven | More uniform |
+| **Impact of node changes** | Potentially substantial | Impact is distributed |
+| **Implementation complexity** | Simple | Slightly more complex |
+| **Recommended number of virtual nodes** | - | 100-200 |
 
-**实际应用场景**：
+**Practical application scenarios**:
 
-| 应用 | 使用原因 | 典型场景 |
+| Application | Reason for Use | Typical Scenarios |
 |------|----------|----------|
-| **分布式缓存** | 节点变化影响小 | Redis Cluster、Memcached |
-| **分布式存储** | 数据迁移成本低 | Cassandra、DynamoDB |
-| **负载均衡** | 服务器变化平滑 | 一致性哈希负载均衡器 |
-| **CDN 系统** | 缓存分布均匀 | 内容分发网络 |
+| **Distributed caching** | Minimal impact when nodes change | Redis Cluster, Memcached |
+| **Distributed storage** | Low data migration costs | Cassandra, DynamoDB |
+| **Load balancing** | Smooth transitions when servers change | Consistent hashing load balancers |
+| **CDN systems** | Uniform cache distribution | Content delivery networks |
 
-#### 6.2.2 数据复制策略
+#### 6.2.2 Data Replication Strategies
 
-**复制策略概览**：
+**Overview of replication strategies**:
 
-| 复制策略 | 原理 | 一致性 | 可用性 | 性能 | 适用场景 |
+| Replication Strategy | Principle | Consistency | Availability | Performance | Application Scenarios |
 |----------|------|--------|--------|------|----------|
-| **主从复制** | 一个主节点，多个从节点 | 强一致 | 中等 | 读性能好 | 读多写少 |
-| **主主复制** | 多个主节点互相复制 | 最终一致 | 高 | 写性能好 | 写密集型 |
-| **链式复制** | 节点形成复制链 | 强一致 | 中等 | 中等 | 顺序处理 |
-| **法定人数** | 基于多数派的复制 | 可调节 | 高 | 中等 | 平衡一致性和可用性 |
+| **Primary-replica replication** | One primary node and multiple replica nodes | Strong consistency | Moderate | Good read performance | Read-heavy workloads |
+| **Multi-primary replication** | Multiple primary nodes replicate data to one another | Eventual consistency | High | Good write performance | Write-intensive workloads |
+| **Chain replication** | Nodes form a replication chain | Strong consistency | Moderate | Moderate | Sequential processing |
+| **Quorum replication** | Majority-based replication | Tunable | High | Moderate | Balancing consistency and availability |
 
-**主从复制详解**：
+**Detailed explanation of primary-replica replication**:
 
-主从复制采用单一写入点的设计，所有写操作都在主节点执行，然后异步或同步复制到从节点。
+Primary-replica replication uses a single write point. All write operations are executed on the primary node and then replicated asynchronously or synchronously to the replica nodes.
 
-**数学模型**：
-- 可用性：$A = 1 - (1-p)^{n+1}$，其中 $p$ 是单节点可用性，$n$ 是从节点数量
-- 读吞吐量：$T_{read} = T_{master} + n \times T_{slave}$
-- 写吞吐量：$T_{write} = T_{master}$（受主节点限制）
+**Mathematical model**:
+- Availability: $A = 1 - (1-p)^{n+1}$, where $p$ is the availability of an individual node and $n$ is the number of replica nodes.
+- Read throughput: $T_{read} = T_{master} + n \times T_{slave}$
+- Write throughput: $T_{write} = T_{master}$ (limited by the primary node)
 
-**实际应用案例**：
+**Practical application examples**:
 
-| 系统 | 复制方式 | 特点 | 使用场景 | 当前版本 |
+| System | Replication Method | Characteristics | Application Scenarios | Current Version |
 |------|----------|------|----------|----------|
-| **MySQL** | 异步/半同步复制 | 读写分离，延迟低 | Web 应用后端 | 8.0.x |
-| **Redis** | 异步复制 + 哨兵 | 内存缓存，故障转移 | 缓存层 | 7.2.x |
-| **PostgreSQL** | 流复制 | 强一致性选项 | 企业级应用 | 16.x |
+| **MySQL** | Asynchronous/semi-synchronous replication | Read-write separation, low latency | Web application backends | 8.0.x |
+| **Redis** | Asynchronous replication + Sentinel | In-memory caching, failover | Caching layer | 7.2.x |
+| **PostgreSQL** | Streaming replication | Strong consistency options | Enterprise applications | 16.x |
 
-**法定人数复制详解**：
+**Detailed explanation of quorum replication**:
 
-法定人数复制基于多数派原则，需要超过半数节点确认才能完成操作。
+Quorum replication is based on the majority principle and requires acknowledgment from more than half of the nodes to complete an operation.
 
-**核心参数**：
-- $N$：总副本数
-- $W$：写操作需要的确认数
-- $R$：读操作需要的确认数
-- 强一致性条件：$W + R > N$
+**Core parameters**:
+- $N$: Total number of replicas.
+- $W$: Number of acknowledgments required for a write operation.
+- $R$: Number of acknowledgments required for a read operation.
+- Strong consistency condition: $W + R > N$
 
-**一致性级别配置**：
+**Consistency level configuration**:
 
-| 配置 | W | R | 一致性 | 可用性 | 适用场景 |
+| Configuration | W | R | Consistency | Availability | Application Scenarios |
 |------|---|---|--------|--------|----------|
-| **强一致** | N | 1 | 强 | 低 | 金融交易 |
-| **最终一致** | 1 | 1 | 弱 | 高 | 社交媒体 |
-| **平衡配置** | (N+1)/2 | (N+1)/2 | 中等 | 中等 | 一般业务 |
+| **Strong consistency** | N | 1 | Strong | Low | Financial transactions |
+| **Eventual consistency** | 1 | 1 | Weak | High | Social media |
+| **Balanced configuration** | (N+1)/2 | (N+1)/2 | Moderate | Moderate | General business workloads |
 
-**实际系统案例**：
+**Practical system examples**:
 
-| 系统 | 默认配置 | 特点 | 调优建议 |
+| System | Default Configuration | Characteristics | Tuning Recommendations |
 |------|----------|------|----------|
-| **Cassandra** | W=1, R=1 | 高可用优先 | 根据业务调整 W、R |
-| **DynamoDB** | 最终一致读 | AWS 托管 | 使用强一致读处理关键数据 |
-| **Riak** | N=3, W=2, R=2 | 平衡设计 | 可根据 CAP 需求调整 |
+| **Cassandra** | W=1, R=1 | Prioritizes high availability | Adjust W and R according to business requirements |
+| **DynamoDB** | Eventually consistent reads | AWS-managed | Use strongly consistent reads for critical data |
+| **Riak** | N=3, W=2, R=2 | Balanced design | Adjust according to CAP requirements |
 
 ### 6.3 心跳机制与故障检测
 
