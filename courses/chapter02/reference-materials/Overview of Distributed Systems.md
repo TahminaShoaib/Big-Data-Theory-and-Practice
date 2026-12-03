@@ -1483,118 +1483,118 @@ In the real world, network partitions are unavoidable. Just as transportation be
 - **CP systems**: Suspend service when a network partition occurs until recovery, ensuring absolutely reliable data but potentially becoming temporarily unavailable.
 - **AP systems**: Continue providing service even when a network partition occurs, prioritizing the user experience but potentially displaying stale data.
 
-### 5.2 BASE 理论
+### 5.2 BASE Theory
 
-BASE 理论（Basically Available, Soft State, Eventually Consistent）是对 CAP 定理的延伸和实践指导，它提供了一种在分布式系统中实现高可用性的设计思路。
+BASE theory (Basically Available, Soft State, Eventually Consistent) extends the CAP theorem and provides practical guidance for designing highly available distributed systems.
 
-**核心思想**：如果说 CAP 定理告诉我们"不可能同时拥有一切"，那么 BASE 理论就告诉我们"如何在现实约束下做到最好"。
+**Core idea**: If the CAP theorem tells us that "we cannot have everything simultaneously," BASE theory tells us "how to achieve the best possible outcome under real-world constraints."
 
-BASE 理论包含三个核心概念：
-- **BA（Basically Available）**：基本可用 - 系统在故障时仍能提供降级服务
-- **S（Soft State）**：软状态 - 允许系统在一段时间内存在中间状态
-- **E（Eventually Consistent）**：最终一致性 - 系统最终会达到一致状态
+BASE theory comprises three core concepts:
+- **BA (Basically Available)**: Basic availability — the system can still provide degraded services when failures occur.
+- **S (Soft State)**: Soft state — the system is permitted to remain in intermediate states for a period of time.
+- **E (Eventually Consistent)**: Eventual consistency — the system ultimately reaches a consistent state.
 
-#### 5.2.1 理论概述与生活化理解
+#### 5.2.1 Theory Overview and Everyday Interpretation
 
-**生活化类比**：BASE 理论就像现代物流系统。当你在网上购物时：
-- **基本可用**：即使某个仓库出现问题，系统仍能从其他仓库发货，保证基本的购物体验
-- **软状态**：订单状态可能在不同时间显示不同信息（已下单→已付款→已发货），这些中间状态是正常的
-- **最终一致性**：最终所有系统（库存、财务、物流）的数据都会保持一致，商品不会重复扣减或丢失
+**Everyday analogy**: BASE theory resembles a modern logistics system. When you shop online:
+- **Basically available**: Even if one warehouse encounters a problem, the system can still dispatch goods from other warehouses, preserving the basic shopping experience.
+- **Soft state**: The order status may display different information at different times (order placed → payment completed → order dispatched). These intermediate states are normal.
+- **Eventually consistent**: Ultimately, the data across all systems (inventory, finance, and logistics) becomes consistent, and products are neither deducted from inventory more than once nor lost.
 
-##### 5.2.1.1 BASE 与 CAP 的关系图示
+##### 5.2.1.1 Illustration of the Relationship Between BASE and CAP
 
-**CAP 定理的约束：**
-
-```text
-        C (强一致性)
-       /              \
-      /                \
-     /    理想但不可能    \
-    /                    \
-   /                      \
-  P ——————————————————————— A
-(分区容错性)              (高可用性)
-```
-
-**实际选择：CP 或 AP:**
-
-**BASE 理论的解决方案:**
+**Constraints of the CAP theorem:**
 
 ```text
-        C (强一致性)
-       /              \
-      /                \
-     /                  \
-    /      BASE 区域      \
-   /    ┌─────────────┐   \
-  /     │ 基本可用 BA │    \
- /      │ 软状态 S    │     \
-P ——————│ 最终一致 E  │————— A
-        └─────────────┘
+                 C (Strong Consistency)
+                /                      \
+               /                        \
+              /   Ideal but impossible   \
+             /                            \
+            /                              \
+           P —————————————————————————————— A
+(Partition Tolerance)                (High Availability)
 ```
-**BASE 策略**：在 AP 基础上，通过时间维度实现"弱一致性"
 
-- t0: 数据更新 → 不一致状态开始
-- t1: 部分节点同步 → 软状态期间  
-- t2: 更多节点同步 → 逐步收敛
-- t3: 全部节点同步 → 最终一致性
+**Practical choice: CP or AP:**
 
-**强一致性**：要求 t0 时刻就一致 (CP)
-**最终一致性**：允许 t0-t3 期间不一致 (BASE)
+**The solution offered by BASE theory:**
 
-#### 5.2.2 BASE 理论的数学形式化
+```text
+                 C (Strong Consistency)
+                /                      \
+               /                        \
+              /                          \
+             /        BASE region         \
+            /    ┌────────────────────┐    \
+           /     │ Basically avail. BA│     \
+          /      │ Soft state S       │      \
+         P ——————│ Eventual consist. E│—————— A
+                 └────────────────────┘
+```
+**BASE strategy**: Build on AP to achieve weak consistency over time.
 
-**定义 5（基本可用性 Basically Available）**：
-系统在故障情况下仍能提供降级服务，基本可用性定义为：
-$$BA = \frac{\text{降级服务成功响应数}}{\text{总请求数}} \geq \alpha$$
-其中 $\alpha$ 是基本可用性阈值，通常 $\alpha < \theta$（完全可用性阈值）。
+- t0: Data update → Inconsistent state begins
+- t1: Some nodes synchronize → Soft state period  
+- t2: More nodes synchronize → Gradual convergence
+- t3: All nodes synchronize → Eventual consistency
 
-***通俗解释***：就像电梯坏了一部分，虽然速度慢了或者只能到某些楼层，但还是能用，不会完全停止服务。
+**Strong consistency**: Requires consistency at time t0 (CP)
+**Eventual consistency**: Allows inconsistency during t0-t3 (BASE)
 
-**定义 6（软状态 Soft State）**：
-系统状态可以在时间窗口 $\Delta t$ 内保持不一致：
+#### 5.2.2 Mathematical Formalization of BASE Theory
+
+**Definition 5 (Basically Available)**:
+The system can still provide degraded services under failure conditions. Basic availability is defined as:
+$$BA = \frac{\text{Number of successful degraded-service responses}}{\text{Total number of requests}} \geq \alpha$$
+where $\alpha$ is the basic availability threshold, typically $\alpha < \theta$ (the full availability threshold).
+
+***Intuitive explanation***: Consider an elevator that is partially malfunctioning. Although it may operate more slowly or reach only certain floors, it remains usable rather than ceasing service completely.
+
+**Definition 6 (Soft State)**:
+System states may remain inconsistent within a time window $\Delta t$:
 $$\exists \Delta t > 0: \mathrm{state}(n_i, t) \neq \mathrm{state}(n_j, t), \forall t \in [t_0, t_0 + \Delta t]$$
 
-***通俗解释***：就像微信朋友圈的点赞数，可能在不同时间看到的数字不一样，这是正常的，因为数据还在同步中。
+***Intuitive explanation***: Consider the number of likes on WeChat Moments. Different counts may be visible at different times. This is normal because the data is still being synchronized.
 
-**定义 7（最终一致性 Eventually Consistent）**：
-存在有限时间 $T$，使得系统最终达到一致状态：
+**Definition 7 (Eventually Consistent)**:
+There exists a finite time $T$ such that the system ultimately reaches a consistent state:
 $$\exists T < \infty: \forall t > T, \forall n_i, n_j \in N: \mathrm{state}(n_i, t) = \mathrm{state}(n_j, t)$$
 
-***通俗解释***：就像银行转账，虽然可能不是立即到账，但最终所有银行的记录都会保持一致，钱不会凭空消失或增加。
+***Intuitive explanation***: Consider a bank transfer. Although the funds may not arrive immediately, the records of all banks ultimately become consistent, and money does not disappear or appear out of nowhere.
 
-**收敛定理**：在没有新更新的情况下，系统状态会收敛到一致状态：
+**Convergence theorem**: In the absence of new updates, the system state converges to a consistent state:
 $$\lim_{t \to \infty} \max_{i,j} |\mathrm{state}(n_i, t) - \mathrm{state}(n_j, t)| = 0$$
 
-***通俗解释***：就像水面的波纹，如果不再投石子，波纹最终会完全平静下来，所有地方的水面高度都一样。
+***Intuitive explanation***: Consider ripples on the surface of water. If no more stones are thrown into the water, the ripples ultimately subside completely, and the water surface reaches the same height everywhere.
 
-#### 5.2.3 BASE 理论详解
+#### 5.2.3 Detailed Explanation of BASE Theory
 
-##### 5.2.3.1 基本可用（Basically Available）
+##### 5.2.3.1 Basically Available
 
-**概念理解**：基本可用意味着系统在遇到故障时，通过降级或限流等手段，仍能保证核心功能的正常运行，而不是完全停止服务。
+**Conceptual understanding**: Basic availability means that when a system encounters failures, it can maintain the normal operation of its core functions through measures such as service degradation or rate limiting, rather than suspending service entirely.
 
-**生活化类比**：就像医院在突发疫情时，虽然不能提供所有常规服务，但急诊科和重症监护室仍然正常运转，保证最关键的医疗服务。
+**Everyday analogy**: During a sudden epidemic, a hospital may be unable to provide all routine services, but its emergency department and intensive care unit continue operating normally, ensuring the provision of the most critical medical services.
 
-##### 5.2.3.2 软状态（Soft State）
+##### 5.2.3.2 Soft State
 
-**概念理解**：软状态允许系统在一段时间内存在中间状态，不要求实时的强一致性。系统可以在不同节点间存在数据差异，这些差异会在后续的同步过程中得到解决。
+**Conceptual understanding**: Soft state permits the system to remain in intermediate states for a period of time without requiring real-time strong consistency. Data differences may exist between nodes, and these differences are resolved during subsequent synchronization.
 
-**生活化类比**：就像银行转账过程中的"处理中"状态，钱已经从你的账户扣除，但还没有到达对方账户，这个中间状态是正常且必要的。
+**Everyday analogy**: Consider the "processing" status of a bank transfer. The money has already been deducted from your account but has not yet reached the recipient's account. This intermediate state is normal and necessary.
 
-##### 5.2.3.3 最终一致性（Eventually Consistent）
+##### 5.2.3.3 Eventually Consistent
 
-**概念理解**：最终一致性保证在没有新的更新操作的情况下，系统最终会达到一致状态。这种一致性不是实时的，但是有保证的。
+**Conceptual understanding**: Eventual consistency guarantees that, in the absence of new update operations, the system ultimately reaches a consistent state. This consistency is not immediate, but it is guaranteed.
 
-**生活化类比**：就像新闻传播，一条重要新闻可能先在某个地区传播，然后逐渐传播到全国各地，最终所有人都会知道这条新闻的内容。
+**Everyday analogy**: Consider the dissemination of news. An important news story may first circulate in one region and then gradually spread throughout the country, until everyone ultimately knows its content.
 
-##### 5.2.3.4 特性对比总结
+##### 5.2.3.4 Comparative Summary of Properties
 
-| 特性 | 含义 | 实现方式 | 应用示例 | 优势 | 挑战 |
+| Property | Meaning | Implementation Methods | Application Example | Advantages | Challenges |
 |------|------|----------|----------|------|------|
-| **基本可用** | 系统在出现故障时仍能提供基本服务 | 降级服务、限流、熔断 | 电商系统故障时只提供浏览功能 | 提高系统韧性 | 需要设计降级策略 |
-| **软状态** | 系统状态可以在一段时间内不一致 | 异步处理、消息队列 | 订单状态的异步更新 | 提高系统性能 | 增加复杂性 |
-| **最终一致性** | 系统最终会达到一致状态 | 补偿机制、定时同步 | 分布式缓存的最终同步 | 平衡性能与一致性 | 需要处理冲突解决 |
+| **Basically available** | The system continues to provide basic services when failures occur | Service degradation, rate limiting, circuit breaking | An e-commerce system provides only browsing functionality during a failure | Improves system resilience | Requires the design of service degradation strategies |
+| **Soft state** | System states may remain inconsistent for a period of time | Asynchronous processing, message queues | Asynchronous updates to order status | Improves system performance | Increases complexity |
+| **Eventually consistent** | The system ultimately reaches a consistent state | Compensation mechanisms, periodic synchronization | Eventual synchronization of a distributed cache | Balances performance and consistency | Requires conflict resolution |
 
 ### 5.3 一致性模型
 
