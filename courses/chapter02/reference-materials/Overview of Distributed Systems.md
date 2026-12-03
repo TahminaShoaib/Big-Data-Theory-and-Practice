@@ -2489,140 +2489,140 @@ In distributed systems, the same operation may be executed multiple times becaus
 
 ---
 
-## 7. 分布式系统核心技术实践
+## 7. Core Technologies of Distributed Systems in Practice
 
-### 7.1 分布式存储技术原理与实践
+### 7.1 Principles and Practice of Distributed Storage Technologies
 
-分布式存储是分布式系统的基础技术，通过将数据分散存储在多个节点上，实现高可用性、高扩展性和容错性。本节以 **HDFS（Hadoop Distributed File System）** 为主要实例，介绍分布式存储的核心技术原理。
+Distributed storage is a foundational technology of distributed systems. By distributing data across multiple storage nodes, it achieves high availability, high scalability, and fault tolerance. This section uses **HDFS (Hadoop Distributed File System)** as the principal example to introduce the core technological principles of distributed storage.
 
-#### 7.1.1 数据分片与副本策略
+#### 7.1.1 Data Sharding and Replication Strategies
 
-**数据分片（Sharding）原理**：
+**Principles of data sharding (Sharding)**:
 
-分布式存储系统将大文件切分成固定大小的数据块，实现数据的分布式存储和并行处理。
+Distributed storage systems divide large files into fixed-size data blocks to enable distributed data storage and parallel processing.
 
-**主要分片策略**：
-- **固定大小分片**：按固定字节数切分（如 HDFS 的 128MB），简单且负载均衡
-- **哈希分片**：根据数据键的哈希值分片，数据分布均匀
-- **范围分片**：按数据值范围分片，支持范围查询
+**Principal sharding strategies**:
+- **Fixed-size sharding**: Divide data according to a fixed number of bytes (such as 128MB in HDFS); simple and load-balanced.
+- **Hash sharding**: Partition data according to the hash value of the data key, resulting in uniform data distribution.
+- **Range sharding**: Partition data according to ranges of data values, supporting range queries.
 
-**HDFS 分片实现**：
-- 默认数据块大小：256MB（Hadoop 3.x），128MB（Hadoop 2.x）
-- 设计考量：平衡元数据开销和并行度
-- 分布算法：轮询分配、负载感知、网络拓扑感知
+**HDFS sharding implementation**:
+- Default data block size: 256MB (Hadoop 3.x), 128MB (Hadoop 2.x).
+- Design consideration: Balance metadata overhead and parallelism.
+- Distribution algorithms: Round-robin allocation, load-aware allocation, and network-topology-aware allocation.
 
-**副本策略（Replication）**：
+**Replication strategies (Replication)**:
 
-副本机制通过在多个节点存储相同数据的副本来保证数据可靠性。
+The replication mechanism ensures data reliability by storing replicas of the same data on multiple nodes.
 
-**HDFS 三副本策略**：
-1. **第一个副本**：放在客户端所在节点或负载轻的节点
-2. **第二个副本**：放在不同机架的随机节点（机架级容错）
-3. **第三个副本**：放在第二个副本同机架的不同节点
+**HDFS three-replica placement strategy**:
+1. **First replica**: Place it on the node where the client resides or on a lightly loaded node.
+2. **Second replica**: Place it on a randomly selected node in a different rack (rack-level fault tolerance).
+3. **Third replica**: Place it on a different node in the same rack as the second replica.
 
-**副本数量权衡**：
-- 单副本：无容错，存储开销最低
-- 双副本：容忍1个节点故障，存储开销2倍
-- 三副本：容忍2个节点故障，存储开销3倍（HDFS 默认）
+**Trade-offs in replica count**:
+- Single replica: No fault tolerance; lowest storage overhead.
+- Two replicas: Tolerates 1 node failure; 2 times the storage overhead.
+- Three replicas: Tolerates 2 node failures; 3 times the storage overhead (HDFS default).
 
-#### 7.1.2 元数据管理与一致性保证
+#### 7.1.2 Metadata Management and Consistency Guarantees
 
-**元数据管理模式**：
+**Metadata management models**:
 
-分布式存储系统需要管理海量文件的元数据，主要有三种管理模式：
-- **中心化管理**：单一元数据服务器，一致性强但存在单点故障（如 HDFS）
-- **分布式管理**：多个元数据服务器，高可用但一致性复杂（如 Ceph）
-- **混合模式**：分层元数据管理，平衡性能和可用性
+Distributed storage systems must manage metadata for massive numbers of files. There are three principal management models:
+- **Centralized management**: A single metadata server provides strong consistency but introduces a single point of failure (such as HDFS).
+- **Distributed management**: Multiple metadata servers provide high availability but complicate consistency management (such as Ceph).
+- **Hybrid model**: Hierarchical metadata management balances performance and availability.
 
-**HDFS 元数据管理**：
+**HDFS metadata management**:
 
-**核心组件**：
-- **NameNode**：管理文件系统命名空间和元数据
-- **DataNode**：存储实际数据块，定期向 NameNode 报告状态
-- **Secondary NameNode**：协助 NameNode 进行检查点操作
+**Core components**:
+- **NameNode**: Manages the file system namespace and metadata.
+- **DataNode**: Stores the actual data blocks and periodically reports its status to the NameNode.
+- **Secondary NameNode**: Assists the NameNode with checkpoint operations.
 
-**元数据内容**：
-1. **命名空间**：文件和目录的层次结构、文件属性
-2. **块映射**：文件到数据块的映射关系、块的副本位置
-3. **节点信息**：DataNode 状态、存储的块列表、网络拓扑
+**Metadata contents**:
+1. **Namespace**: Hierarchical structure of files and directories, and file attributes.
+2. **Block mapping**: Mapping between files and data blocks, and locations of block replicas.
+3. **Node information**: DataNode status, lists of stored blocks, and network topology.
 
-**一致性保证**：
+**Consistency guarantees**:
 
-HDFS 采用**强一致性**模型：
-- **写入一致性**：一次写入，多次读取（WORM 模型）
-- **读取一致性**：已关闭文件保证强一致性
-- **副本一致性**：写入流水线确保所有副本同步
+HDFS adopts a **strong consistency** model:
+- **Write consistency**: Write once, read many times (WORM model).
+- **Read consistency**: Strong consistency is guaranteed for closed files.
+- **Replica consistency**: The write pipeline ensures synchronization of all replicas.
 
-**高可用性设计**：
+**High-availability design**:
 
-**HDFS HA 架构**：
-- **Active/Standby 模式**：主备 NameNode，自动故障转移
-- **共享存储**：使用 QJM 存储编辑日志
-- **故障检测**：ZooKeeper 协调故障检测和切换
+**HDFS HA architecture**:
+- **Active/Standby mode**: Active and standby NameNodes with automatic failover.
+- **Shared storage**: Use QJM to store edit logs.
+- **Failure detection**: ZooKeeper coordinates failure detection and failover.
 
-#### 7.1.3 故障检测与自动恢复
+#### 7.1.3 Failure Detection and Automatic Recovery
 
-**故障类型**：
+**Failure types**:
 
-分布式存储系统面临多种故障类型：
-- **节点故障**：服务器宕机、网络断开
-- **磁盘故障**：硬盘损坏、坏道
-- **网络分区**：交换机故障、网络拥塞
-- **数据损坏**：静默错误、传输错误
+Distributed storage systems face various types of failures:
+- **Node failures**: Server crashes and network disconnections.
+- **Disk failures**: Hard drive damage and bad sectors.
+- **Network partitions**: Switch failures and network congestion.
+- **Data corruption**: Silent errors and transmission errors.
 
-**故障检测机制**：
+**Failure detection mechanisms**:
 
-**1. 心跳检测（Heartbeat）**
-- HDFS：DataNode 每3秒向 NameNode 发送心跳（默认配置）
-- 心跳包含：存储容量、数据块报告、节点健康状态
-- 超过10分钟无心跳则标记为故障节点（可配置为5-30分钟）
+**1. Heartbeat detection (Heartbeat)**
+- HDFS: Each DataNode sends a heartbeat to the NameNode every 3 seconds (default configuration).
+- Heartbeats contain storage capacity, block reports, and node health status.
+- A node is marked as failed if no heartbeat is received for more than 10 minutes (configurable to 5-30 minutes).
 
-**2. 数据完整性检测**
-- **校验和机制**：HDFS 使用 CRC32 校验数据完整性
-- **定期扫描**：后台进程定期检查数据块完整性
-- **读取验证**：读取数据时验证校验和
+**2. Data integrity detection**
+- **Checksum mechanism**: HDFS uses CRC32 to verify data integrity.
+- **Periodic scanning**: Background processes periodically check the integrity of data blocks.
+- **Read verification**: Verify checksums when reading data.
 
-**自动恢复策略**：
+**Automatic recovery strategies**:
 
-**1. 副本恢复**
-- 检测到副本不足时，自动从其他副本复制数据
-- 恢复流程：故障检测 → 选择源副本 → 选择目标节点 → 数据复制
+**1. Replica recovery**
+- When insufficient replicas are detected, data is automatically copied from other replicas.
+- Recovery workflow: Failure detection → Select source replica → Select target node → Data replication.
 
-**2. 纠删码恢复**
-- 使用纠删码技术，在存储开销和恢复能力间平衡
-- 三副本 vs 纠删码：存储开销3倍 vs 1.4-1.5倍
+**2. Erasure coding recovery**
+- Use erasure coding to balance storage overhead and recovery capability.
+- Three replicas versus erasure coding: Storage overhead of 3 times versus 1.4-1.5 times.
 
-#### 7.1.4 HDFS 应用场景
+#### 7.1.4 HDFS Application Scenarios
 
-**典型应用模式**：
+**Typical application patterns**:
 
-**1. 大数据存储与处理**
-- **日志存储**：系统日志、访问日志的大量连续写入
-- **数据仓库**：历史数据分析，支持批量查询
-- **机器学习**：训练数据集存储，支持模型训练
-- **备份归档**：冷数据长期存储，成本较低
+**1. Big data storage and processing**
+- **Log storage**: Large volumes of continuous writes of system logs and access logs.
+- **Data warehouses**: Historical data analysis supporting batch queries.
+- **Machine learning**: Storage of training datasets to support model training.
+- **Backup and archiving**: Long-term storage of cold data at relatively low cost.
 
-**2. 流数据存储**
-- 实时数据流的持久化存储
-- 支持流批一体化处理
-- 典型架构：数据源 → Kafka → HDFS → Spark/Flink
+**2. Streaming data storage**
+- Persistent storage of real-time data streams.
+- Supports unified stream and batch processing.
+- Typical architecture: Data source → Kafka → HDFS → Spark/Flink.
 
-**最佳适用场景**：
-- **大文件存储**：GB 级别文件，PB 级数据量
-- **顺序访问**：批处理分析，日志追加写入
-- **高吞吐量**：大数据分析，备份归档
+**Most suitable application scenarios**:
+- **Large-file storage**: GB-scale files and PB-scale data volumes.
+- **Sequential access**: Batch analytics and append-only log writes.
+- **High throughput**: Big data analytics, backup and archiving.
 
-**不适用场景**：
-- **小文件存储**：NameNode 内存压力大
-- **低延迟访问**：随机访问延迟较高
-- **频繁修改**：只支持追加，不支持文件修改
+**Unsuitable application scenarios**:
+- **Small-file storage**: High memory pressure on the NameNode.
+- **Low-latency access**: Relatively high random-access latency.
+- **Frequent modifications**: Supports only appending, not modifying files.
 
-**生态系统集成**：
-- **MapReduce**：批处理计算，数据本地化优化
-- **Spark**：内存计算，RDD 缓存
-- **Hive**：SQL 查询，数据仓库
-- **HBase**：NoSQL 数据库，实时查询
-- **Flume**：日志收集，批量写入
+**Ecosystem integration**:
+- **MapReduce**: Batch computation with data locality optimization.
+- **Spark**: In-memory computation and RDD caching.
+- **Hive**: SQL queries and data warehousing.
+- **HBase**: NoSQL database and real-time queries.
+- **Flume**: Log collection and batch writes.
 
 ### 7.2 分布式计算模式与调度
 
