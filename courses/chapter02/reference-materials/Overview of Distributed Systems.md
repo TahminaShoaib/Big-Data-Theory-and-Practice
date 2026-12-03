@@ -220,237 +220,237 @@ Container technology redefined application deployment and operations:
 
 ---
 
-## 3. 分布式系统基本概念与特征
+## 3. Fundamental Concepts and Characteristics of Distributed Systems
 
-**章节导言**：
+**Chapter introduction**:
 
-本章将建立分布式系统的基础认知，帮助读者理解什么是分布式系统，以及它与传统单机系统的本质区别。通过生活化的类比和对比分析，我们将掌握分布式系统的核心特征和基本概念。
+This chapter establishes a foundational understanding of distributed systems, helping readers understand what a distributed system is and how it fundamentally differs from a traditional single-machine system. Through everyday analogies and comparative analysis, we will master the core characteristics and fundamental concepts of distributed systems.
 
-**学习目标**：
+**Learning objectives**:
 
-- 理解分布式系统的基本定义和核心概念
-- 掌握分布式系统的关键特征
-- 了解分布式系统与单机系统的区别和联系
-- 建立对分布式系统复杂性的初步认识
+- Understand the fundamental definition and core concepts of distributed systems.
+- Master the key characteristics of distributed systems.
+- Understand the differences and relationships between distributed systems and single-machine systems.
+- Develop an initial understanding of the complexity of distributed systems.
 
-**内容概览**：
+**Content overview**:
 
-- 2.1 基本定义：通过银行系统类比理解分布式系统的核心概念
-- 2.2 关键特征：分布式系统的六大核心特征及其技术实现
-- 2.3 系统分类：按架构模式、地理分布、耦合程度的分类方法
-- 2.4 核心概念深度解析：透明性与可扩展性的理论基础与实现挑战
-- 2.5 典型应用场景：互联网服务与企业级应用的分布式系统实践
-- 2.6 系统对比：分布式系统与单机系统的全面对比分析
+- 2.1 Fundamental definition: Understand the core concepts of distributed systems through a banking system analogy.
+- 2.2 Key characteristics: The six core characteristics of distributed systems and their technical implementation.
+- 2.3 System classification: Classification by architectural pattern, geographical distribution, and degree of coupling.
+- 2.4 In-depth analysis of core concepts: Theoretical foundations and implementation challenges of transparency and scalability.
+- 2.5 Representative application scenarios: Distributed systems in Internet services and enterprise applications.
+- 2.6 System comparison: Comprehensive comparison of distributed systems and single-machine systems.
 
-### 3.1 基本定义
+### 3.1 Fundamental Definition
 
-分布式系统是由多个独立的计算机节点组成的系统，这些节点通过网络连接，协同工作以完成共同的任务 [2]。在用户看来，整个系统就像一台单独的计算机一样工作。
+A distributed system consists of multiple independent computing nodes connected through a network that cooperate to accomplish a common task [2]. From the user's perspective, the entire system operates as if it were a single computer.
 
-**银行系统类比**：理解分布式系统架构
+**Banking system analogy**: Understanding distributed system architecture
 
-#### 3.1.1 架构对比图示
+#### 3.1.1 Architectural Comparison Diagrams
 
-**单机系统架构：**
-
-```text
-
-     客户端
-       ↓
-   ┌─────────┐
-   │  银行    │  ← 单点故障风险
-   │  服务器  │  ← 性能瓶颈
-   └─────────┘
-       ↓
-   ┌─────────┐
-   │ 数据库   │
-   └─────────┘
-```
-
-**分布式系统架构:**
+**Single-machine system architecture:**
 
 ```text
 
-     客户端
-       ↓
-   ┌─────────┐  负载均衡器
-   │ 路由器   │ ← 请求分发
-   └─────────┘
-       ↓
-   ┌─────────┬─────────┬─────────┐
-   │ 节点 A   │ 节点 B  │ 节点 C   │ ← 水平扩展
-   │ 北京DC   │ 上海DC  │ 深圳DC   │ ← 地理分布
-   └─────────┴─────────┴─────────┘
-       ↓         ↓         ↓
-   ┌─────────┬─────────┬─────────┐
-   │ 数据库A  │ 数据库B  │ 数据库C  │ ← 数据复制
-   └─────────┴─────────┴─────────┘
-       ↑         ↑         ↑
-       └─────────┼─────────┘
-                 ↓
-             数据同步网络
+       Client
+          ↓
+   ┌─────────────┐
+   │    Bank     │  ← Single point of failure risk
+   │   server    │  ← Performance bottleneck
+   └─────────────┘
+          ↓
+   ┌─────────────┐
+   │  Database   │
+   └─────────────┘
 ```
 
-**核心差异分析**：
+**Distributed system architecture:**
 
-| 维度 | 单机系统 | 分布式系统 | 关键优势 |
+```text
+
+                       Client
+                          ↓
+                   ┌─────────────┐  Load balancer
+                   │   Router    │ ← Request distribution
+                   └─────────────┘
+                          ↓
+   ┌──────────────┬──────────────┬──────────────┐
+   │    Node A    │    Node B    │    Node C    │ ← Horizontal scaling
+   │  Beijing DC  │ Shanghai DC  │ Shenzhen DC  │ ← Geographic distribution
+   └──────────────┴──────────────┴──────────────┘
+          ↓              ↓              ↓
+   ┌──────────────┬──────────────┬──────────────┐
+   │  Database A  │  Database B  │  Database C  │ ← Data replication
+   └──────────────┴──────────────┴──────────────┘
+          ↑              ↑              ↑
+          └──────────────┼──────────────┘
+                         ↓
+                Data synchronization network
+```
+
+**Analysis of core differences**:
+
+| Dimension | Single-Machine System | Distributed System | Key Advantage |
 |------|----------|------------|----------|
-| **故障影响** | 单点故障导致全系统不可用 | 部分节点故障不影响整体服务 | 高可用性 |
-| **性能扩展** | 垂直扩展（升级硬件） | 水平扩展（增加节点） | 理论无限扩展 |
-| **地理分布** | 集中在单一位置 | 可分布在全球各地 | 就近服务，降低延迟 |
-| **数据安全** | 单一存储点 | 多副本冗余存储 | 数据安全性更高 |
+| **Impact of failures** | A single point of failure renders the entire system unavailable | Failure of some nodes does not affect overall service | High availability |
+| **Performance scaling** | Vertical scaling (upgrading hardware) | Horizontal scaling (adding nodes) | Theoretically unlimited scalability |
+| **Geographic distribution** | Centralized at a single location | Can be distributed worldwide | Proximity to users, reducing latency |
+| **Data security** | Single storage location | Redundant storage with multiple replicas | Greater data security |
 
-#### 3.1.2 分布式系统基本概念解析
+#### 3.1.2 Analysis of Fundamental Distributed Systems Concepts
 
-通过银行系统的类比，我们可以更深入地理解分布式系统的几个核心概念：
+Through the banking system analogy, we can gain a deeper understanding of several core concepts of distributed systems:
 
-**1. 节点 (Node) 的概念**：
+**1. The concept of a Node**:
 
-在银行系统中，每个数据中心就是一个节点。节点具有以下特征：
+In a banking system, each data center is a node. Nodes exhibit the following characteristics:
 
-- **独立性**：每个节点都有自己的计算、存储和网络资源
-- **自治性**：节点可以独立处理部分业务逻辑
-- **协作性**：节点之间需要协调配合完成复杂任务
+- **Independence**: Each node has its own computing, storage, and networking resources.
+- **Autonomy**: A node can independently process some business logic.
+- **Cooperation**: Nodes must coordinate and cooperate to accomplish complex tasks.
 
-**理论意义**：节点是分布式系统的基本构成单元，系统的可靠性和性能很大程度上取决于节点的设计和管理。
+**Theoretical significance**: Nodes are the fundamental building blocks of distributed systems. System reliability and performance depend largely on how nodes are designed and managed.
 
-**2. 网络通信 (Network Communication) 的重要性**：
+**2. Importance of Network Communication**:
 
-银行数据中心之间的专线连接体现了网络通信的关键作用：
+Dedicated connections between banking data centers illustrate the critical role of network communication:
 
-- **消息传递**：节点间通过网络交换信息和数据
-- **协议标准**：需要统一的通信协议确保互操作性
-- **网络分区**：网络故障可能导致节点间无法通信
+- **Message passing**: Nodes exchange information and data over a network.
+- **Protocol standards**: Common communication protocols are required to ensure interoperability.
+- **Network partitions**: Network failures may prevent nodes from communicating with one another.
 
-**理论意义**：网络是分布式系统的"神经系统"，网络的可靠性和性能直接影响整个系统的表现。
+**Theoretical significance**: The network is the "nervous system" of a distributed system. Network reliability and performance directly influence the behavior of the entire system.
 
-**3. 分布式状态管理**：
+**3. Distributed State Management**:
 
-银行账户余额的同步问题反映了分布式状态管理的复杂性：
+The synchronization of bank account balances illustrates the complexity of distributed state management:
 
-- **状态一致性**：所有节点对同一数据的认知应该一致
-- **状态同步**：数据变更需要及时传播到相关节点
-- **冲突解决**：并发修改可能导致数据冲突
+- **State consistency**: All nodes should have a consistent view of the same data.
+- **State synchronization**: Data changes must be propagated to relevant nodes in a timely manner.
+- **Conflict resolution**: Concurrent modifications may result in data conflicts.
 
-**理论意义**：状态管理是分布式系统最核心的挑战之一，直接关系到系统的正确性。
+**Theoretical significance**: State management is one of the most fundamental challenges of distributed systems and directly affects system correctness.
 
-### 3.2 分布式系统的关键特征
+### 3.2 Key Characteristics of Distributed Systems
 
-| 特征 | 含义 | 银行系统示例 | 技术实现 |
+| Characteristic | Meaning | Banking System Example | Technical Implementation |
 |------|------|-------------|----------|
-| **多个独立节点** | 系统由多台物理或虚拟机器组成 | 多个数据中心，每个都能独立处理业务 | 集群部署、节点管理 |
-| **网络通信** | 节点之间通过网络进行消息传递 | 数据中心间通过专线同步账户余额 | TCP/IP、消息队列、RPC |
-| **协同工作** | 各节点协调配合完成整体任务 | 跨行转账需要多个银行系统协调 | 分布式协议、工作流引擎 |
-| **透明性** | 用户感知不到系统的分布式特性 | 客户不需要知道数据存储位置 | 负载均衡、统一接口 |
-| **可扩展性** | 通过增加节点提升系统能力 | 新增分支机构扩大服务范围 | 水平扩展、弹性伸缩 |
-| **容错性** | 部分节点故障不影响整体服务 | 单个分支故障不影响其他分支 | 冗余备份、故障转移 |
+| **Multiple independent nodes** | The system comprises multiple physical or virtual machines | Multiple data centers, each capable of independently processing business operations | Cluster deployment, node management |
+| **Network communication** | Nodes exchange messages over a network | Data centers synchronize account balances through dedicated connections | TCP/IP, message queues, RPC |
+| **Cooperative operation** | Nodes coordinate and cooperate to accomplish overall tasks | Interbank transfers require coordination among multiple banking systems | Distributed protocols, workflow engines |
+| **Transparency** | Users are unaware of the distributed nature of the system | Customers do not need to know where their data is stored | Load balancing, unified interfaces |
+| **Scalability** | System capacity increases by adding nodes | Opening new branches extends the service coverage | Horizontal scaling, elastic scaling |
+| **Fault tolerance** | Failure of some nodes does not affect overall service | Failure of one branch does not affect other branches | Redundant backups, failover |
 
-了解了分布式系统的基本特征后，我们需要进一步认识分布式系统的多样性。根据不同的分类标准，分布式系统可以分为多种类型，每种类型都有其特定的应用场景和技术特点。
+Having understood the fundamental characteristics of distributed systems, we need to further explore their diversity. Depending on the classification criteria, distributed systems can be divided into various types, each with specific application scenarios and technical characteristics.
 
-### 3.3 分布式系统分类
+### 3.3 Classification of Distributed Systems
 
-#### 3.3.1 按架构模式分类
+#### 3.3.1 Classification by Architectural Pattern
 
-**1. 客户端-服务器模式 (Client-Server)**：
+**1. Client-Server Pattern (Client-Server)**:
 
 ```text
-架构图示：
-┌─────────┐    请求    ┌─────────┐
-│ 客户端1  │ ────────→ │         │
-├─────────┤           │  服务器  │
-│ 客户端2  │ ────────→ │         │
-├─────────┤           │         │
-│ 客户端3  │ ────────→ │         │
-└─────────┘    响应    └─────────┘
+Architecture diagram:
+┌──────────┐    Request    ┌──────────┐
+│ Client 1 │ ────────────→ │          │
+├──────────┤               │  Server  │
+│ Client 2 │ ────────────→ │          │
+├──────────┤               │          │
+│ Client 3 │ ────────────→ │          │
+└──────────┘    Response   └──────────┘
 ```
 
-- **特点**：中心化服务，客户端主动请求
-- **应用场景**：Web 应用、数据库系统、文件服务器
-- **优势**：管理简单，安全性好
-- **劣势**：服务器成为瓶颈，单点故障风险
+- **Characteristics**: Centralized service, with clients actively initiating requests.
+- **Application scenarios**: Web applications, database systems, file servers.
+- **Advantages**: Simple management, good security.
+- **Disadvantages**: The server becomes a bottleneck, with a single point of failure risk.
 
-**2. 对等网络模式 (Peer-to-Peer, P2P)**：
+**2. Peer-to-Peer Pattern (Peer-to-Peer, P2P)**:
 
 ```text
-架构图示：
+Architecture diagram:
 ┌─────────┐          ┌─────────┐
-│  节点A   │←───────→ │  节点B  │
+│ Node A  │←───────→ │ Node B  │
 └─────────┘          └─────────┘
      ↑                    ↑
      │                    │
      ↓                    ↓
 ┌─────────┐          ┌─────────┐
-│  节点C   │←───────→ │  节点D  │
+│ Node C  │←───────→ │ Node D  │
 └─────────┘          └─────────┘
 ```
 
-- **特点**：去中心化，节点地位平等
-- **应用场景**：文件共享（BitTorrent）、区块链、分布式计算
-- **优势**：高可用性，可扩展性强
-- **劣势**：管理复杂，安全性难保证
+- **Characteristics**: Decentralization, with nodes having equal status.
+- **Application scenarios**: File sharing (BitTorrent), blockchain, distributed computing.
+- **Advantages**: High availability and strong scalability.
+- **Disadvantages**: Complex management and difficulty ensuring security.
 
-**3. 混合模式 (Hybrid)**：
+**3. Hybrid Pattern (Hybrid)**:
 
 ```text
-架构图示：
-        ┌─────────┐
-        │中心服务器 │ ← 索引和协调
-        └─────────┘
-             ↓
-    ┌─────────┬─────────┬─────────┐
-    │  节点A   │  节点B  │  节点C   │ ← P2P数据传输
-    └─────────┴─────────┴─────────┘
-         ↑         ↑         ↑
-         └─────────┼─────────┘
-                   ↓
-              直接数据交换
+Architecture diagram:
+                ┌────────────────┐
+                │ Central server │ ← Indexing and coordination
+                └────────────────┘
+                         ↓
+          ┌─────────┬─────────┬─────────┐
+          │ Node A  │ Node B  │ Node C  │ ← P2P data transmission
+          └─────────┴─────────┴─────────┘
+               ↑         ↑         ↑
+               └─────────┼─────────┘
+                         ↓
+                 Direct data exchange
 ```
 
-- **特点**：结合中心化和去中心化优势
-- **应用场景**：Skype、现代 CDN 系统
-- **优势**：平衡了性能和管理复杂度
+- **Characteristics**: Combines the advantages of centralization and decentralization.
+- **Application scenarios**: Skype, modern CDN systems.
+- **Advantages**: Balances performance and management complexity.
 
-**架构模式选择的理论依据**：
+**Theoretical basis for selecting architectural patterns**:
 
-选择合适的架构模式需要考虑以下理论因素：
+Selecting an appropriate architectural pattern requires considering the following theoretical factors:
 
-1. **CAP 定理的影响**：
-   - **Client-Server**：通常优先保证一致性 (C) 和分区容错性 (P)
-   - **P2P**：更倾向于可用性 (A) 和分区容错性 (P)
-   - **Hybrid**：可以根据具体需求灵活调整
+1. **Impact of the CAP theorem**:
+   - **Client-Server**: Generally prioritizes consistency (C) and partition tolerance (P).
+   - **P2P**: Tends to prioritize availability (A) and partition tolerance (P).
+   - **Hybrid**: Can be adjusted flexibly according to specific requirements.
 
-2. **网络效应与扩展性**：
-   - **中心化架构**：扩展性受限于中心节点的处理能力
-   - **去中心化架构**：理论上具有更好的扩展性，但管理复杂度增加
-   - **混合架构**：在扩展性和管理复杂度之间寻求平衡
+2. **Network effects and scalability**:
+   - **Centralized architecture**: Scalability is limited by the processing capacity of the central node.
+   - **Decentralized architecture**: Theoretically offers greater scalability, but increases management complexity.
+   - **Hybrid architecture**: Seeks a balance between scalability and management complexity.
 
-3. **故障模型与容错性**：
-   - **拜占庭故障**：P2P 系统需要考虑恶意节点
-   - **故障停止**：Client-Server 系统主要考虑节点宕机
-   - **网络分区**：所有架构都需要处理网络分区问题
+3. **Failure models and fault tolerance**:
+   - **Byzantine failures**: P2P systems must account for malicious nodes.
+   - **Fail-stop failures**: Client-Server systems primarily account for node crashes.
+   - **Network partitions**: All architectural patterns must address network partition problems.
 
-#### 3.3.2 按地理分布分类
+#### 3.3.2 Classification by Geographic Distribution
 
-| 分类 | 覆盖范围 | 网络延迟 | 典型应用 | 技术特点 |
+| Classification | Coverage | Network Latency | Representative Applications | Technical Characteristics |
 |------|----------|----------|----------|----------|
-| **局域网分布式系统** | 单个建筑物或园区 | < 1ms | 企业内部系统、集群计算 | 高带宽、低延迟、可靠网络 |
-| **城域网分布式系统** | 单个城市 | 1-10ms | 城市级服务、边缘计算 | 中等延迟、需考虑网络分区 |
-| **广域网分布式系统** | 跨地区、跨国 | 10-300ms | 全球化服务、CDN | 高延迟、网络不稳定 |
+| **Local area network distributed systems** | A single building or campus | < 1ms | Internal enterprise systems, cluster computing | High bandwidth, low latency, reliable networks |
+| **Metropolitan area network distributed systems** | A single city | 1-10ms | City-level services, edge computing | Moderate latency, network partitions must be considered |
+| **Wide area network distributed systems** | Across regions and countries | 10-300ms | Global services, CDN | High latency, unstable networks |
 
-#### 3.3.3 按耦合程度分类
+#### 3.3.3 Classification by Degree of Coupling
 
-**1. 紧耦合系统**：
+**1. Tightly coupled systems**:
 
-- **特征**：节点间频繁通信，共享时钟和内存
-- **示例**：多处理器系统、集群数据库
-- **适用场景**：高性能计算、实时系统
+- **Characteristics**: Frequent communication between nodes, shared clocks and memory.
+- **Examples**: Multiprocessor systems, clustered databases.
+- **Suitable scenarios**: High-performance computing, real-time systems.
 
-**2. 松耦合系统**：
+**2. Loosely coupled systems**:
 
-- **特征**：节点相对独立，通过消息通信
-- **示例**：微服务架构、分布式存储
-- **适用场景**：互联网应用、大规模系统
+- **Characteristics**: Relatively independent nodes communicating through messages.
+- **Examples**: Microservices architecture, distributed storage.
+- **Suitable scenarios**: Internet applications, large-scale systems.
 
-在了解了分布式系统的分类后，我们需要深入理解分布式系统设计中的两个核心概念：透明性和可扩展性。这两个概念不仅是分布式系统的重要特征，更是系统设计的重要目标和挑战。
+Having explored the classification of distributed systems, we need to understand two core concepts of distributed system design in greater depth: transparency and scalability. These concepts are not only important characteristics of distributed systems but also major objectives and challenges of system design.
 
 ### 3.4 核心概念深度解析
 
