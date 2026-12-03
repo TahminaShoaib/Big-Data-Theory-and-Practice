@@ -1,206 +1,206 @@
-# Google File System (GFS)：大规模分布式存储系统的设计与实现
+# Google File System (GFS): Design and Implementation of a Large-Scale Distributed Storage System
 
-## 学习目标
+## Learning Objectives
 
-通过本章学习，学生应能够：
+After studying this chapter, students should be able to:
 
-1. **理解 GFS 的设计背景**：掌握 Google 面临的技术挑战和 GFS 的设计动机
-2. **掌握核心架构**：理解 Master-ChunkServer 架构的设计原理和工作机制
-3. **分析设计权衡**：理解 GFS 在一致性、性能、可靠性方面的设计权衡
-4. **学习容错机制**：掌握分布式系统中的故障检测、恢复和容错策略
-5. **评估系统性能**：理解大规模分布式存储系统的性能优化方法
+1. **Understand the design background of GFS**: Understand the technical challenges faced by Google and the motivations behind GFS design.
+2. **Master the core architecture**: Understand the design principles and operating mechanisms of the Master-ChunkServer architecture.
+3. **Analyze design trade-offs**: Understand GFS design trade-offs concerning consistency, performance, and reliability.
+4. **Study fault-tolerance mechanisms**: Master failure detection, recovery, and fault-tolerance strategies in distributed systems.
+5. **Evaluate system performance**: Understand performance optimization methods for large-scale distributed storage systems.
 
-## 1. 引言
+## 1. Introduction
 
-Google File System (GFS) 是 Google 在 2003 年发表的经典论文中提出的分布式文件系统，它是现代大数据系统的奠基石之一 [1]。作为 Google "三驾马车"（GFS、MapReduce、Bigtable）的重要组成部分，GFS 解决了大规模数据存储的核心问题，为后续的分布式存储系统设计提供了重要的理论基础和实践指导。
+Google File System (GFS) is a distributed file system introduced in a seminal paper published by Google in 2003. It is one of the foundations of modern big data systems [1]. As an important component of Google's three foundational technologies (GFS, MapReduce, and Bigtable), GFS addresses the core problems of large-scale data storage, providing an important theoretical foundation and practical guidance for subsequent distributed storage system designs.
 
-本文将从传统文件系统的基础概念出发，深入分析 GFS 的设计理念、架构特点和关键技术，帮助读者理解分布式文件系统的核心原理。
+Starting with the fundamental concepts of traditional file systems, this document examines GFS design philosophy, architectural characteristics, and key technologies in depth, helping readers understand the core principles of distributed file systems.
 
 ---
 
-## 2. 传统文件系统基础
+## 2. Fundamentals of Traditional File Systems
 
-本章将从传统单机文件系统的角度出发，为理解 GFS 分布式文件系统奠定基础。我们将深入探讨 Linux 文件系统的分层架构、POSIX 标准接口的设计理念，以及传统文件系统在面对大规模数据存储时遇到的根本性限制。通过对比分析，读者将理解为什么需要设计全新的分布式文件系统来解决 Google 面临的技术挑战，这为后续章节中 GFS 的创新设计提供了重要的背景知识和理论依据。
+This chapter begins with traditional single-machine file systems to establish a foundation for understanding the GFS distributed file system. We examine the layered architecture of Linux file systems, the design philosophy of standard POSIX interfaces, and the fundamental limitations of traditional file systems when confronted with large-scale data storage. Through comparative analysis, readers will understand why an entirely new distributed file system was required to address Google's technical challenges, providing important background knowledge and theoretical foundations for the innovative GFS designs discussed in subsequent chapters.
 
-### 2.1 Linux 文件系统概述
+### 2.1 Overview of Linux File Systems
 
-在理解 GFS 之前，我们需要先了解传统的单机文件系统。Linux 文件系统采用分层架构，主要包括以下几个层次：
+Before understanding GFS, we must first understand traditional single-machine file systems. Linux file systems adopt a layered architecture, principally comprising the following layers:
 
-1. **应用层**：用户程序通过系统调用访问文件
-2. **LibC 层**：标准 C 库，封装了 POSIX 接口
-3. **POSIX 接口层**：定义标准的文件操作接口
-4. **VFS 层**：虚拟文件系统，提供统一的文件系统接口
-5. **具体文件系统层**：如 ext4、XFS 等
-6. **块设备层**：与存储设备交互
+1. **Application layer**: User programs access files through system calls.
+2. **LibC layer**: The standard C library encapsulates POSIX interfaces.
+3. **POSIX interface layer**: Defines standard interfaces for file operations.
+4. **VFS layer**: The Virtual File System provides a unified file system interface.
+5. **Specific file system layer**: Examples include ext4 and XFS.
+6. **Block device layer**: Interacts with storage devices.
 
-### 2.2 POSIX 文件接口
+### 2.2 POSIX File Interfaces
 
-POSIX (Portable Operating System Interface) 定义了标准的文件操作接口 [8]，这些接口为应用程序提供了统一的文件访问方式：
+POSIX (Portable Operating System Interface) defines standard interfaces for file operations [8]. These interfaces provide applications with a uniform method of accessing files:
 
-#### 2.2.1 基本文件操作
+#### 2.2.1 Basic File Operations
 
 ```c
-// 文件打开和关闭操作
-int open(const char *pathname, int flags, mode_t mode);  // 打开文件，返回文件描述符
-int close(int fd);                                       // 关闭文件，释放文件描述符
+// File opening and closing operations
+int open(const char *pathname, int flags, mode_t mode);  // Open a file and return a file descriptor
+int close(int fd);                                       // Close a file and release its file descriptor
 
-// 文件读写操作
-ssize_t read(int fd, void *buf, size_t count);          // 从文件读取数据到缓冲区
-ssize_t write(int fd, const void *buf, size_t count);   // 将缓冲区数据写入文件
+// File reading and writing operations
+ssize_t read(int fd, void *buf, size_t count);          // Read data from a file into a buffer
+ssize_t write(int fd, const void *buf, size_t count);   // Write buffer data to a file
 
-// 文件定位操作
-off_t lseek(int fd, off_t offset, int whence);          // 设置文件读写位置偏移量
+// File positioning operations
+off_t lseek(int fd, off_t offset, int whence);          // Set the file read/write position offset
 
-// 文件状态查询
-int stat(const char *pathname, struct stat *statbuf);   // 通过路径获取文件状态信息
-int fstat(int fd, struct stat *statbuf);                // 通过文件描述符获取文件状态信息
+// File status queries
+int stat(const char *pathname, struct stat *statbuf);   // Obtain file status information using its path
+int fstat(int fd, struct stat *statbuf);                // Obtain file status information using its descriptor
 ```
 
-#### 2.2.2 POSIX 接口特点
+#### 2.2.2 Characteristics of POSIX Interfaces
 
-- **统一性**：为不同的文件系统提供统一的访问接口 [8]
-- **可移植性**：应用程序可以在不同的操作系统间移植 [8]
-- **原子性**：某些操作保证原子性，如文件创建 [8]
-- **一致性**：提供强一致性语义，读取总是返回最新写入的数据 [8]
+- **Uniformity**: Provides a unified access interface for different file systems [8].
+- **Portability**: Applications can be ported across different operating systems [8].
+- **Atomicity**: Certain operations, such as file creation, are guaranteed to be atomic [8].
+- **Consistency**: Provides strong consistency semantics; reads always return the most recently written data [8].
 
-### 2.3 传统文件系统的局限性
+### 2.3 Limitations of Traditional File Systems
 
-传统的单机文件系统在面对大规模数据存储时存在以下局限性：
+Traditional single-machine file systems have the following limitations when dealing with large-scale data storage:
 
-1. **存储容量限制**：单机存储容量有限，无法满足 PB 级数据存储需求
-   - **文件系统限制**：
-     - FAT32：单个文件最大 4GB，分区最大 2TB
-     - NTFS：单个文件最大 16TB，分区最大 256TB
-     - ext3：单个文件最大 2TB，分区最大 32TB
-     - ext4：单个文件最大 16TB，分区最大 1EB
-     - XFS：单个文件最大 8EB，分区最大 8EB
-   - **硬件限制**：
-     - 单块硬盘容量：2003 年时主流硬盘容量为 80GB-200GB
-     - 服务器扩展性：单台服务器最多支持数十块硬盘
-     - 总容量上限：单机存储容量通常不超过数 TB
-2. **可靠性问题**：单点故障会导致数据丢失
-3. **性能瓶颈**：单机 I/O 性能有限，无法支持高并发访问
-4. **扩展性差**：难以动态扩展存储容量和计算能力
+1. **Storage capacity limitations**: Single-machine storage capacity is limited and cannot satisfy PB-scale data storage requirements.
+   - **File system limitations**:
+     - FAT32: Maximum individual file size of 4GB, maximum partition size of 2TB.
+     - NTFS: Maximum individual file size of 16TB, maximum partition size of 256TB.
+     - ext3: Maximum individual file size of 2TB, maximum partition size of 32TB.
+     - ext4: Maximum individual file size of 16TB, maximum partition size of 1EB.
+     - XFS: Maximum individual file size of 8EB, maximum partition size of 8EB.
+   - **Hardware limitations**:
+     - Individual hard disk capacity: In 2003, mainstream hard disk capacities ranged from 80GB-200GB.
+     - Server scalability: A single server supports at most several dozen hard disks.
+     - Total capacity limit: Single-machine storage capacity typically does not exceed several TB.
+2. **Reliability problems**: A single point of failure can cause data loss.
+3. **Performance bottlenecks**: Single-machine I/O performance is limited and cannot support highly concurrent access.
+4. **Poor scalability**: Storage capacity and computing power are difficult to expand dynamically.
 
 ---
 
-## 3. GFS 要解决的问题
+## 3. Problems GFS Seeks to Solve
 
-本章深入分析 Google 在 21 世纪初面临的前所未有的技术挑战，这些挑战催生了 GFS 的诞生。我们将从 Google 的具体业务场景出发，详细阐述海量数据存储、高并发访问、硬件故障常态化等核心问题，并分析 Google 基于这些挑战制定的设计假设和目标。通过理解这些问题的本质和复杂性，读者将深刻认识到传统文件系统的根本局限性，以及 GFS 创新设计的必要性和合理性。
+This chapter examines the unprecedented technical challenges Google faced at the beginning of the 21st century, which led to the creation of GFS. Starting from Google's specific business scenarios, we describe core problems such as massive data storage, highly concurrent access, and routine hardware failures, and analyze the design assumptions and objectives Google formulated in response. By understanding the nature and complexity of these problems, readers will appreciate the fundamental limitations of traditional file systems and the necessity and rationale of GFS's innovative design.
 
-### 3.1 Google 面临的挑战
+### 3.1 Challenges Faced by Google
 
-在 21 世纪初，Google 面临着前所未有的数据存储和处理挑战 [1]：
+At the beginning of the 21st century, Google faced unprecedented data storage and processing challenges [1]:
 
-**具体业务场景**：
+**Specific business scenarios**:
 
-- **网页搜索**：需要存储和索引整个互联网的网页内容，包括网页快照、链接关系图等
-- **广告系统**：存储大量的广告投放数据、用户行为日志、点击流数据等
-- **Gmail 服务**：为数百万用户提供邮件存储服务，需要高可靠性和可扩展性
-- **地图服务**：存储全球地理信息数据、卫星图像、街景数据等
+- **Web search**: Requires storing and indexing web content across the entire Internet, including web page snapshots and link relationship graphs.
+- **Advertising systems**: Store large volumes of advertisement delivery data, user behavior logs, clickstream data, and related information.
+- **Gmail service**: Provides email storage services for millions of users, requiring high reliability and scalability.
+- **Mapping services**: Store global geographic information, satellite imagery, street-view data, and related information.
 
-**核心技术挑战**：
+**Core technical challenges**:
 
-1. **海量数据存储**：需要存储和处理 TB 到 PB 级别的数据
+1. **Massive data storage**: Requires storing and processing TB- to PB-scale data.
 
-   - 网页索引数据：数十亿网页的内容和元数据
-   - 用户行为日志：每天产生数 TB 的访问日志
-   - 搜索结果缓存：预计算的搜索结果需要大量存储空间
+   - Web index data: Content and metadata of billions of web pages.
+   - User behavior logs: Several TB of access logs generated every day.
+   - Search result cache: Precomputed search results require substantial storage space.
 
-2. **高并发访问**：数千个客户端同时访问文件系统
+2. **Highly concurrent access**: Thousands of clients access the file system simultaneously.
 
-   - 搜索查询处理：同时处理数万个搜索请求
-   - 广告投放：实时响应广告请求和计费
-   - 批处理任务：MapReduce 作业需要并行访问大量数据
+   - Search query processing: Process tens of thousands of search requests concurrently.
+   - Advertisement delivery: Respond to advertising requests and perform billing in real time.
+   - Batch processing tasks: MapReduce jobs require parallel access to large volumes of data.
 
-3. **硬件故障常态化**：在大规模集群中，硬件故障是常态而非异常
+3. **Routine hardware failures**: In large-scale clusters, hardware failures are the norm rather than the exception.
 
-   - 商用硬件：使用成本较低但故障率较高的普通服务器
-   - 集群规模：数千台服务器的集群中每天都有硬件故障
-   - 数据可靠性：必须保证关键业务数据不丢失
+   - Commodity hardware: Uses ordinary servers with lower costs but higher failure rates.
+   - Cluster scale: Hardware failures occur daily in clusters of thousands of servers.
+   - Data reliability: Critical business data must be protected against loss.
 
-4. **特殊的访问模式**：主要是大文件的顺序读写和追加操作
-   - 日志文件：持续追加新的访问日志和事件记录
-   - 批处理：MapReduce 作业主要进行大文件的顺序扫描
-   - 数据分析：对历史数据进行大规模的顺序读取分析
+4. **Specialized access patterns**: Predominantly sequential reads and writes of large files, and append operations.
+   - Log files: Continuously append new access logs and event records.
+   - Batch processing: MapReduce jobs primarily perform sequential scans of large files.
+   - Data analytics: Perform large-scale sequential reading and analysis of historical data.
 
-### 3.2 设计假设和目标
+### 3.2 Design Assumptions and Objectives
 
-基于 Google 的实际需求，GFS 的设计基于以下假设 [1]：
+Based on Google's practical requirements, GFS was designed around the following assumptions [1]:
 
-#### 3.2.1 系统假设
+#### 3.2.1 System Assumptions
 
-1. **组件故障是常态**：系统由大量廉价的商用硬件组成，故障不可避免
-2. **文件通常很大**：典型文件大小为几个 GB，需要高效处理大文件
-3. **工作负载特点**：
+1. **Component failures are routine**: The system comprises large quantities of inexpensive commodity hardware, making failures inevitable.
+2. **Files are generally large**: Typical files are several GB in size, requiring efficient large-file processing.
+3. **Workload characteristics**:
 
-   - **大量的流式读取（sequential reads）**
+   - **Large streaming reads (sequential reads)**
 
-     - MapReduce 作业扫描整个网页索引文件
-     - 批量分析用户行为日志文件
-     - 搜索引擎处理爬取的网页数据
-     - 数据挖掘任务读取历史数据
+     - MapReduce jobs scan entire web index files.
+     - Batch analysis of user behavior log files.
+     - Search engines process crawled web page data.
+     - Data mining tasks read historical data.
 
-   - **小量的随机读取（random reads）**
+   - **Small random reads (random reads)**
 
-     - 查询特定网页的快照内容
-     - 读取用户配置文件或元数据
-     - 获取特定广告的投放信息
+     - Retrieve snapshots of specific web pages.
+     - Read user configuration files or metadata.
+     - Retrieve delivery information for specific advertisements.
 
-   - **大量的顺序写入，通常是追加操作**
+   - **Large sequential writes, typically append operations**
 
-     - 持续追加网页爬虫的新发现页面
-     - 实时写入用户搜索和点击日志
-     - 追加广告展示和点击事件记录
-     - 系统监控数据的持续记录
+     - Continuously append newly discovered pages from web crawlers.
+     - Write user search and click logs in real time.
+     - Append advertising impression and click event records.
+     - Continuously record system monitoring data.
 
-   - **很少有随机写入操作**
-     - 偶尔更新网页的索引权重
-     - 修改用户账户信息
-     - 更新广告投放策略配置
+   - **Few random write operations**
+     - Occasionally update web page indexing weights.
+     - Modify user account information.
+     - Update advertisement delivery strategy configurations.
 
-#### 3.2.2 设计目标
+#### 3.2.2 Design Objectives
 
-基于上述假设，GFS 制定了以下核心设计目标：
+Based on these assumptions, GFS established the following core design objectives:
 
-1. **高可用性（High Availability）**
+1. **High Availability**
 
-   - **容错能力**：系统必须能够容忍单点故障，包括服务器宕机、磁盘损坏、网络分区等
-   - **数据持久性**：通过多副本机制确保数据不丢失，即使多个组件同时故障
-   - **服务连续性**：在故障发生时，系统应该能够快速恢复，最小化服务中断时间
-   - **自动故障检测**：系统能够自动检测故障并启动恢复流程
+   - **Fault tolerance**: The system must tolerate single-point failures, including server crashes, disk damage, and network partitions.
+   - **Data durability**: Use multiple replicas to prevent data loss, even when multiple components fail simultaneously.
+   - **Service continuity**: Recover rapidly when failures occur, minimizing service interruption.
+   - **Automatic failure detection**: Automatically detect failures and initiate recovery procedures.
 
-2. **高性能（High Performance）**
+2. **High Performance**
 
-   - **高吞吐量**：支持数百 MB/s 的聚合带宽，满足大规模数据处理需求
-   - **并发访问**：支持数千个客户端同时访问，无性能瓶颈
-   - **大文件优化**：针对 GB 级大文件进行优化，提供高效的顺序读写性能
-   - **网络带宽利用**：最大化利用网络带宽，减少数据传输延迟
+   - **High throughput**: Support aggregate bandwidth of several hundred MB/s to satisfy large-scale data processing requirements.
+   - **Concurrent access**: Support simultaneous access by thousands of clients without performance bottlenecks.
+   - **Large-file optimization**: Optimize for GB-scale files and provide efficient sequential read and write performance.
+   - **Network bandwidth utilization**: Maximize network bandwidth utilization and reduce data transfer latency.
 
-3. **可扩展性（Scalability）**
+3. **Scalability**
 
-   - **水平扩展**：能够通过增加服务器节点线性扩展存储容量和性能
-   - **PB 级存储**：支持 PB 级别的数据存储，满足 Google 的海量数据需求
-   - **集群规模**：支持数千台服务器的大规模集群部署
-   - **管理简化**：随着规模增长，管理复杂度不应显著增加
+   - **Horizontal scaling**: Scale storage capacity and performance linearly by adding server nodes.
+   - **PB-scale storage**: Support PB-scale data storage to meet Google's massive data requirements.
+   - **Cluster scale**: Support large-scale cluster deployments comprising thousands of servers.
+   - **Simplified management**: Management complexity should not increase significantly as the system grows.
 
-4. **简化的一致性模型（Relaxed Consistency Model）**
-   - **宽松一致性**：采用宽松的一致性模型，优先保证性能和可用性（详见第 6 章）
+4. **Relaxed Consistency Model**
+   - **Relaxed consistency**: Adopt a relaxed consistency model, prioritizing performance and availability (see Chapter 6 for details).
 
-#### 3.2.3 与传统文件系统的差异
+#### 3.2.3 Differences from Traditional File Systems
 
-GFS 的设计目标与传统文件系统存在显著差异：
+GFS design objectives differ significantly from those of traditional file systems:
 
-| **特性**     | **传统文件系统** | **GFS**            |
+| **Characteristic** | **Traditional File Systems** | **GFS** |
 | ------------ | ---------------- | ------------------ |
-| **文件大小** | 以 KB、MB 为主   | 以 GB 为主         |
-| **访问模式** | 随机读写为主     | 顺序读写和追加为主 |
-| **故障处理** | 故障是异常情况   | 故障是常态         |
-| **一致性**   | 强一致性         | 宽松一致性         |
-| **扩展性**   | 单机或小规模集群 | 大规模分布式集群   |
-| **优化目标** | 延迟优化         | 吞吐量优化         |
+| **File size** | Primarily KB and MB | Primarily GB |
+| **Access patterns** | Predominantly random reads and writes | Predominantly sequential reads, writes, and appends |
+| **Failure handling** | Failures are exceptional | Failures are routine |
+| **Consistency** | Strong consistency | Relaxed consistency |
+| **Scalability** | Single machines or small clusters | Large-scale distributed clusters |
+| **Optimization objective** | Latency optimization | Throughput optimization |
 
-这些设计差异使得 GFS 能够更好地适应 Google 的特定需求和大规模分布式环境的挑战。
+These design differences enable GFS to better accommodate Google's specific requirements and the challenges of large-scale distributed environments.
 
 ---
 
