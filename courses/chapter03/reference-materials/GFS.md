@@ -337,112 +337,112 @@ Benefits of this separation:
 
 #### 4.2.2 GFS ChunkServer
 
-**设计原理**：ChunkServer 是 GFS 的"肌肉"，负责实际的数据存储和 I/O 操作，设计目标是简单、可靠、高效。
+**Design principles**: The ChunkServer is the "muscle" of GFS, responsible for actual data storage and I/O operations. Its design objectives are simplicity, reliability, and efficiency.
 
-##### 4.2.2.1 核心概念 - Chunk
+##### 4.2.2.1 Core Concept — Chunk
 
-**为什么选择 Chunk 设计？**
+**Why adopt a chunk-based design?**
 
-- **文件分割**：文件被分割成固定大小的 chunk（默认 64MB）[1]
-- **全局标识**：每个 chunk 有全局唯一的 64 位 chunk handle
-- **存储方式**：chunk 以普通 Linux 文件形式存储在本地磁盘
-- **冗余策略**：默认每个 chunk 有 3 个副本
+- **File partitioning**: Files are divided into fixed-size chunks (64MB by default) [1]
+- **Global identification**: Each chunk has a globally unique 64-bit chunk handle.
+- **Storage method**: Chunks are stored on local disks as ordinary Linux files.
+- **Redundancy strategy**: Each chunk has 3 replicas by default.
 
-**64MB Chunk 大小的设计考量**：
+**Design considerations for the 64MB chunk size**:
 
-| 优势           | 劣势           | 解决方案           |
+| Advantages | Disadvantages | Solutions |
 | -------------- | -------------- | ------------------ |
-| 减少元数据开销 | 小文件浪费空间 | 针对小文件特殊处理 |
-| 减少网络交互   | 可能产生热点   | 动态增加副本数     |
-| 提高缓存效率   | 内存占用较大   | 按需加载和释放     |
+| Reduced metadata overhead | Small files waste storage space | Special handling for small files |
+| Reduced network interactions | Potential hotspots | Dynamically increase the number of replicas |
+| Improved cache efficiency | Higher memory consumption | Load and release on demand |
 
-##### 4.2.2.2 核心职责与设计考量
+##### 4.2.2.2 Core Responsibilities and Design Considerations
 
-**为什么 ChunkServer 要承担这些职责？**
+**Why does the ChunkServer assume these responsibilities?**
 
-1. **存储和管理 chunk 数据**
+1. **Store and manage chunk data**
 
-   - **设计原理**：将大文件分割成固定大小的 chunk，简化管理
-   - **实现方式**：每个 chunk 作为独立的 Linux 文件存储
-   - **优势**：利用操作系统的文件系统特性，减少开发复杂度
+   - **Design principle**: Divide large files into fixed-size chunks to simplify management.
+   - **Implementation**: Store each chunk as an independent Linux file.
+   - **Advantage**: Leverage operating system file system features to reduce development complexity.
 
-2. **处理客户端的读写请求**
+2. **Process client read and write requests**
 
-   - **设计原理**：数据流和控制流分离，减少 Master 负载
-   - **流程**：客户端直接与 ChunkServer 通信进行数据传输
-   - **优势**：提高并发性能，避免 Master 成为瓶颈
+   - **Design principle**: Separate data flow from control flow to reduce Master workload.
+   - **Workflow**: Clients communicate directly with ChunkServers to transfer data.
+   - **Advantage**: Improve concurrent access performance and prevent the Master from becoming a bottleneck.
 
-3. **定期向 Master 发送心跳和状态报告**
+3. **Periodically send heartbeats and status reports to the Master**
 
-   - **设计原理**：心跳机制维护集群状态一致性
-   - **报告内容**：存活状态、存储的 chunk 列表、磁盘使用情况
-   - **频率**：通常每几秒一次，平衡及时性和开销
+   - **Design principle**: The heartbeat mechanism maintains consistency of cluster state information.
+   - **Report contents**: Liveness status, list of stored chunks, and disk utilization.
+   - **Frequency**: Typically once every few seconds, balancing timeliness and overhead.
 
-4. **参与 chunk 复制和恢复操作**
-   - **设计原理**：分布式容错，确保数据可靠性
-   - **触发条件**：副本数量不足、数据损坏、负载均衡需求
-   - **实现**：ChunkServer 间直接复制，减少网络开销
+4. **Participate in chunk replication and recovery operations**
+   - **Design principle**: Distributed fault tolerance ensures data reliability.
+   - **Trigger conditions**: Insufficient replicas, data corruption, and load balancing requirements.
+   - **Implementation**: Direct replication between ChunkServers reduces network overhead.
 
-##### 4.2.2.3 存储机制设计
+##### 4.2.2.3 Storage Mechanism Design
 
-**存储方式设计**：
+**Storage design**:
 
-- **文件形式**：每个 chunk 作为独立的 Linux 文件存储
-- **命名规则**：使用全局唯一的 chunk handle 作为标识
-- **完整性保护**：为每个 chunk 维护独立的校验和信息
+- **File representation**: Each chunk is stored as an independent Linux file.
+- **Naming convention**: Use the globally unique chunk handle as the identifier.
+- **Integrity protection**: Maintain independent checksum information for each chunk.
 
-**设计决策分析**：
+**Analysis of design decisions**:
 
-1. **chunk 作为普通 Linux 文件存储**
+1. **Store chunks as ordinary Linux files**
 
-   - **原因**：复用成熟的文件系统功能（缓存、预读、写缓冲等）
-   - **好处**：减少开发工作量，提高稳定性
-   - **代价**：文件系统开销，但相对于简化的好处可以接受
+   - **Rationale**: Reuse mature file system functionality (caching, read-ahead, write buffering, and related features).
+   - **Benefits**: Reduce development effort and improve stability.
+   - **Cost**: File system overhead, which is acceptable given the benefits of a simpler design.
 
-2. **使用 chunk handle 作为文件名**
+2. **Use the chunk handle as the file name**
 
-   - **原因**：全局唯一标识，简化文件管理
-   - **格式**：64 位整数，Master 分配，单调递增
-   - **优势**：避免文件名冲突，支持快速查找
+   - **Rationale**: Globally unique identifiers simplify file management.
+   - **Format**: A 64-bit integer allocated by the Master, increasing monotonically.
+   - **Advantage**: Avoid file name collisions and enable fast lookups.
 
-3. **数据完整性保护**
-   - **机制**：每 64KB 计算一个校验和
-   - **存储**：校验和单独存储，避免影响数据读取性能
-   - **检测**：读取时验证，写入时更新
+3. **Data integrity protection**
+   - **Mechanism**: Compute a checksum for every 64KB of data.
+   - **Storage**: Store checksums separately to avoid affecting data read performance.
+   - **Detection**: Verify checksums during reads and update them during writes.
 
-##### 4.2.2.4 副本管理策略
+##### 4.2.2.4 Replica Management Strategies
 
-**三副本策略的设计考量**：
+**Design considerations for the three-replica strategy**:
 
-| 方面           | 设计选择      | 原因                       | 效果                         |
+| Aspect | Design Choice | Rationale | Effect |
 | -------------- | ------------- | -------------------------- | ---------------------------- |
-| **副本数量**   | 默认 3 个     | 平衡可靠性和存储成本       | 容忍 2 个副本同时故障        |
-| **分布策略**   | 跨机架分布    | 容忍机架级故障             | 提高可用性，但增加网络开销   |
-| **一致性模型** | 主副本模式    | 简化并发控制               | 写操作有序，读操作可能不一致 |
-| **故障检测**   | 校验和 + 心跳 | 及时发现数据损坏和节点故障 | 快速触发恢复机制             |
+| **Replica count** | 3 by default | Balance reliability and storage cost | Tolerates simultaneous failure of 2 replicas |
+| **Distribution strategy** | Cross-rack distribution | Tolerate rack-level failures | Improves availability but increases network overhead |
+| **Consistency model** | Primary replica model | Simplify concurrency control | Writes are ordered, while reads may be inconsistent |
+| **Failure detection** | Checksums + heartbeats | Detect data corruption and node failures promptly | Rapidly triggers recovery mechanisms |
 
 #### 4.2.3 GFS Client
 
-**设计特点**：
+**Design characteristics**:
 
-- **库形式**：以库的形式链接到应用程序，避免用户态-内核态切换开销
-- **元数据缓存**：只缓存元数据，不缓存文件数据，避免一致性问题
-- **POSIX 子集**：实现 POSIX 接口的子集，专注核心功能
+- **Library form**: Linked into applications as a library to avoid the overhead of user-mode to kernel-mode transitions.
+- **Metadata caching**: Cache only metadata, not file data, to avoid consistency problems.
+- **POSIX subset**: Implement a subset of POSIX interfaces, focusing on core functionality.
 
-**文件系统接口**：
+**File system interfaces**:
 
-| 操作类型     | 支持的接口               | 功能说明       | 设计考量                 |
+| Operation Type | Supported Interfaces | Functional Description | Design Considerations |
 | ------------ | ------------------------ | -------------- | ------------------------ |
-| **文件操作** | `open`, `close`          | 打开/关闭文件  | 简化的文件句柄管理       |
-| **数据读取** | `read`                   | 顺序/随机读取  | 支持大文件高效读取       |
-| **数据写入** | `write`, `append`        | 写入和追加数据 | 优化追加操作性能         |
-| **不支持**   | 随机写、硬链接、符号链接 | -              | 简化设计，专注大文件场景 |
+| **File operations** | `open`, `close` | Open/close files | Simplified file handle management |
+| **Data reading** | `read` | Sequential/random reads | Support efficient reading of large files |
+| **Data writing** | `write`, `append` | Write and append data | Optimize append operation performance |
+| **Unsupported** | Random writes, hard links, symbolic links | - | Simplify design and focus on large-file scenarios |
 
-**核心功能**：
+**Core functionality**:
 
-- **元数据缓存管理**：LRU 替换策略，TTL 过期机制
-- **通信优化**：连接池管理，错误重试，负载均衡
-- **操作流程**：数据流与控制流分离，并行访问多个 ChunkServer
+- **Metadata cache management**: LRU replacement strategy, TTL expiration mechanism.
+- **Communication optimization**: Connection pool management, error retries, and load balancing.
+- **Operation workflow**: Separate data flow from control flow and access multiple ChunkServers in parallel.
 
 ### 4.3 关键设计决策
 
