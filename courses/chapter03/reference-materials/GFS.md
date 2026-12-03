@@ -1026,97 +1026,97 @@ Data corruption is a common problem in large-scale distributed systems:
 2. **Periodic consistency checks**: Compare checksums, version numbers, and file sizes.
 3. **Inconsistency handling**: Recopy data from an authoritative replica or update stale replicas.
 
-### 6.4 应用程序编程模式
+### 6.4 Application Programming Patterns
 
-#### 6.4.1 推荐的编程模式
+#### 6.4.1 Recommended Programming Patterns
 
-**核心设计原则**：
+**Core design principles**:
 
-1. **仅追加模式（Append-Only Pattern）**
+1. **Append-Only Pattern**
 
-   - 避免随机写入和覆盖操作
-   - 所有数据通过追加操作写入
-   - 通过检查点机制处理数据更新
+   - Avoid random writes and overwrite operations.
+   - Write all data through append operations.
+   - Handle data updates through a checkpoint mechanism.
 
-2. **自验证记录格式**
+2. **Self-validating record format**
 
-   - 记录包含校验和、长度、时间戳等元信息
-   - 支持边界检测和完整性验证
-   - 有效处理重复记录
+   - Records contain metadata such as checksums, lengths, and timestamps.
+   - Support boundary detection and integrity verification.
+   - Handle duplicate records effectively.
 
-3. **幂等操作设计**
-   - 重复执行相同操作不会改变结果
-   - 使用唯一标识符避免重复处理
+3. **Idempotent operation design**
+   - Repeated execution of the same operation does not change the result.
+   - Use unique identifiers to avoid duplicate processing.
 
-#### 6.4.2 应用适配策略
+#### 6.4.2 Application Adaptation Strategies
 
-**不同应用场景的适配**：
+**Adaptation to different application scenarios**:
 
-| 应用类型     | 一致性需求 | 适配策略          |
+| Application Type | Consistency Requirements | Adaptation Strategy |
 | ------------ | ---------- | ----------------- |
-| **日志聚合** | 低         | 直接使用追加操作  |
-| **数据仓库** | 中         | 检查点 + 增量更新 |
-| **搜索索引** | 高         | 多版本 + 原子切换 |
-| **实时分析** | 中         | 容忍短期不一致    |
+| **Log aggregation** | Low | Use append operations directly |
+| **Data warehouse** | Moderate | Checkpoints + incremental updates |
+| **Search indexing** | High | Multiple versions + atomic switching |
+| **Real-time analytics** | Moderate | Tolerate short-term inconsistencies |
 
-#### 6.4.3 错误处理基本策略
+#### 6.4.3 Fundamental Error Handling Strategies
 
-**错误分类与处理**：
+**Error classification and handling**:
 
-1. **瞬时错误**：网络超时、临时服务不可用
+1. **Transient errors**: Network timeouts and temporary service unavailability.
 
-   - 处理策略：指数退避重试、熔断机制
+   - Handling strategy: Retries with exponential backoff and circuit breaker mechanisms.
 
-2. **数据错误**：校验和不匹配、数据损坏
+2. **Data errors**: Checksum mismatches and data corruption.
 
-   - 处理策略：从其他副本读取、跳过损坏记录
+   - Handling strategy: Read from other replicas and skip corrupted records.
 
-3. **一致性错误**：重复记录、顺序错误
-   - 处理策略：应用层去重、时间戳排序
+3. **Consistency errors**: Duplicate records and ordering errors.
+   - Handling strategy: Application-level deduplication and timestamp-based sorting.
 
-### 6.5 GFS 核心设计权衡分析
+### 6.5 Analysis of Core GFS Design Trade-offs
 
-#### 6.5.1 一致性 vs 性能权衡
+#### 6.5.1 Consistency vs. Performance Trade-off
 
-**设计选择：宽松一致性模型**：
+**Design choice: Relaxed consistency model**:
 
-**权衡考量**：
+**Trade-off considerations**:
 
-- **性能优势**：避免复杂的分布式锁机制，提高并发写入性能
-- **一致性代价**：应用需要处理重复记录和不确定的记录顺序
-- **适用场景**：大规模数据处理通常能容忍这种不一致性
+- **Performance advantage**: Avoid complex distributed locking mechanisms and improve concurrent write performance.
+- **Consistency cost**: Applications must handle duplicate records and nondeterministic record ordering.
+- **Suitable scenarios**: Large-scale data processing can generally tolerate this degree of inconsistency.
 
-**设计哲学**：
+**Design philosophy**:
 
-> "为了获得高性能和简单性，我们选择了宽松的一致性模型，将一致性保证的责任部分转移给应用程序。"
+> "To achieve high performance and simplicity, we chose a relaxed consistency model, transferring part of the responsibility for consistency guarantees to applications."
 
-#### 6.5.2 简单性 vs 功能性权衡
+#### 6.5.2 Simplicity vs. Functionality Trade-off
 
-**设计选择：单 Master 架构**：
+**Design choice: Single-Master architecture**:
 
-**权衡考量**：
+**Trade-off considerations**:
 
-- **简单性优势**：集中式元数据管理，简化设计和实现
-- **功能性限制**：Master 成为潜在的性能瓶颈和单点故障
-- **缓解策略**：客户端缓存、影子 Master、快速恢复机制
+- **Simplicity advantage**: Centralized metadata management simplifies design and implementation.
+- **Functional limitations**: The Master becomes a potential performance bottleneck and single point of failure.
+- **Mitigation strategies**: Client-side caching, Shadow Masters, and rapid recovery mechanisms.
 
-**设计哲学**：
+**Design philosophy**:
 
-> "我们选择简单性而非完美的可扩展性，因为简单的系统更容易实现、调试和维护。"
+> "We chose simplicity over perfect scalability because simpler systems are easier to implement, debug, and maintain."
 
-#### 6.5.3 可靠性 vs 成本权衡
+#### 6.5.3 Reliability vs. Cost Trade-off
 
-**设计选择：三副本策略**：
+**Design choice: Three-replica strategy**:
 
-**权衡考量**：
+**Trade-off considerations**:
 
-- **可靠性保证**：能够容忍两个副本同时失效
-- **存储成本**：3 倍的存储开销
-- **网络成本**：写入时需要传输到三个位置
+- **Reliability guarantee**: Tolerates the simultaneous failure of two replicas.
+- **Storage cost**: 3-fold storage overhead.
+- **Network cost**: Writes require data transmission to three locations.
 
-**设计哲学**：
+**Design philosophy**:
 
-> "在 Google 的应用场景中，数据的可靠性比存储成本更重要，三副本提供了合适的可靠性保证。"
+> "In Google's application scenarios, data reliability is more important than storage cost, and three replicas provide an appropriate reliability guarantee."
 
 ---
 
