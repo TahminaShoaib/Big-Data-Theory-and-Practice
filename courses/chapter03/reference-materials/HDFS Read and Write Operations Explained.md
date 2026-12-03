@@ -301,150 +301,150 @@ public class BlockInfo {
 
 ---
 
-## 2. HDFS 读取流程详解
+## 2. Detailed HDFS Reading Workflow
 
-> **本章导读**
+> **Chapter overview**
 >
-> 本章将深入剖析 HDFS 的读取机制，这是理解 HDFS 工作原理的关键环节。读取流程体现了分布式系统的核心挑战：如何在复杂的网络环境中高效、可靠地获取数据。
+> This chapter examines the HDFS reading mechanism in depth, a key aspect of understanding how HDFS operates. The read workflow illustrates a fundamental challenge of distributed systems: how to retrieve data efficiently and reliably in complex network environments.
 >
-> **学习价值**：
+> **Learning value**:
 >
-> - **性能优化基础**：理解读取流程有助于优化应用程序的数据访问模式
-> - **故障排查能力**：掌握读取机制能快速定位和解决读取性能问题
-> - **设计思维培养**：学习如何在分布式环境下实现高效的数据访问
+> - **Foundation for performance optimization**: Understanding the read workflow helps optimize application data access patterns.
+> - **Troubleshooting capability**: Mastering the reading mechanism enables rapid identification and resolution of read performance problems.
+> - **Development of design thinking**: Learn how to achieve efficient data access in distributed environments.
 >
-> **学习建议**：
+> **Study recommendations**:
 >
-> 1. **跟随流程图学习**：结合时序图理解每个步骤的作用
-> 2. **关注异常处理**：重点理解系统如何处理各种故障情况
-> 3. **思考优化策略**：每个环节都存在优化空间，思考可能的改进方案
+> 1. **Follow the workflow diagram**: Use the sequence diagram to understand the purpose of each step.
+> 2. **Focus on exception handling**: Understand how the system handles various failure scenarios.
+> 3. **Consider optimization strategies**: Every stage offers opportunities for optimization; consider possible improvements.
 >
-> **实践任务**：尝试用 Java 编写一个简单的 HDFS 文件读取程序，观察控制台输出的日志信息，验证本章学到的理论知识。
+> **Practical task**: Try writing a simple HDFS file-reading program in Java, observe the log messages displayed in the console, and verify the theoretical knowledge acquired in this chapter.
 
-### 2.1 读取流程概览
+### 2.1 Read Workflow Overview
 
-> **概念导入**
+> **Concept introduction**
 >
-> 在开始学习具体的读取流程之前，让我们先思考一个问题：**在分布式环境中读取文件与在本地文件系统中读取文件有什么本质区别？**
+> Before studying the specific read workflow, consider the following question: **What are the fundamental differences between reading a file in a distributed environment and reading a file in a local file system?**
 >
-> **关键差异**：
+> **Key differences**:
 >
-> - **网络通信**：分布式读取需要跨网络获取数据，引入了网络延迟和不确定性
-> - **数据位置选择**：需要选择最优的数据副本，这涉及到复杂的策略
-> - **容错处理**：必须处理节点故障、网络故障等各种异常情况
-> - **一致性保证**：需要确保读取到的数据是正确的、完整的
+> - **Network communication**: Distributed reads require retrieving data over a network, introducing network latency and uncertainty.
+> - **Data location selection**: The optimal data replica must be selected, involving complex strategies.
+> - **Fault-tolerant handling**: Various exceptions, including node and network failures, must be handled.
+> - **Consistency guarantees**: The retrieved data must be correct and complete.
 >
-> **学习重点**：重点关注 HDFS 如何解决这些挑战，以及这些解决方案背后的设计思想。
+> **Learning priorities**: Focus on how HDFS addresses these challenges and the design ideas underlying these solutions.
 
-HDFS 的读取流程是一个多阶段、分布式的协作过程，涉及客户端、NameNode 和 DataNode 之间的精密配合。
+The HDFS read workflow is a multi-stage, distributed collaboration process involving precise coordination among the client, NameNode, and DataNode.
 
-**图 2-1 HDFS 读取流程时序图**：
+**Figure 2-1 HDFS Read Workflow Sequence Diagram**:
 
 ```text
 Client                    NameNode                    DataNode
   │                         │                           │
   │───── getFileInfo() ────►│                           │
-  │◄──────── 文件元数据 ──────│                           │
+  │◄───── File metadata ─────│                           │
   │                         │                           │
   │── getBlockLocations() ─►│                           │
-  │◄──────── 块位置信息 ─ ────│                           │
+  │◄──── Block locations ────│                           │
   │                         │                           │
   │───── readBlock() ──────────────────────────────────►│
-  │◄─────────────────────────────── 块数据 ──────────────│
+  │◄───────────────────────────── Block data ───────────│
   │                         │                           │
   │───── readBlock() ──────────────────────────────────►│
-  │◄─────────────────────────────── 块数据 ──────────────│
+  │◄───────────────────────────── Block data ───────────│
   │                         │                           │
 ```
 
-### 2.2 读取流程详细步骤
+### 2.2 Detailed Read Workflow Steps
 
-#### 2.2.1 文件元数据获取阶段
+#### 2.2.1 File Metadata Retrieval Stage
 
-**步骤 1：客户端初始化文件系统操作**：
+**Step 1: Client initialization of file system operations**:
 
 ```java
-// 客户端代码示例
-// 版本兼容性说明：
-// - Hadoop 1.x: 基础 FileSystem API
-// - Hadoop 2.x: 增加了 HA 支持，Configuration 可以自动发现 NameNode
-// - Hadoop 3.x: 支持多 NameNode 服务，增强了客户端容错能力
+// Client code example
+// Version compatibility notes:
+// - Hadoop 1.x: Basic FileSystem API
+// - Hadoop 2.x: Added HA support; Configuration can automatically discover the NameNode
+// - Hadoop 3.x: Supports multiple NameNode services, enhancing client fault tolerance
 
 Configuration conf = new Configuration();
-// Hadoop 2.x+ 支持 HA 配置
+// Hadoop 2.x+ supports HA configuration
 // conf.set("dfs.nameservices", "mycluster");
 // conf.set("dfs.ha.namenodes.mycluster", "nn1,nn2");
 
-FileSystem fs = FileSystem.get(conf);  // 自动选择可用的 NameNode (Hadoop 2.x+)
+FileSystem fs = FileSystem.get(conf);  // Automatically select an available NameNode (Hadoop 2.x+)
 Path filePath = new Path("/user/data/largefile.txt");
 
-// Hadoop 3.x+ 支持更多的打开选项
+// Hadoop 3.x+ supports additional file-open options
 // EnumSet<ReadOption> readOptions = EnumSet.of(ReadOption.SKIP_CHECKSUMS);
 // FSDataInputStream in = fs.open(filePath, readOptions);
 FSDataInputStream in = fs.open(filePath);
 ```
 
-**步骤 2：NameNode 元数据查询**：
+**Step 2: NameNode metadata query**:
 
-客户端通过 RPC 调用向 NameNode 发送文件信息查询请求：
+The client sends a file information query request to the NameNode through an RPC call:
 
 ```java
-// ClientProtocol 接口定义
-// 版本兼容性说明：
-// - Hadoop 1.x: 基础接口，支持基本的文件操作
-// - Hadoop 2.x: 增加了 HA 支持，添加了 failover 相关方法
-// - Hadoop 3.x: 增强了安全性，支持更多的文件属性查询
+// ClientProtocol interface definition
+// Version compatibility notes:
+// - Hadoop 1.x: Basic interface supporting fundamental file operations
+// - Hadoop 2.x: Added HA support and failover-related methods
+// - Hadoop 3.x: Enhanced security and support for additional file attribute queries
 public interface ClientProtocol {
     /**
-     * 获取文件状态信息
+     * Retrieve file status information
      * @since Hadoop 0.20
      */
     FileStatus getFileInfo(String src) throws IOException;
 
     /**
-     * 获取文件块位置信息
+     * Retrieve file block location information
      * @since Hadoop 0.20
-     * @param src 文件路径
-     * @param offset 起始偏移量
-     * @param length 读取长度
-     * @return 块位置列表
+     * @param src File path
+     * @param offset Starting offset
+     * @param length Length to read
+     * @return List of block locations
      *
-     * 版本差异：
-     * - Hadoop 2.x+: 支持缓存块位置信息
-     * - Hadoop 3.x+: 增加了 EC (Erasure Coding) 块的支持
+     * Version differences:
+     * - Hadoop 2.x+: Supports caching block location information
+     * - Hadoop 3.x+: Added support for EC (Erasure Coding) blocks
      */
     LocatedBlocks getBlockLocations(String src, long offset, long length);
 }
 ```
 
-**NameNode 处理流程**：
+**NameNode processing workflow**:
 
-1. **权限验证**：检查客户端对目标文件的读取权限
-2. **命名空间查找**：在内存中的目录树结构中定位文件
-3. **元数据组装**：收集文件大小、创建时间、权限等属性信息
-4. **块位置计算**：根据文件偏移量和长度确定涉及的块列表
+1. **Permission verification**: Check the client's read permission for the target file.
+2. **Namespace lookup**: Locate the file in the in-memory directory tree.
+3. **Metadata assembly**: Collect attribute information such as file size, creation time, and permissions.
+4. **Block location calculation**: Determine the relevant list of blocks based on the file offset and length.
 
-**步骤 3：块位置信息返回**：
+**Step 3: Return of block location information**:
 
-NameNode 返回 `LocatedBlocks` 对象，包含以下关键信息：
+The NameNode returns a `LocatedBlocks` object containing the following key information:
 
-**表 2-1 LocatedBlocks 数据结构**：
+**Table 2-1 LocatedBlocks Data Structure**:
 
-| **字段**            | **类型**            | **描述**         |
+| **Field** | **Type** | **Description** |
 | ------------------- | ------------------- | ---------------- |
-| fileLength          | long                | 文件总长度       |
-| isUnderConstruction | boolean             | 文件是否正在写入 |
-| locatedBlocks       | List\<LocatedBlock> | 块位置列表       |
+| fileLength | long | Total file length |
+| isUnderConstruction | boolean | Whether the file is being written |
+| locatedBlocks | List\<LocatedBlock> | List of block locations |
 
-**LocatedBlock 详细信息**：
+**LocatedBlock details**:
 
 ```java
 public class LocatedBlock {
-    private ExtendedBlock block;        // 块标识信息
-    private long offset;                // 块在文件中的偏移量
-    private DatanodeInfo[] locations;   // 存储该块的 DataNode 列表
-    private boolean isCorrupt;          // 块是否损坏
-    private Token<BlockTokenIdentifier> blockToken; // 访问令牌
+    private ExtendedBlock block;        // Block identification information
+    private long offset;                // Block offset within the file
+    private DatanodeInfo[] locations;   // List of DataNodes storing the block
+    private boolean isCorrupt;          // Whether the block is corrupt
+    private Token<BlockTokenIdentifier> blockToken; // Access token
 }
 ```
 
