@@ -214,31 +214,31 @@ _Figure 1-1. Overview of Kafka ecosystem components._
 
 A comprehensive understanding of the Kafka ecosystem reveals that Kafka has evolved into a fully featured real-time data processing platform. The fundamental basis of this powerful ecosystem is its distributed messaging architecture. Understanding Kafka's core concepts and design philosophy is essential to mastering the essence of Kafka technology.
 
-### 1.3 Kafka 核心概念与架构
+### 1.3 Kafka Core Concepts and Architecture
 
-在深入学习 Kafka 架构之前，我们需要先理解 Kafka 的核心概念体系。这些概念不仅是理解 Kafka 工作原理的基础，也是进行 Kafka 应用开发和运维的关键。
+Before studying Kafka's architecture in depth, we must first understand its fundamental concepts. These concepts are not only the foundation for understanding how Kafka works but also essential for developing and operating Kafka applications.
 
-#### 1.3.1 基本概念体系
+#### 1.3.1 Fundamental Concepts
 
-**Topic（主题）**：Topic 是消息的逻辑分类，类似于数据库中的表。每个 Topic 都有一个唯一的名称，Producer 将消息发送到特定的 Topic，Consumer 从特定的 Topic 消费消息。
+**Topic**: A Topic is a logical classification of messages, analogous to a table in a database. Each Topic has a unique name. Producers send messages to specific Topics, and Consumers consume messages from specific Topics.
 
-**Partition（分区）**：每个 Topic 可以被分为多个 Partition，Partition 是 Kafka 实现水平扩展和并行处理的基础。每个 Partition 是一个**有序的**、**不可变的**消息序列。
+**Partition**: Each Topic can be divided into multiple Partitions, which form the basis of Kafka's horizontal scalability and parallel processing. Each Partition is an **ordered**, **immutable** sequence of messages.
 
-**Broker（代理）**：Broker 是 Kafka 集群中的单个服务器节点，负责消息的**存储**和**传递**。一个 Kafka 集群通常包含多个 Broker。
+**Broker**: A Broker is an individual server node in a Kafka cluster, responsible for message **storage** and **delivery**. A Kafka cluster typically contains multiple Brokers.
 
-**Producer（生产者）**：Producer 是向 Kafka Topic 发送消息的客户端应用程序。Producer 负责决定将消息发送到哪个 Partition。
+**Producer**: A Producer is a client application that sends messages to a Kafka Topic. The Producer is responsible for determining which Partition receives a message.
 
-**Consumer（消费者）**：Consumer 是从 Kafka Topic 读取消息的客户端应用程序。Consumer 可以组成 Consumer Group 来实现并行消费。
+**Consumer**: A Consumer is a client application that reads messages from a Kafka Topic. Consumers can form a Consumer Group to achieve parallel consumption.
 
-**Consumer Group（消费者组）**：多个 Consumer 可以组成一个 Consumer Group，共同消费一个 Topic 的消息。Group 内的每个 Consumer 消费不同的 Partition，实现负载均衡。
+**Consumer Group**: Multiple Consumers can form a Consumer Group to jointly consume messages from a Topic. Each Consumer within the Group consumes different Partitions, achieving load balancing.
 
-**Offset（偏移量）**：Offset 是消息在 Partition 中的唯一标识，表示消息的位置。Consumer 通过维护 Offset 来跟踪消费进度。
+**Offset**: An Offset uniquely identifies a message within a Partition and indicates its position. Consumers track their consumption progress by maintaining Offsets.
 
-**Replication（副本）**：每个 Partition 可以有多个副本，分布在不同的 Broker 上。副本分为 **Leader** 和 **Follower**，Leader 负责处理读写请求，Follower 从 Leader 同步数据。
+**Replication**: Each Partition can have multiple replicas distributed across different Brokers. Replicas are classified as **Leaders** and **Followers**. The Leader handles read and write requests, while Followers synchronize data from the Leader.
 
-#### 1.3.2 Kafka 架构概述
+#### 1.3.2 Overview of Kafka Architecture
 
-Kafka 的架构设计体现了分布式系统的经典原则，主要包括以下几个核心组件：
+Kafka's architectural design embodies classical distributed systems principles and primarily consists of the following core components:
 
 ```text
 ┌─────────────────┐     ┌─────────────────┐    ┌─────────────────┐
@@ -295,57 +295,57 @@ Kafka 的架构设计体现了分布式系统的经典原则，主要包括以�
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
-_图 1-2 Kafka 集群架构示意图。_
+_Figure 1-2. Schematic diagram of Kafka cluster architecture._
 
-在这个架构中：
+In this architecture:
 
-- **生产者 (Producer)**：负责将消息发送到 Kafka 集群。如图所示，Producer A/B/C 可以向不同的 Topic 发送消息。
-- **Broker 集群**：由 Broker 1/2/3 组成，共同承担数据存储和流量转发。每个 Broker 既是 Leader 也是 Follower，实现负载均衡。
-- **Topic 与 Partition**：Topic A 和 B 均被切分为 Partition 0 和 1，分布在不同的 Broker 上以实现水平扩展。
-- **副本机制 (Replication)**：每个 Partition 都有 Leader 和 Follower 副本（如 Broker 3 上的 Follower），确保单机故障时不丢失数据。
-- **消费者组 (Consumer Group)**：Consumer Group X/Y/Z 订阅 Topic，组内的消费者实例并行消费不同的 Partition，实现高吞吐消费。
+- **Producer**: Responsible for sending messages to the Kafka cluster. As shown in the diagram, Producers A/B/C can send messages to different Topics.
+- **Broker cluster**: Consists of Brokers 1/2/3, which jointly undertake data storage and traffic forwarding. Each Broker can act as both a Leader and a Follower, achieving load balancing.
+- **Topics and Partitions**: Topics A and B are both divided into Partitions 0 and 1, distributed across different Brokers to achieve horizontal scalability.
+- **Replication**: Each Partition has Leader and Follower replicas (such as the Followers on Broker 3), ensuring that data is not lost in the event of a single-server failure.
+- **Consumer Group**: Consumer Groups X/Y/Z subscribe to Topics. Consumer instances within each group consume different Partitions in parallel, achieving high-throughput consumption.
 
-#### 1.3.3 消息传递语义
+#### 1.3.3 Message Delivery Semantics
 
-Kafka 支持三种消息传递语义。理解这些语义对于构建可靠的分布式系统至关重要：
+Kafka supports three message delivery semantics. Understanding these semantics is crucial for building reliable distributed systems:
 
-1. **至少一次 (At Least Once)**
+1. **At Least Once**
 
-   - **含义**: 消息**绝不会丢失**，但**可能重复**。
-   - **场景**: 只要处理成功即可，允许少量重复数据（如日志收集、页面点击流）。
-   - **实现**: Producer 开启重试（`retries > 0`），Consumer 在处理完消息后手动提交 Offset。这是 Kafka 的**默认**且最常用的配置。
+   - **Meaning**: Messages are **never lost**, but **may be duplicated**.
+   - **Scenarios**: Successful processing is required, but a small amount of duplicate data is acceptable (e.g., log collection and page clickstreams).
+   - **Implementation**: The Producer enables retries (`retries > 0`), and the Consumer manually commits the Offset after processing the message. This is Kafka's **default** and most commonly used configuration.
 
-2. **至多一次 (At Most Once)**
+2. **At Most Once**
 
-   - **含义**: 消息**可能丢失**，但**绝不重复**。
-   - **场景**: 对数据丢失不敏感，但追求极高吞吐量的场景（如实时监控指标采样）。
-   - **实现**: Producer 不重试（`retries = 0`），Consumer 获取消息后立即自动提交 Offset（`enable.auto.commit = true`）。
+   - **Meaning**: Messages **may be lost**, but **are never duplicated**.
+   - **Scenarios**: Applications that are insensitive to data loss but require extremely high throughput (e.g., sampling real-time monitoring metrics).
+   - **Implementation**: The Producer does not retry (`retries = 0`), and the Consumer automatically commits the Offset immediately after receiving messages (`enable.auto.commit = true`).
 
-3. **精确一次 (Exactly Once)**
-   - **含义**: 消息**既不丢失也不重复**，就像只发送了一次一样。
-   - **场景**: 对数据一致性要求极高的场景（如金融交易、订单计费）。
-   - **实现**: 依赖 Kafka 的 **幂等性 (Idempotence)** 和 **事务 (Transaction)** 机制。
-     - _幂等性_: 通过 `enable.idempotence=true` 开启。Producer 被分配一个 PID，每条消息带有序列号。Broker 会自动去重。
-     - _事务_: 解决跨 Partition 写入的原子性（如 `Consume-Transform-Produce` 模式）。通过 `isolation.level=read_committed` 确保消费者只读取已提交事务的消息。
+3. **Exactly Once**
+   - **Meaning**: Messages are **neither lost nor duplicated**, as though each message were sent only once.
+   - **Scenarios**: Applications with extremely stringent data consistency requirements (e.g., financial transactions and order billing).
+   - **Implementation**: Relies on Kafka's **Idempotence** and **Transaction** mechanisms.
+     - _Idempotence_: Enabled through `enable.idempotence=true`. The Producer is assigned a PID, and each message carries a sequence number. The Broker automatically deduplicates messages.
+     - _Transactions_: Address the atomicity of writes across Partitions (e.g., the `Consume-Transform-Produce` pattern). The `isolation.level=read_committed` configuration ensures that Consumers read only messages belonging to committed transactions.
 
-> **注意：Kafka 与传统 MQ 的 "Exactly-Once" 区别**
+> **Note: Differences between Kafka and traditional MQ in "Exactly-Once"**
 >
-> - **传统 MQ (如 RabbitMQ)**: 这里的 Exactly-Once 通常指 **"端到端"** 的业务处理。即 Broker 保证消息不丢，且消费端结合业务逻辑（如数据库去重）实现最终的业务幂等。
+> - **Traditional MQ (e.g., RabbitMQ)**: Exactly-Once here generally refers to **"end-to-end"** business processing. That is, the Broker ensures that messages are not lost, while the consumer combines business logic (such as database deduplication) with message consumption to achieve eventual business-level idempotence.
 >
-> - **Kafka**: 这里的 Exactly-Once 是一个 **"流处理语义"**。它保证的是从**读取** Kafka 消息，经过**处理**，再**写入** Kafka（另一个 Topic）的整个链路中，每条消息只被精确处理一次。
->   - _为什么写入 Kafka?_ 这是流处理（Stream Processing）的典型模式。例如：从 `raw-logs` Topic 读取原始日志，清洗后写入 `clean-logs` Topic 供下游使用。
->   - _外部系统_: 它**不直接**保证写入外部数据库的 Exactly-Once，写入外部系统仍需配合幂等设计。
+> - **Kafka**: Exactly-Once here is a **"stream processing semantic"**. It ensures that each message is processed exactly once throughout the entire pipeline, from **reading** Kafka messages through **processing** them to **writing** them back to Kafka (another Topic).
+>   - _Why write back to Kafka?_ This is a typical Stream Processing pattern. For example, raw logs are read from the `raw-logs` Topic, cleaned, and written to the `clean-logs` Topic for downstream use.
+>   - _External systems_: Kafka **does not directly** guarantee Exactly-Once when writing to external databases. Writes to external systems still require an idempotent design.
 
-#### 1.3.4 数据持久化与存储
+#### 1.3.4 Data Persistence and Storage
 
-Kafka 的存储设计是其高性能的关键因素：
+Kafka's storage design is a key factor in its high performance:
 
-1. **顺序写入**：Kafka 始终将消息追加到 Partition 的末尾，利用顺序磁盘 I/O 的高性能特性。
-2. **分段存储**：每个 Partition 在物理上被分为多个 Segment 文件，每个 Segment 文件达到一定大小后会创建新的 Segment。
-3. **索引机制**：Kafka 为每个 Segment 维护偏移量索引和时间戳索引，支持快速消息查找。
-4. **日志压缩**：Kafka 支持日志压缩功能，对于 key-value 类型的消息，只保留每个 key 的最新值，节省存储空间。
+1. **Sequential writes**: Kafka always appends messages to the end of a Partition, exploiting the high performance of sequential disk I/O.
+2. **Segmented storage**: Each Partition is physically divided into multiple Segment files. A new Segment is created when an existing Segment file reaches a specified size.
+3. **Indexing mechanism**: Kafka maintains an offset index and a timestamp index for each Segment, supporting rapid message lookup.
+4. **Log compaction**: Kafka supports log compaction. For key-value messages, only the latest value for each key is retained, saving storage space.
 
-通过对 Kafka 核心概念的全面了解，我们可以看到 Kafka 的设计哲学：简单而强大。其核心概念虽然不多，但通过巧妙的组合和设计，实现了极高的性能、可靠性和扩展性。在后续章节中，我们将深入探讨这些概念的具体实现机制和技术细节。
+A comprehensive understanding of Kafka's core concepts reveals its design philosophy: simple yet powerful. Although the number of core concepts is relatively small, their ingenious combination and design achieve exceptionally high performance, reliability, and scalability. In subsequent chapters, we will examine the specific implementation mechanisms and technical details of these concepts in depth.
 
 ### 1.4 本章小结
 
