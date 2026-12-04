@@ -347,18 +347,18 @@ Kafka's storage design is a key factor in its high performance:
 
 A comprehensive understanding of Kafka's core concepts reveals its design philosophy: simple yet powerful. Although the number of core concepts is relatively small, their ingenious combination and design achieve exceptionally high performance, reliability, and scalability. In subsequent chapters, we will examine the specific implementation mechanisms and technical details of these concepts in depth.
 
-### 1.4 本章小结
+### 1.4 Chapter Summary
 
-本章全面介绍了 Apache Kafka 的概览和核心概念，包括：
+This chapter provides a comprehensive introduction to Apache Kafka and its core concepts, including:
 
-1. **技术背景与需求分析**：大数据场景下对消息队列系统的特殊需求，传统消息队列的局限性，以及 Kafka 诞生的技术背景。
-2. **发展历程与技术演进**：从 LinkedIn 内部项目到 Apache 顶级项目的发展历程，关键版本特性演进，以及 Kafka 在大数据生态中的技术定位。
-3. **设计目标与核心优势**：高吞吐量、低延迟、持久化存储、水平扩展等核心设计目标，以及与传统消息队列的技术对比分析。
-4. **核心概念体系**：Topic、Partition、Broker、Producer、Consumer、Consumer Group、Offset 等核心组件的定义、作用和相互关系。
-5. **消息模型与存储机制**：发布-订阅模型、消息顺序性保证、日志结构存储、分区复制、消息传递语义等核心机制的设计原理。
-6. **生态系统架构**：Kafka Connect、Kafka Streams 等生态组件的功能定位和协作关系。
+1. **Technical background and requirements analysis**: The specific requirements for messaging systems in big data scenarios, the limitations of traditional message queues, and the technical background that led to the creation of Kafka.
+2. **Development history and technological evolution**: Kafka's evolution from an internal LinkedIn project to an Apache top-level project, the evolution of key version features, and Kafka's technological position within the big data ecosystem.
+3. **Design objectives and core advantages**: Core design objectives such as high throughput, low latency, persistent storage, and horizontal scalability, as well as a comparative technical analysis of Kafka and traditional message queues.
+4. **Fundamental concepts**: The definitions, roles, and interrelationships of core concepts such as Topic, Partition, Broker, Producer, Consumer, Consumer Group, and Offset.
+5. **Messaging models and storage mechanisms**: The design principles of core mechanisms such as the publish-subscribe model, message ordering guarantees, log-structured storage, partition replication, and message delivery semantics.
+6. **Ecosystem architecture**: The functional roles and collaborative relationships of ecosystem components such as Kafka Connect and Kafka Streams.
 
-理解 Kafka 的核心概念是深入学习其架构设计和实现机制的基础。这些概念虽然简单，但通过精心的组合和设计，共同构成了一个高性能、高可靠、可扩展的分布式消息系统。在后续章节中，我们将深入探讨这些概念的具体实现细节和技术原理。
+Understanding Kafka's core concepts is the foundation for studying its architectural design and implementation mechanisms in depth. Although these concepts are simple, their carefully designed combination forms a high-performance, highly reliable, and scalable distributed messaging system. In subsequent chapters, we will examine the specific implementation details and technical principles of these concepts in greater depth.
 
 ---
 
