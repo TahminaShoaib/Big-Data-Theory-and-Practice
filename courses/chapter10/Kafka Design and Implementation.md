@@ -87,86 +87,86 @@ Although Kafka and traditional JMS (Java Message Service)-compatible message que
 
 **Relationship in technological evolution**: Kafka is not an implementation of the JMS specification, but a messaging system redesigned for big data scenarios. Understanding this distinction helps in selecting appropriate technologies: JMS is suited to traditional enterprise application integration, whereas Kafka is better suited to large-scale real-time data processing.
 
-### 1.2 Kafka 简介
+### 1.2 Introduction to Kafka
 
-要深入理解 Kafka 的技术价值和设计理念，我们需要从其诞生背景和发展历程开始。本节将系统梳理 Kafka 的技术演进脉络，分析其核心设计目标，并通过与传统消息队列的详细对比，揭示 Kafka 在分布式消息处理领域带来的革命性变化。
+To understand Kafka's technical value and design philosophy in depth, we must begin with its origins and development history. This section systematically traces Kafka's technological evolution, analyzes its core design objectives, and reveals the revolutionary changes it has introduced to distributed message processing through a detailed comparison with traditional message queues.
 
-#### 1.2.1 Apache Kafka 的发展历程
+#### 1.2.1 History and Evolution of Apache Kafka
 
-Apache Kafka 最初由 LinkedIn 公司开发，于 2011 年开源，2012 年成为 Apache 孵化器项目，2014 年正式成为 Apache 顶级项目[1]。Kafka 的设计目标是解决传统消息队列在大规模实时数据处理方面的性能瓶颈和可靠性问题[2]。
+Apache Kafka was originally developed by LinkedIn, open-sourced in 2011, became an Apache incubator project in 2012, and officially became an Apache top-level project in 2014[1]. Kafka was designed to address the performance bottlenecks and reliability problems of traditional message queues in large-scale real-time data processing[2].
 
-**关键版本特性演进**：
+**Evolution of key version features**:
 
-| **版本**       | **发布时间** | **核心特性**                           | **技术突破**            |
-| -------------- | ------------ | -------------------------------------- | ----------------------- |
-| **Kafka 0.7**  | 2012.01      | 基础消息队列功能                       | 建立分布式消息系统基础  |
-| **Kafka 0.8**  | 2013.10      | 副本机制、生产者确认机制               | 提升数据可靠性          |
-| **Kafka 0.9**  | 2015.11      | 安全特性、新消费者 API                 | 企业级功能增强          |
-| **Kafka 0.10** | 2016.05      | Kafka Streams、Exactly-Once 语义       | 流处理能力引入          |
-| **Kafka 0.11** | 2017.06      | 事务支持、幂等生产者                   | 强一致性保障            |
-| **Kafka 1.0**  | 2017.11      | 生产环境稳定性优化                     | 正式生产版本            |
-| **Kafka 2.0**  | 2018.07      | 增量副本分配、更好的监控指标           | 运维便利性提升          |
-| **Kafka 2.5**  | 2020.04      | 增量协作重平衡、ZooKeeper 移除准备     | 架构简化                |
-| **Kafka 3.0**  | 2021.09      | KRaft 模式（无需 ZooKeeper）           | 架构革命性变革          |
-| **Kafka 3.4**  | 2023.02      | 分层存储、弹性伸缩                     | 成本优化和自动化        |
-| **Kafka 3.6**  | 2023.09      | KRaft 模式生产就绪、性能优化、监控增强 | 完全移除 ZooKeeper 依赖 |
+| **Version** | **Release date** | **Core features** | **Technological breakthrough** |
+| --- | --- | --- | --- |
+| **Kafka 0.7** | 2012.01 | Basic message queue functionality | Established the foundation of a distributed messaging system |
+| **Kafka 0.8** | 2013.10 | Replication mechanism, producer acknowledgments | Improved data reliability |
+| **Kafka 0.9** | 2015.11 | Security features, new consumer API | Enhanced enterprise-grade functionality |
+| **Kafka 0.10** | 2016.05 | Kafka Streams, Exactly-Once semantics | Introduced stream processing capabilities |
+| **Kafka 0.11** | 2017.06 | Transaction support, idempotent producers | Strong consistency guarantees |
+| **Kafka 1.0** | 2017.11 | Production environment stability optimization | Official production release |
+| **Kafka 2.0** | 2018.07 | Incremental replica assignment, improved monitoring metrics | Improved operational convenience |
+| **Kafka 2.5** | 2020.04 | Incremental cooperative rebalancing, preparation for ZooKeeper removal | Architectural simplification |
+| **Kafka 3.0** | 2021.09 | KRaft mode (without ZooKeeper) | Revolutionary architectural change |
+| **Kafka 3.4** | 2023.02 | Tiered storage, elastic scaling | Cost optimization and automation |
+| **Kafka 3.6** | 2023.09 | Production-ready KRaft mode, performance optimization, enhanced monitoring | Complete removal of ZooKeeper dependency |
 
-Apache Kafka 在十多年的发展历程中，经历了从简单消息队列到现代化流处理平台的深刻变革。在**架构演进方面**，Kafka 3.0 版本引入的 **KRaft** 模式标志着架构的重要里程碑，通过移除 ZooKeeper 依赖，实现了更简化的架构和更好的性能。Kafka 3.6 版本进一步优化了 KRaft 模式，使其达到生产就绪状态，提供了更好的监控和运维能力 [3]。
+Over more than a decade of development, Apache Kafka has undergone a profound transformation from a simple message queue to a modern stream processing platform. In terms of **architectural evolution**, the **KRaft** mode introduced in Kafka 3.0 marked an important architectural milestone, simplifying the architecture and improving performance by removing the ZooKeeper dependency. Kafka 3.6 further optimized KRaft mode, making it production-ready and providing improved monitoring and operational capabilities [3].
 
-在**消息可靠性方面**，Kafka 展现了从**至少一次**到**精确一次**的完整演进路径。从最初的简单消息传递，到 0.11 版本引入的事务支持和幂等生产者 [4]，再到后续版本的增量优化，Kafka 提供了完整的一致性保障机制。
+In terms of **message reliability**, Kafka demonstrates a complete evolutionary path from **at-least-once** to **exactly-once**. From initial simple message delivery to transaction support and idempotent producers introduced in version 0.11 [4], followed by incremental optimizations in subsequent versions, Kafka provides a comprehensive consistency guarantee mechanism.
 
-**流处理能力**的引入是 Kafka 发展的另一个重要维度。从 Kafka 0.10 版本引入的 **Kafka Streams** [5]，到后续版本的不断优化，Kafka 实现了真正意义上的流批一体化处理能力。与传统的流处理系统不同，Kafka Streams 采用基于表的流处理模型，能够以声明式的方式处理流数据。
+The introduction of **stream processing capabilities** represents another important dimension of Kafka's development. From the introduction of **Kafka Streams** in Kafka 0.10 [5] to continuous optimization in later versions, Kafka has achieved genuinely unified stream and batch processing capabilities. Unlike traditional stream processing systems, Kafka Streams adopts a table-based stream processing model that enables declarative processing of streaming data.
 
-**生态系统**的不断扩展体现了 Kafka 作为数据平台的全面性。从核心的消息队列功能，到 **Kafka Connect** 的数据集成框架 [6]，再到 **ksqlDB** 的流式 SQL 引擎，Kafka 提供了完整的数据处理解决方案。
+The continuous expansion of the **ecosystem** reflects Kafka's comprehensiveness as a data platform. From core message queue functionality to the **Kafka Connect** data integration framework [6] and the **ksqlDB** streaming SQL engine, Kafka provides a complete data processing solution.
 
-#### 1.2.2 Kafka 的设计目标
+#### 1.2.2 Kafka's Design Objectives
 
-Kafka 的核心设计目标体现了对传统消息队列局限性的深刻反思和技术突破：
+Kafka's core design objectives reflect a thorough reconsideration of the limitations of traditional message queues and significant technological breakthroughs:
 
-1. **高吞吐量设计**是 Kafka 最突出的特征。通过顺序磁盘 I/O、批量处理、零拷贝等技术 [7]，Kafka 实现了每秒百万级消息的处理能力。这一性能优势使得 Kafka 能够处理互联网级别的大规模数据流。
-2. **持久化存储**是 Kafka 区别于传统消息队列的重要特性。Kafka 将所有消息持久化到磁盘，并支持可配置的保留策略，这使得它不仅可以作为消息队列，还可以作为数据存储系统使用。
-3. **分布式架构**支持 Kafka 的水平扩展。通过分区机制和副本复制，Kafka 能够轻松扩展到数百台服务器，处理 PB 级别的数据。
-4. **实时处理能力**使 Kafka 能够支持实时数据管道和流处理应用。低延迟的消息传递使得数据能够在产生后毫秒级内被消费和处理。
-5. **可靠性保障**通过副本机制和故障自动转移实现。Kafka 的多副本机制确保了即使部分节点故障，系统仍然能够继续正常运行。
-6. **生态系统集成**提供了与各种数据系统的无缝连接。通过 Kafka Connect [6]，可以轻松实现与数据库、数据仓库、搜索引擎等系统的数据集成。
+1. **High-throughput design** is Kafka's most prominent feature. Through sequential disk I/O, batch processing, zero-copy and related technologies [7], Kafka achieves processing capacity on the order of millions of messages per second. This performance advantage enables Kafka to handle internet-scale data streams.
+2. **Persistent storage** is an important feature distinguishing Kafka from traditional message queues. Kafka persists all messages to disk and supports configurable retention policies, enabling it to function not only as a message queue but also as a data storage system.
+3. **Distributed architecture** supports Kafka's horizontal scalability. Through partitioning and replication, Kafka can readily scale to hundreds of servers and process PB-scale data.
+4. **Real-time processing capabilities** enable Kafka to support real-time data pipelines and stream processing applications. Low-latency message delivery allows data to be consumed and processed within milliseconds of its generation.
+5. **Reliability guarantees** are achieved through replication and automatic failover. Kafka's multiple-replica mechanism ensures continued normal operation even when some nodes fail.
+6. **Ecosystem integration** provides seamless connectivity with various data systems. Kafka Connect [6] facilitates data integration with databases, data warehouses, search engines and other systems.
 
-#### 1.2.3 Kafka 与传统消息队列的对比分析
+#### 1.2.3 Comparative Analysis of Kafka and Traditional Message Queues
 
-传统消息队列（如 RabbitMQ、ActiveMQ）在处理大规模实时数据时暴露出诸多限制：
+Traditional message queues (such as RabbitMQ and ActiveMQ) exhibit numerous limitations when handling large-scale real-time data:
 
-1. **吞吐量瓶颈**：传统消息队列通常基于内存存储，当消息量大时容易成为性能瓶颈。而 Kafka 的磁盘持久化设计允许它处理更大的数据量。
-2. **持久化能力有限**：大多数消息队列主要关注消息传递，对消息的长期存储支持有限。Kafka 的设计允许消息保留较长时间，支持回溯消费。
-3. **扩展性挑战**：传统消息队列的扩展通常比较复杂，而 Kafka 的分区机制天然支持水平扩展。
+1. **Throughput bottlenecks**: Traditional message queues generally rely on in-memory storage, which can become a performance bottleneck when message volumes are high. Kafka's disk-based persistence design enables it to handle larger data volumes.
+2. **Limited persistence capabilities**: Most message queues primarily focus on message delivery, with limited support for long-term message storage. Kafka's design allows messages to be retained for longer periods and supports retrospective consumption.
+3. **Scalability challenges**: Scaling traditional message queues is generally relatively complex, whereas Kafka's partitioning mechanism inherently supports horizontal scaling.
 
-**Kafka 的技术优势**：
+**Kafka's technological advantages**:
 
-1. **分区机制 + 并行消费**：Kafka 通过将 Topic 划分为多个 Partition，支持多个消费者并行消费，大幅提升吞吐量。
-2. **顺序磁盘 I/O**：Kafka 利用顺序磁盘写入的优势，即使使用普通磁盘也能达到很高的吞吐量。
-3. **批量处理优化**：Producer 和 Consumer 都支持批量操作，减少网络往返开销。
-4. **零拷贝技术** [8]：Kafka 使用零拷贝技术减少内核态和用户态之间的数据拷贝，提升性能。
+1. **Partitioning + parallel consumption**: By dividing a Topic into multiple Partitions, Kafka supports parallel consumption by multiple consumers, substantially increasing throughput.
+2. **Sequential disk I/O**: Kafka exploits the advantages of sequential disk writes to achieve high throughput even with ordinary disks.
+3. **Batch processing optimization**: Both Producer and Consumer support batch operations, reducing network round-trip overhead.
+4. **Zero-copy technology** [8]: Kafka uses zero-copy technology to reduce data copying between kernel space and user space, improving performance.
 
-为了更全面地理解 Kafka 的技术优势，下表从多个维度进行详细对比：
+To understand Kafka's technological advantages more comprehensively, the following table provides a detailed comparison across multiple dimensions:
 
-| **对比维度**   | **传统消息队列**         | **Kafka**                          | **优势说明**              |
-| -------------- | ------------------------ | ---------------------------------- | ------------------------- |
-| **消息持久化** | 通常内存存储，持久化可选 | 磁盘持久化，可配置保留时间         | 支持长期存储和回溯消费    |
-| **吞吐量**     | 万级/秒                  | 百万级/秒                          | 高吞吐量设计              |
-| **延迟**       | 低延迟（毫秒级）         | 低延迟（毫秒级）                   | 两者都提供低延迟          |
-| **扩展性**     | 垂直扩展为主             | 水平扩展，天然支持                 | 更容易应对数据增长        |
-| **消息顺序**   | 通常保证顺序             | 分区内顺序保证                     | 分区级别的顺序保证        |
-| **事务模型**   | **ACID/XA 事务**         | **流式事务 (Stream Transaction)**  | 专注流处理的 Exactly-Once |
-| **重播能力**   | 有限支持                 | 原生支持，可配置保留时间           | 更好的数据重播支持        |
-| **生态系统**   | 相对简单                 | 丰富的生态系统（Connect、Streams） | 更完整的数据处理解决方案  |
-| **适用场景**   | 应用解耦、异步处理       | 实时数据管道、流处理、日志聚合     | 更广泛的实时数据处理场景  |
+| **Comparison dimension** | **Traditional message queues** | **Kafka** | **Explanation of advantages** |
+| --- | --- | --- | --- |
+| **Message persistence** | Typically in-memory storage, optional persistence | Disk persistence, configurable retention period | Supports long-term storage and retrospective consumption |
+| **Throughput** | Tens of thousands per second | Millions per second | High-throughput design |
+| **Latency** | Low latency (milliseconds) | Low latency (milliseconds) | Both provide low latency |
+| **Scalability** | Primarily vertical scaling | Inherent support for horizontal scaling | More readily accommodates data growth |
+| **Message ordering** | Generally guarantees ordering | Guarantees ordering within partitions | Partition-level ordering guarantees |
+| **Transaction model** | **ACID/XA transactions** | **Stream transactions (Stream Transaction)** | Focuses on Exactly-Once in stream processing |
+| **Replay capability** | Limited support | Native support, configurable retention period | Better data replay support |
+| **Ecosystem** | Relatively simple | Rich ecosystem (Connect, Streams) | More comprehensive data processing solution |
+| **Application scenarios** | Application decoupling, asynchronous processing | Real-time data pipelines, stream processing, log aggregation | Broader real-time data processing scenarios |
 
-**关键差异点：事务模型**：
+**Key difference: transaction model**:
 
-- **传统 MQ (RabbitMQ/ActiveMQ)**: 侧重于**客户端与 Broker 之间**的原子性。例如，消费者确认消息和数据库写入操作的原子性（往往需要 XA 支持）。
-- **Kafka**: 侧重于**流处理环节中**的原子性（Read-Process-Write）。Kafka 的事务主要是为了解决 `consume-transform-produce` 循环中的精确一次语义（Exactly-Once Semantics, EOS），确保跨分区写入的原子性。它**不直接支持**类似于数据库的外部 XA 分布式事务。
+- **Traditional MQ (RabbitMQ/ActiveMQ)**: Focuses on atomicity **between the client and Broker**. For example, atomicity between consumer message acknowledgment and database write operations (often requiring XA support).
+- **Kafka**: Focuses on atomicity **within the stream processing workflow** (Read-Process-Write). Kafka transactions primarily address Exactly-Once Semantics (EOS) in the `consume-transform-produce` loop, ensuring atomicity of writes across partitions. Kafka **does not directly support** external XA distributed transactions of the kind used by databases.
 
-#### 1.2.4 Kafka 生态系统组件概览
+#### 1.2.4 Overview of Kafka Ecosystem Components
 
-Kafka 生态系统包含多个组件，形成了完整的实时数据处理平台：
+The Kafka ecosystem comprises multiple components that form a complete real-time data processing platform:
 
 ```text
 ┌─────────────────────────────────────────────────────┐
@@ -179,40 +179,40 @@ Kafka 生态系统包含多个组件，形成了完整的实时数据处理平�
 │    Brokers | Topics | Partitions | Replication      │
 ├─────────────────────────────────────────────────────┤
 │             Metadata Management                     │
-│        ZooKeeper (旧) / KRaft (新)                   │
+│        ZooKeeper (old) / KRaft (new)                 │
 └─────────────────────────────────────────────────────┘
 ```
 
-_图 1-1 Kafka 生态系统组件概览。_
+_Figure 1-1. Overview of Kafka ecosystem components._
 
-**各组件功能**：
+**Functions of each component**:
 
-1. **Kafka Core**：Kafka 的核心引擎，提供分布式消息传递的基础功能
+1. **Kafka Core**: Kafka's core engine, providing the fundamental functionality of distributed messaging
 
-   - Broker：消息代理节点，负责消息存储和传递
-   - Topic：消息的逻辑分类，类似于数据库的表
-   - Partition：Topic 的分区，支持并行处理和水平扩展
+   - Broker: A message broker node responsible for message storage and delivery
+   - Topic: A logical classification of messages, analogous to a database table
+   - Partition: A subdivision of a Topic, supporting parallel processing and horizontal scaling
 
-2. **Kafka Streams**：流处理库，用于构建实时流处理应用
+2. **Kafka Streams**: A stream processing library for building real-time stream processing applications
 
-   - 提供高级流处理 DSL 和低级 Processor API
-   - 支持有状态处理、窗口操作、连接操作等
+   - Provides a high-level stream processing DSL and a low-level Processor API
+   - Supports stateful processing, window operations, joins and other operations
 
-3. **Kafka Connect**：数据集成框架，用于连接 Kafka 与其他数据系统
+3. **Kafka Connect**: A data integration framework for connecting Kafka with other data systems
 
-   - Source Connector：从外部系统读取数据到 Kafka
-   - Sink Connector：从 Kafka 写入数据到外部系统
+   - Source Connector: Reads data from external systems into Kafka
+   - Sink Connector: Writes data from Kafka to external systems
 
-4. **ksqlDB**：基于 SQL 的流处理引擎
+4. **ksqlDB**: A SQL-based stream processing engine
 
-   - 提供声明式的流处理 SQL 接口
-   - 支持流表连接、聚合、过滤等操作
+   - Provides a declarative SQL interface for stream processing
+   - Supports stream-table joins, aggregation, filtering and other operations
 
-5. **Kafka Clients**：各种编程语言的客户端库
-   - Java、Python、Go、.NET 等语言支持
-   - 提供 Producer 和 Consumer API
+5. **Kafka Clients**: Client libraries for various programming languages
+   - Supports Java, Python, Go, .NET and other languages
+   - Provides Producer and Consumer APIs
 
-通过对 Kafka 生态系统的全面了解，我们可以看到 Kafka 已经发展成为一个功能完整的实时数据处理平台。而这个强大生态系统的核心基础就是其分布式消息架构。理解 Kafka 的核心概念和设计理念，是掌握 Kafka 技术精髓的关键所在。
+A comprehensive understanding of the Kafka ecosystem reveals that Kafka has evolved into a fully featured real-time data processing platform. The fundamental basis of this powerful ecosystem is its distributed messaging architecture. Understanding Kafka's core concepts and design philosophy is essential to mastering the essence of Kafka technology.
 
 ### 1.3 Kafka 核心概念与架构
 
