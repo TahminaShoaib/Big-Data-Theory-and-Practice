@@ -24,51 +24,45 @@ After reading this guide, you should be able to:
 
 ---
 
-## 第 1 章 Parquet 概述与核心优势
+## Chapter 1. Parquet Overview and Key Advantages
 
-本章将全面介绍 Apache Parquet 的核心理念、技术优势和基础概念。我们将从 Parquet 的发展历程出发，深入分析其相对于传统行式存储的技术特点，然后详细阐述 Parquet 的架构设计和核心组件。通过本章的学习，读者将建立对 Parquet 技术体系的整体认知，为后续深入学习 Parquet 文件结构和实现机制奠定坚实基础。
+This chapter traces Parquet’s development, compares it with row-oriented storage, and introduces the components that make up a Parquet file.
 
-通过本章学习，读者将能够：
+After reading this chapter, you should be able to:
 
-1. **理解技术演进脉络**：掌握 Parquet 从诞生到成为大数据列式存储标准的发展历程，理解其设计目标和技术定位
-2. **掌握核心技术优势**：深入理解 Parquet 相比行式存储在查询性能、存储效率、压缩比等方面的根本性改进
-3. **建立 Parquet 核心概念**：全面掌握 Parquet 的文件结构、数据编码、压缩算法等核心概念
-4. **认识生态系统架构**：了解 Parquet 在大数据生态系统中的定位，理解与 Spark、Hive、Hadoop 等组件的协作关系
-5. **建立实践基础**：掌握 Parquet 文件的基本操作、性能优化和最佳实践
+1. Trace Parquet’s development and explain what it was designed to do.
+2. Explain how columnar storage can improve query performance, storage efficiency, and compression.
+3. Identify the main components of a Parquet file and explain the roles of encoding and compression.
+4. Describe how Spark, Hive, and Hadoop work with Parquet.
+5. Read and write Parquet files and identify opportunities for performance tuning.
 
 ---
 
-### 1.1 为什么我们需要 Parquet？
+### 1.1 Why use Parquet?
 
-#### 1.1.1 传统数据存储面临的挑战
+#### 1.1.1 Challenges of traditional row-oriented storage
 
-在大数据时代到来之前，我们主要使用关系型数据库来存储和处理数据。然而，随着数据量的爆炸式增长和数据类型的多样化，传统存储方式遇到了以下挑战：
+Relational databases have long been used to store and process structured data. Large analytical workloads and more varied data structures expose trade-offs in how row-oriented systems organize that data.
 
-**1. 存储成本高昂**：
+**1. Storage and read costs**
 
-传统行式存储在存储效率方面存在显著缺陷。由于数据按行组织，即使查询只需要访问少数几列，系统也必须读取整行数据，这导致了大量的冗余存储。例如，在一个包含 50 列的用户表中，如果只需要查询用户的姓名和年龄信息，行式存储仍然需要读取所有 50 列的数据，造成了 85%以上的数据冗余读取。
+A row-oriented layout keeps a record’s fields together. For a scan of a 50-column table that needs only names and ages, a row-oriented reader may still need to read blocks containing all 50 fields. In this example, 48 of the 50 fields are irrelevant to the query. The fraction of bytes read for those fields depends on their widths and encoding.
 
-在压缩方面，行式存储的压缩效率较低。由于同一行中的不同列数据类型差异较大（如整数、字符串、日期等），压缩算法难以找到连续的重复模式，压缩比通常只有 2-4 倍。相比之下，列式存储中同一列的数据类型相同，压缩比可达 5-15 倍，显著降低了存储成本。
+Columnar storage groups values of the same type, making repeated patterns easier for encoders and compressors to exploit. The source illustrates this with compression ratios of 2–4× for row-oriented storage and 5–15× for columnar storage. Actual ratios depend on the data, format, encoding, and codec.
 
-**2. 查询性能瓶颈**：
+**2. Analytical query performance**
 
-分析型查询（OLAP）的典型特征是只涉及部分列的操作，如聚合计算、分组统计、条件过滤等。行式存储在这种场景下表现出严重的性能瓶颈：
+Analytical queries often aggregate, group, or filter on a subset of columns.
 
-- **I/O 效率低下**：即使只需要 10%的列数据，也必须读取 100%的磁盘数据，造成了 90%的无效 I/O 操作
-- **内存浪费严重**：大量不需要的列数据被加载到内存中，占用了宝贵的内存资源，影响了缓存效率
-- **CPU 利用率不足**：现代 CPU 的并行处理能力无法充分发挥，因为数据处理受限于行级别的串行访问模式
+- **I/O.** Reading a small fraction of the columns can still require scanning full row blocks. Column pruning lets a columnar reader skip data for unused columns.
+- **Memory.** Reading unnecessary fields increases memory use and may reduce cache efficiency.
+- **CPU.** Processing batches of values from the same column can make vectorized execution easier.
 
-这种性能瓶颈在大数据场景下尤为明显。当数据量达到 TB 或 PB 级别时，行式存储的查询响应时间可能达到数小时甚至数天，无法满足实时分析的需求。
+At terabyte or petabyte scale, the extra work can significantly increase scan times and make interactive analysis harder.
 
-**3. 数据类型限制**：
+**3. Nested and semi-structured data**
 
-传统行式存储系统在设计时主要针对结构化数据，对现代大数据应用中常见的复杂数据类型支持有限：
-
-- **嵌套数据结构**：如 JSON 文档中的嵌套对象、数组结构，在行式存储中需要扁平化处理，破坏了数据的原生结构
-- **半结构化数据**：XML、JSON 等格式的数据在行式存储中难以高效存储和查询，需要复杂的解析和转换过程
-- **复杂数据类型**：数组（Array）、映射（Map）、结构体（Struct）等类型缺乏原生支持，通常需要通过多个表关联或序列化字符串来模拟
-
-这些限制使得行式存储在处理现代 Web 应用、物联网设备、日志数据等半结构化数据源时面临巨大挑战，无法提供灵活的数据模型和高效的查询性能。
+Support for JSON, XML, arrays, maps, and structs varies across row-oriented systems. Systems with limited native support may require an application to flatten nested records, split them across tables, or serialize them as text. These choices can add parsing and joins or make individual fields harder to query. This matters for sources such as application logs, web events, and IoT data.
 
 #### 1.1.2 Parquet 的诞生背景与发展历程
 
