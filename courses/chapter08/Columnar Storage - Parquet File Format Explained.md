@@ -1,25 +1,26 @@
-# Parquet 文件格式深入解析
+# Parquet File Format Explained
 
-本文档是 Apache Parquet 的深度技术解析材料，全面介绍了 Parquet 作为列式存储格式的设计理念、核心技术原理和实现机制。从 Parquet 的产生背景出发，深入剖析其文件结构、编码技术、压缩算法以及在大数据生态系统中的应用，为读者构建完整的列式存储知识体系。
+This guide explains the design and implementation of Apache Parquet, a columnar
+storage format. It starts with the reasons Parquet was created, then examines its
+file layout, encodings, compression codecs, and use in big data systems.
 
-通过本文档的学习，读者将能够：
+After reading this guide, you should be able to:
 
-1. **理解设计原理**：掌握 Parquet 产生的历史背景、设计动机以及相对于行式存储的技术优势
-2. **掌握核心架构**：深入理解 Parquet 的文件结构、数据编码、压缩机制等核心技术组件
-3. **精通查询优化**：熟练掌握 Parquet 的谓词下推、列裁剪、统计信息等查询优化技术
-4. **理解数据存储**：了解 Parquet 支持的各种编码方式、压缩算法和嵌套数据结构处理
-5. **具备实践能力**：能够进行 Parquet 文件格式的设计、优化以及性能分析
-6. **建立理论基础**：理解列式存储概念、Dremel 论文核心思想等理论基础
-7. **培养分析能力**：具备分析和评估大数据存储格式的能力，为后续学习其他数据湖技术奠定基础
+1. Explain why Parquet was developed and how columnar storage differs from row-oriented storage.
+2. Describe Parquet's file structure and how its encoding and compression mechanisms work.
+3. Explain how predicate pushdown, column pruning, and statistics reduce the amount of data a query reads.
+4. Describe how Parquet represents nested data and which encodings and compression codecs it supports.
+5. Make practical decisions about writing Parquet files, tuning layouts, and measuring performance.
+6. Explain the columnar storage principles and the ideas from the Dremel paper that inform Parquet's design.
+7. Evaluate storage formats for big data workloads and apply those criteria when studying data lake technologies.
 
-**版本说明**：
+**Version and code examples**
 
-- 默认基线：`Parquet 2.x`（实现细节与特性以相应模块为准）
-- 历史版本特性用于背景介绍；如无特别说明，技术实现与代码细节以默认基线为准
-- 代码块来源标注规范：
-  - 真实源码：标注 `路径` 与 `类`；必要时补充 `模块`
-  - 伪代码：标注 `来源：基于 Parquet 2.x 简化伪代码`，用于结构说明与流程解析
-- 如涉及跨版本差异，代码块附近将单独补充差异说明，以确保可追溯性与准确性
+- The guide uses `Parquet 2.x` as its baseline. Implementation details and available features depend on the module.
+- Historical features provide context. Technical explanations and examples use the stated baseline unless otherwise indicated.
+- Source code excerpts identify the path and class, and the module where needed.
+- Simplified examples are labeled “Simplified pseudocode based on Parquet 2.x.”
+- Version differences are noted next to the affected examples.
 
 ---
 
