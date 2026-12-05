@@ -1,26 +1,26 @@
-# Spark on Kubernetes 架构及组件介绍
+# Spark on Kubernetes
 
-## 1. 概述
+## 1. Overview
 
-Apache Spark 可以在 Kubernetes 集群上原生运行，利用 Kubernetes 的原生调度器来管理 Spark 应用程序的资源分配和执行。这种架构提供了容器化的部署方式，使得 Spark 应用程序能够更好地利用云原生环境的优势。
+Apache Spark can run directly on a Kubernetes cluster. Kubernetes schedules the pods that run Spark applications, while Spark coordinates the work inside those pods. This lets you package Spark applications as containers and run them using the same infrastructure as other Kubernetes workloads.
 
 ---
 
-## 2. 架构概览
+## 2. Architecture Overview
 
-### 2.1 架构设计理念
+### 2.1 Design
 
-Spark on Kubernetes 采用基于容器的主从架构设计，充分利用 Kubernetes 原生调度能力，实现计算资源的弹性管理和高效利用。该架构将传统的 Spark 集群组件完全容器化，通过 Kubernetes 的 Pod 抽象来管理 Spark 应用程序的生命周期。
+Spark uses a driver and executors. On Kubernetes, these components run in pods, and the Kubernetes scheduler places those pods on cluster nodes. Kubernetes manages the lifecycle of the pods, while Spark manages the execution of application tasks.
 
-### 2.2 Spark on Kubernetes 架构
+### 2.2 Cluster-Mode Architecture
 
-Spark 官方提供了标准化的架构示意图，清晰展示了各组件间的交互关系：
+The Spark architecture diagram shows how the submission client, driver, executors, and Kubernetes API interact.
 
-![Spark on Kubernetes 集群模式架构图](./k8s-cluster-mode.png)
+![Spark on Kubernetes cluster-mode architecture](./k8s-cluster-mode.png)
 
-**图 2-1: Spark on Kubernetes 官方架构图。**
+**Figure 2-1. Spark on Kubernetes in cluster mode.**
 
-### 2.3 核心组件职责
+### 2.3 Component Responsibilities
 
 #### 2.3.1 Spark Submit Client
 
