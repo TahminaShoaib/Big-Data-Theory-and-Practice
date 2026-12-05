@@ -1,31 +1,30 @@
-# Apache Spark 设计与实现
+# Apache Spark Design and Implementation
 
-本文档是 Apache Spark 的系统性教学材料，全面介绍了 Spark 作为新一代大数据处理引擎的设计理念、核心技术和实现原理，从产生背景出发深入剖析 RDD 抽象、作业执行机制、内存管理策略及其在分布式计算中的应用，为读者构建完整的知识体系。
+This guide explains the design and implementation of Apache Spark, a distributed data processing engine. It starts with the reasons Spark was created, then examines resilient distributed datasets (RDDs), job execution, memory management, and how these mechanisms work together in a distributed application.
 
-通过本文档的学习，读者将能够：
+After reading this guide, you should be able to:
 
-1. **理解设计原理**：掌握 Spark 产生的历史背景、设计动机以及相对于 MapReduce 的技术革新
-2. **掌握核心抽象**：深入理解 RDD（弹性分布式数据集）的设计思想、依赖关系和容错机制
-3. **精通执行机制**：熟练掌握 DAG 调度、Stage 划分、Task 执行以及 Shuffle 优化的原理与实践
-4. **理解内存管理**：了解 Spark 的统一内存管理、缓存策略和 Checkpoint 机制
-5. **具备实践能力**：能够进行 Spark 应用的开发、调优以及性能分析
-6. **建立理论基础**：理解分布式计算的血缘关系、容错模型等理论在 Spark 中的体现
-7. **培养分析能力**：具备分析和评估大数据处理系统的能力，为后续学习 Spark SQL、Streaming 等高级组件奠定基础
+1. Explain why Spark was developed and how its design differs from MapReduce.
+2. Describe RDDs, their dependencies, and how Spark recovers lost partitions.
+3. Explain DAG scheduling, stage boundaries, task execution, and ways to optimize shuffle operations.
+4. Describe unified memory management, caching strategies, and checkpointing.
+5. Develop Spark applications, analyze their performance, and tune them.
+6. Explain how Spark uses lineage to provide fault tolerance.
+7. Evaluate distributed data processing systems and build a foundation for studying Spark SQL and streaming.
 
-**版本说明**：
+**Version and code examples**
 
-- 默认基线：`Spark 3.5.x`（实现细节与源码路径以 `core/src/...` 为准）。
-- 历史版本特性（如 `Spark 2.x`、`Spark 3.0`、`Spark 3.4`）用于背景介绍；如无特别说明，技术实现与代码细节以默认基线为准。
-- 代码块来源标注规范：
-  - 真实源码：标注 `路径` 与 `类`；必要时补充 `模块`。
-  - 伪代码：标注 `来源：基于 Spark 3.5.x 简化伪代码`，用于结构说明与流程解析。
-- 如涉及跨版本差异，代码块附近将单独补充差异说明，以确保可追溯性与准确性。
+- The guide uses `Spark 3.5.x` as its baseline. Implementation details and source paths refer to `core/src/...`.
+- References to Spark 2.x, 3.0, and 3.4 provide historical context. Technical explanations and code use the baseline unless indicated otherwise.
+- Source excerpts identify the file path and class, and the module where needed.
+- Simplified examples are labeled “Simplified pseudocode based on Spark 3.5.x.”
+- Version differences are noted alongside the examples they affect.
 
 ---
 
-## 第 1 章 Spark 概览与核心概念
+## Chapter 1. Spark Overview and Core Concepts
 
-本章将全面介绍 Apache Spark 的核心理念、技术优势和基础概念。我们将从 Spark 的发展历程出发，深入分析其相对于传统 MapReduce 框架的技术突破，然后详细阐述 RDD（弹性分布式数据集）这一 Spark 最重要的核心抽象。通过本章的学习，读者将建立对 Spark 技术体系的整体认知，为后续深入学习 Spark 架构和实现机制奠定坚实基础。
+This chapter introduces Spark’s design goals, technical advantages, and core concepts. It traces Spark’s development, explains how it advances beyond traditional MapReduce, and introduces its central abstraction, the resilient distributed dataset (RDD). These concepts provide the foundation for studying Spark’s architecture and implementation.
 
 通过本章学习，读者将能够：
 
