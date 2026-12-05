@@ -64,74 +64,56 @@ At terabyte or petabyte scale, the extra work can significantly increase scan ti
 
 Support for JSON, XML, arrays, maps, and structs varies across row-oriented systems. Systems with limited native support may require an application to flatten nested records, split them across tables, or serialize them as text. These choices can add parsing and joins or make individual fields harder to query. This matters for sources such as application logs, web events, and IoT data.
 
-#### 1.1.2 Parquet 的诞生背景与发展历程
+#### 1.1.2 How Parquet began
 
-为了解决传统行式存储在大数据场景下的种种限制，业界开始积极探索新的数据存储格式。**Parquet** 正是在这样的技术需求和行业背景下诞生的，其发展历程体现了大数据技术演进的重要里程碑。
+Parquet grew out of a practical need to reduce the cost of storing and querying large datasets. Twitter processed hundreds of terabytes of user data per day, and Cloudera brought experience with Hadoop. The two companies developed Parquet together in **2013**. Early versions focused on columnar storage in the Hadoop ecosystem, particularly on HDFS.
 
-Parquet 的诞生源于实际生产环境中的迫切需求。Twitter 作为全球最大的社交媒体平台之一，每天需要处理数百 TB 的用户数据，面临着巨大的存储成本和查询性能挑战。Cloudera 作为 Hadoop 生态系统的领先企业，拥有深厚的大数据技术积累。两家公司的合作结合了实际业务需求和技术专长，于 **2013** 年共同开发出了 Parquet 这一革命性的列式存储格式。初期版本主要针对 Hadoop 生态系统优化，解决了 HDFS 上的列式存储需求。
+Parquet became an Apache Software Foundation top-level project in **2015**. The move established open project governance and supported collaboration across the growing ecosystem of tools that read and write the format.
 
-经过两年的发展和社区验证，Parquet 在 **2015** 年成功晋升为 Apache 软件基金会的顶级项目（Top-Level Project）。这一里程碑标志着 Parquet 已经从企业级解决方案成长为行业标准，得到了全球开发者社区的广泛认可。成为 Apache 顶级项目意味着 Parquet 采用了更加开放和透明的开发模式，建立了完善的项目治理结构，确保了技术的长期发展和生态兼容性。
+Parquet is designed for analytical workloads:
 
-Parquet 的设计哲学紧紧围绕大数据分析（OLAP）的工作负载特点。与传统的行式存储不同，Parquet 专门针对以下场景进行优化：
+- **Batch reads** favor sequential access and reduce random I/O.
+- **Column pruning** lets readers load only the columns a query uses.
+- **Encoding and compression** take advantage of similarities among values in the same column.
+- **Predicate pushdown** lets readers use metadata such as column statistics to skip portions of a file that cannot contain matching rows.
+- **Nested data support** preserves structures such as lists, maps, and records.
 
-- **批量读取**：优化顺序读取性能，减少随机 I/O 操作
-- **列裁剪**：只读取查询需要的列，大幅减少 I/O 数据量
-- **压缩效率**：利用列内数据相似性实现高压缩比
-- **谓词下推**：基于列统计信息实现早期数据过滤
-- **嵌套数据支持**：原生支持复杂数据类型和嵌套结构
+Parquet is available under the Apache License 2.0. An open specification and community development help data move across vendors and platforms. Spark commonly uses Parquet for columnar data, Hive can read and write it through its Parquet integration, and Impala supports optimized queries over Parquet files. Presto, Drill, and Flink also integrate with the format.
 
-Parquet 采用 Apache 2.0 开源协议，确保技术的完全开放和自由使用。这一理念具有重要意义：
+### 1.2 What is Parquet?
 
-- **避免厂商锁定**：用户可以在不同平台和云服务商之间自由迁移数据
-- **社区驱动创新**：全球开发者共同贡献代码，推动技术快速演进
-- **标准化保障**：开源模式促进了行业标准的形成，减少了技术碎片化
-- **生态兼容性**：开源特性使得各种大数据工具能够无缝集成和支持
+Apache Parquet is an open-source columnar file format for storing and reading large datasets efficiently. It combines column-oriented layout with encoding and compression and can represent nested data. These properties make it useful for analytical workloads that read selected columns or filter large datasets.
 
-Parquet 的成功很大程度上得益于其强大的生态系统支持。目前，几乎所有主流的大数据处理框架都原生支持 Parquet 格式：
+### 1.3 Row-oriented and column-oriented storage
 
-- **Apache Spark**：将 Parquet 作为默认的数据存储格式，支持高效的列式读取和优化
-- **Apache Hive**：提供完整的 Parquet 支持，包括 SerDe、优化器和统计信息收集
-- **Apache Impala**：专门为 Parquet 优化查询执行引擎，实现交互式查询性能
-- **Presto、Drill、Flink**等其他大数据工具也都提供深度的 Parquet 集成
+Consider a small user table:
 
-这种广泛的生态支持使得 Parquet 成为大数据领域的事实标准格式，为用户提供了统一的存储解决方案。
+| User ID | Name | Age | City |
+| --- | --- | --- | --- |
+| 1 | Alice | 25 | Beijing |
+| 2 | Bob | 30 | Shanghai |
+| 3 | Charlie | 35 | Guangzhou |
 
-### 1.2 什么是 Parquet？
-
-`Parquet` 是一种开源的列式存储文件格式，专为高效存储和处理大规模数据而设计。它最初由 `Apache` 软件基金会开发，现已成为大数据生态系统中的重要组成部分。`Parquet` 的设计目标是优化数据读取性能，减少存储空间占用，并支持复杂的数据类型。
-
-### 1.3 行式存储 vs 列式存储：核心理念
-
-为了更好地理解 Parquet 的核心思想，让我们通过一个简单的例子来对比行式存储和列式存储：
-
-假设我们有一张用户表：
-
-| **用户 ID** | **用户名** | **年龄** | **城市** |
-| ----------- | ---------- | -------- | -------- |
-| 1           | Alice      | 25       | 北京     |
-| 2           | Bob        | 30       | 上海     |
-| 3           | Charlie    | 35       | 广州     |
-
-**行式存储（传统方式）：按行组织数据**：
+**Row-oriented storage** keeps the fields of each record together:
 
 ```text
-行1: [1, "Alice", 25, "北京"]  ← 整行数据连续存储
-行2: [2, "Bob", 30, "上海"]    ← 包含所有列的值
-行3: [3, "Charlie", 35, "广州"] ← 适合事务处理
+Row 1: [1, "Alice", 25, "Beijing"]
+Row 2: [2, "Bob", 30, "Shanghai"]
+Row 3: [3, "Charlie", 35, "Guangzhou"]
 ```
 
-_存储特点：数据按记录完整存储，读取单条记录快，但查询特定列时需要扫描整行数据。_
+Keeping each record together helps when a transaction needs most or all of its fields. A scan of a few columns can still read blocks containing the other fields.
 
-**列式存储（Parquet 方式）：按列组织数据**：
+**Column-oriented storage** groups values by column:
 
 ```text
-用户 ID 列: [1, 2, 3]                    ← 同类型数据连续存储
-用户名列: ["Alice", "Bob", "Charlie"]   ← 字符串类型聚集
-年龄列:   [25, 30, 35]                  ← 数值类型聚集
-城市列:   ["北京", "上海", "广州"]       ← 重复值便于压缩
+User ID: [1, 2, 3]
+Name:    ["Alice", "Bob", "Charlie"]
+Age:     [25, 30, 35]
+City:    ["Beijing", "Shanghai", "Guangzhou"]
 ```
 
-_存储特点：同类型数据连续存储，查询特定列时只需读取该列数据，压缩效率高，适合分析型查询。_
+A query that calculates average age can read the age column alone. Grouping values of the same type also makes it easier to encode similar or repeated values compactly.
 
 ### 1.4 Parquet 的核心优势
 
